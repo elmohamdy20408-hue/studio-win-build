@@ -1,0 +1,230 @@
+{
+ "title": "Research Board: Elmohamdy Studio vs competitors",
+ "scope": "Windows video editor for Arabic short-form creators (Reels/Shorts). Core flow: new project, import, edit, captions, export with presets.",
+ "stages": [
+  "Start",
+  "Import",
+  "Edit",
+  "Captions",
+  "Export"
+ ],
+ "competitors": [
+  {
+   "name": "CapCut",
+   "kind": "Direct",
+   "flow": {
+    "Start": "Create project from the main screen",
+    "Import": "Import button in the media panel",
+    "Edit": "Timeline editing with built-in tools; draft stays editable, export makes the file",
+    "Captions": "Captions > Auto captions, pick language, Generate",
+    "Export": "Export top-right; resolution and frame rate in settings; 2K/4K depends on platform"
+   },
+   "pros": [
+    "Resolution and frame rate in one export screen",
+    "Clear draft vs export split"
+   ],
+   "cons": [
+    "Draft and export are easy to confuse",
+    "High resolution not available on every platform"
+   ],
+   "links": [
+    [
+     "CapCut help: 2K/4K export",
+     "https://www.capcut.com/help/export-videos-in-capcut"
+    ],
+    [
+     "Save vs export guide",
+     "https://macmyths.com/how-to-save-video-in-capcut-full-guide/"
+    ],
+    [
+     "CapCut on PC: import, captions",
+     "https://www.capcut.com/resource/how-to-use-capcut-on-pc"
+    ]
+   ]
+  },
+  {
+   "name": "DaVinci Resolve",
+   "kind": "Direct",
+   "flow": {
+    "Start": "Project Manager opens first, then New Project",
+    "Import": "Media page: drag footage from drives into the media pool",
+    "Edit": "Cut page for speed, Edit page for detail, switch any time",
+    "Captions": "Speech to text and automatic subtitles added in 18.5",
+    "Export": "File > Quick Export presets, or the full Deliver page"
+   },
+   "pros": [
+    "Quick Export presets for services skip the heavy Deliver page",
+    "Cut page built for speed"
+   ],
+   "cons": [
+    "Page model can confuse experienced editors (Blackmagic says so)",
+    "Deliver page is complex for simple jobs"
+   ],
+   "links": [
+    [
+     "Blackmagic: Cut page",
+     "https://www.blackmagicdesign.com/products/davinciresolve/cut/"
+    ],
+    [
+     "Resolve 18.5 manual, Deliver",
+     "https://ltbits.github.io/davinci-resolve-manuals/DR18/DR18-RM14-Deliver.pdf"
+    ],
+    [
+     "Resolve Media page",
+     "https://www.blackmagicdesign.com/products/davinciresolve/media/"
+    ],
+    [
+     "Resolve 18.5 announcement",
+     "https://www.blackmagicdesign.com/media/partial/release/20230416-03"
+    ],
+    [
+     "Resolve 17 beginner guide",
+     "https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-17-Beginners-Guide.pdf"
+    ]
+   ]
+  },
+  {
+   "name": "Clipchamp",
+   "kind": "Direct",
+   "flow": {
+    "Start": "Right-click a file in Windows Explorer, or Create a video",
+    "Import": "Import media button, or OneDrive",
+    "Edit": "Drag to timeline; trim and split clips",
+    "Captions": "Auto captions detect speech in one click (personal version)",
+    "Export": "Export button top right, pick quality, MP4, share to integrations"
+   },
+   "pros": [
+    "Start from a file in Explorer, no empty project first",
+    "Export page offers sharing"
+   ],
+   "cons": [
+    "Personal vs work accounts differ in features"
+   ],
+   "links": [
+    [
+     "Microsoft: edit a video",
+     "https://support.microsoft.com/en-us/clipchamp/how-to-edit-a-video-in-clipchamp"
+    ],
+    [
+     "Microsoft: export and save",
+     "https://support.microsoft.com/en-us/clipchamp/exporting-and-saving-a-video-in-clipchamp"
+    ],
+    [
+     "Clipchamp auto captions",
+     "https://support.microsoft.com/en-us/clipchamp/how-to-use-autocaptions-in-clipchamp"
+    ]
+   ]
+  },
+  {
+   "name": "VN Video Editor",
+   "kind": "Direct",
+   "flow": {
+    "Start": "Create and manage projects in a desktop workspace; auto-save",
+    "Import": "Import clips in order, trim each right away (advised flow)",
+    "Edit": "Multi-track timeline, keyframes, speed curves",
+    "Captions": "Text > Auto Captions, free tier, two transcription modes",
+    "Export": "Free export without watermark; advised: keep the shot resolution and frame rate"
+   },
+   "pros": [
+    "Auto captions on the free tier, no watermark",
+    "Proofreading captions is part of the advised flow"
+   ],
+   "cons": [
+    "Sources conflict on Windows: VN's own PC page says Windows 10+ desktop app, Blitzcut says no native Windows app. Auto captions on Windows not confirmed",
+    "Auto captions are static subtitles, no word-by-word karaoke (Blitzcut)"
+   ],
+   "links": [
+    [
+     "Blitzcut VN auto captions review",
+     "https://blitzcutai.com/blog/vn-video-editor-auto-captions-review-2026"
+    ],
+    [
+     "VN guide",
+     "https://propixelagency.com/blog/vn-editor/"
+    ],
+    [
+     "VN for PC (official)",
+     "https://vlognow.me/blog/features/vn-for-pc/"
+    ],
+    [
+     "Klipix VN guide",
+     "https://blog.klipix.app/guides/vn-redaktor"
+    ]
+   ]
+  },
+  {
+   "name": "Descript",
+   "kind": "Indirect",
+   "flow": {
+    "Start": "Create a project from the drive view or inside a project",
+    "Import": "Upload from computer, Zoom, Google Drive or media library",
+    "Edit": "Edit the script and the video follows; timeline optional",
+    "Captions": "Captions layer built from the script, timed automatically",
+    "Export": "Local MP4 or GIF; aspect ratio and frame rate menu in the scene editor"
+   },
+   "pros": [
+    "Text-based editing is fast for talking video",
+    "Captions come free from the transcript"
+   ],
+   "cons": [
+    "Different mental model from a timeline"
+   ],
+   "links": [
+    [
+     "Descript: edit like a doc",
+     "https://help.descript.com/getting-started/edit-like-a-doc"
+    ],
+    [
+     "Descript: captions",
+     "https://help.descript.com/visuals/captions"
+    ],
+    [
+     "Descript new project",
+     "https://help.descript.com/getting-started/create-a-new-project"
+    ],
+    [
+     "Descript import",
+     "https://help.descript.com/getting-started/import-overview"
+    ],
+    [
+     "Descript export video",
+     "https://help.descript.com/export-and-share/video-gif"
+    ],
+    [
+     "Descript frame rate",
+     "https://help.descript.com/working-in-projects/aspect-ratio"
+    ]
+   ]
+  }
+ ],
+ "recommended": {
+  "flow": [
+   [
+    "Start",
+    "Open recent or new project; also open straight from a video file (Clipchamp idea)"
+   ],
+   [
+    "Import",
+    "Drop a video, transcribe in the background (Arabic)"
+   ],
+   [
+    "Edit",
+    "Timeline first; a transcript-driven cut view as a second tab (Descript idea)"
+   ],
+   [
+    "Captions",
+    "Auto captions from the same transcript, proofread step before export (VN idea)"
+   ],
+   [
+    "Export",
+    "One sheet: preset row (Reels/Shorts 30 fps, 24 fps) plus resolution and frame rate (CapCut), simple like Quick Export (Resolve)"
+   ]
+  ],
+  "why": [
+   "Resolve and CapCut both put the common export choice in one short step; Studio's preset row does the same and was proven (30 fps = 150 frames, 24 fps = 120 frames).",
+   "Captions and edit share one transcript (Descript) so Arabic transcription already working pays off twice.",
+   "Avoid the draft-vs-export confusion (CapCut) by saving the project automatically and showing only the finished file in the folder (already proven: hidden .concat-working folder)."
+  ],
+  "note": "Source facts come from the linked pages. The pros, cons marked as analysis and this recommended flow are our own reasoning, not claims by the vendors."
+ }
+}

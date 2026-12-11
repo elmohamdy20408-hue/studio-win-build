@@ -1,0 +1,21 @@
+# Elmohamdy studio — fork build notes (2026-11-08)
+Fork: jub0t/Concat @ c6be3e05493759b9329de01bda27b4686bf1efa0 (AGPL-3.0-or-later).
+Our modifications (all in git working tree vs upstream):
+1. src/Cargo.toml: ort features "download-binaries","tls-native","copy-dylibs" -> "load-dynamic" (avoids openssl + avoids linking ONNX prebuilt that needs glibc 2.38; dylib loads at runtime as on Windows).
+2. crates/concat-host/src/dirs.rs: IDENTIFIER "app.concat.editor" -> "studio.elmohamdy.app".
+3. crates/concat/ui/app.slint: title "Concat" -> "Elmohamdy studio".
+4. crates/concat/src/platform.rs: set_title("Concat") -> set_title("Elmohamdy studio").
+5. crates/concat-vision/src/compact.rs + crates/concat-host/src/enhance.rs: model-dir ids -> "studio.elmohamdy.app".
+Upstream LICENSE/LICENSING/TRADEMARK/THIRD_PARTY_NOTICES preserved untouched.
+Linux sandbox build env (no sudo): rustup 1.93.1 minimal; FFmpeg 8.1 built from ffmpeg.org source (full internal, --disable-autodetect --disable-network --disable-x86asm --disable-programs) into /tmp/ffmpeg-dev; alsa/fontconfig/freetype/libclang/llvm14 from jammy debs extracted to /tmp/debs/root; env vars in /tmp/concat-env.sh.
+Known sandbox limits: no H.264 encoder (LGPL, no x264; upstream CI uses OS/hardware encoders), no X display (GUI run needs Xvfb), GitHub Releases blocked (504).
+Proven working: concat-cli JSON-RPC full chain (project.create/open, media.probe/import, edit.apply addClip, project.save, preview.frame real 1080p render).
+
+## v02 (2026-11-08, successor agent) — visible brand identity
+1. locales/en.json + locales/ar.json: 32 product-name string values "Concat" -> "Elmohamdy studio" (values only; keys, URLs, upstream links untouched).
+2. locales/*/settings.lime display value -> "Scarlet"/"قرمزي"; theme accent-names[0] "Lime" -> "Scarlet".
+3. theme/dark.slint accent[0] lime -> scarlet #ff4438 (hover #ff6a60, soft 33 alpha, on #ffffff); light.slint -> #d92d20 (hover #b82418). Default accent is now brand red.
+4. theme playhead: dark #cbf53f -> brand yellow #ffd21f; light #4d7c0f -> #e6b800.
+5. ui/start.slint VersionLine footer "Concat " -> "Elmohamdy studio ".
+License/attribution files untouched (LICENSE, THIRD_PARTY_NOTICES.md, TRADEMARK.md, LICENSING.md).
+Render-harness changes (slint-viewer preview only, NOT in this tree): i18n callback defaults fed from locales json, seats default layout, frames-timecode rate guard. Preview screenshots: shot-start-en/workspace-en/start-ar/workspace-ar (2026-11-08).

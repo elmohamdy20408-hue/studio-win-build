@@ -1,0 +1,163 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+
+// One source link in a competitor's card: a line of text that opens the page.
+component BoardLink inherits Rectangle {
+    in property <string> label;
+    in property <string> url;
+    callback activated(string);
+    height: root.label == "" ? 0px : 16px;
+    visible: root.label != "";
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.activated(root.url); }
+    }
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.label;
+        color: ta.has-hover ? #c4dbff : #7fb0ff;
+        font-size: 10px;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+}
+
+// The Research Board: competitor flows by stage, pros and cons notes with
+// their source links, and the recommended flow. The lists are flat text, the
+// shape research_board.rs hands over; see there for the order of each.
+export component ResearchBoard inherits Modal {
+    in property <[string]> head;
+    in property <[string]> stages;
+    in property <[string]> rows;
+    in property <[string]> cells;
+    in property <[string]> notes;
+    in property <[string]> link-labels;
+    in property <[string]> link-urls;
+    in property <[string]> rec;
+    in property <string> status;
+    callback open-link(string);
+    callback export-png();
+
+    title: "Elmohamdy Studio | Research Board";
+    note: "Competitor flows";
+    glyph: Glyph.settings;
+    surface-width: 1280px;
+    surface-height: 876px;
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 12px;
+            height: 38px;
+            VerticalLayout {
+                Text { text: root.head[0]; font-size: 19px; font-weight: 700; color: Theme.fg; height: 24px; overflow: elide; }
+                Text { text: root.head[1]; font-size: 10.5px; color: #9aa0b4; height: 14px; overflow: elide; }
+            }
+            Button { label: "Export PNG"; clicked => { root.export-png(); } }
+        }
+        Text { text: "Competitor flows by stage"; font-size: 12px; font-weight: 700; color: Theme.fg; height: 16px; }
+        HorizontalLayout {
+            spacing: 4px;
+            height: 22px;
+            Rectangle { width: 120px; }
+            for s in root.stages: Rectangle {
+                horizontal-stretch: 1;
+                preferred-width: 1px;
+                min-width: 0px;
+                background: #2a3050;
+                border-radius: 4px;
+                Text { text: s; color: #e8ecff; font-size: 11.5px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+        for r in 5: HorizontalLayout {
+            spacing: 4px;
+            height: 42px;
+            Rectangle {
+                width: 120px;
+                background: #232840;
+                border-radius: 4px;
+                VerticalLayout {
+                    padding: 5px;
+                    Text { text: root.rows[r * 2]; font-size: 11px; font-weight: 700; color: #ffffff; overflow: elide; }
+                    Text { text: root.rows[r * 2 + 1]; font-size: 9.5px; color: #9aa0b4; }
+                }
+            }
+            for c in 5: Rectangle {
+                horizontal-stretch: 1;
+                preferred-width: 1px;
+                min-width: 0px;
+                background: #1e2130;
+                border-radius: 4px;
+                Text {
+                    x: 6px;
+                    y: 3px;
+                    width: parent.width - 12px;
+                    height: parent.height - 6px;
+                    text: root.cells[r * 5 + c];
+                    wrap: word-wrap;
+                    overflow: elide;
+                    font-size: 9.5px;
+                    color: #dfe3f2;
+                }
+            }
+        }
+        Text { text: "Notes: pros and cons"; font-size: 12px; font-weight: 700; color: Theme.fg; height: 16px; }
+        HorizontalLayout {
+            spacing: 5px;
+            height: 218px;
+            for k in 5: Rectangle {
+                horizontal-stretch: 1;
+                preferred-width: 1px;
+                min-width: 0px;
+                background: #1e2130;
+                border-radius: 6px;
+                VerticalLayout {
+                    padding: 7px;
+                    spacing: 2px;
+                    Text { text: root.notes[k * 3]; font-size: 12px; font-weight: 700; color: #ffffff; height: 16px; overflow: elide; }
+                    Text { text: root.notes[k * 3 + 1]; font-size: 9.5px; color: #7be0a0; wrap: word-wrap; }
+                    Text { text: root.notes[k * 3 + 2]; font-size: 9.5px; color: #ff8a80; wrap: word-wrap; }
+                    Rectangle { vertical-stretch: 1; }
+                    for j in 6: BoardLink {
+                        label: root.link-labels[k * 6 + j];
+                        url: root.link-urls[k * 6 + j];
+                        activated(u) => { root.open-link(u); }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            background: #1f3d30;
+            border-radius: 8px;
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding: 9px;
+                spacing: 4px;
+                Text { text: "Recommended flow for Elmohamdy Studio"; font-size: 13px; font-weight: 700; color: #ffffff; height: 17px; }
+                HorizontalLayout {
+                    spacing: 4px;
+                    height: 54px;
+                    for i in 5: Rectangle {
+                horizontal-stretch: 1;
+                preferred-width: 1px;
+                min-width: 0px;
+                        background: #2a5c45;
+                        border-radius: 4px;
+                        VerticalLayout {
+                            padding: 5px;
+                            Text { text: root.rec[i * 2]; font-size: 10.5px; font-weight: 700; color: #ffffff; height: 14px; }
+                            Text { text: root.rec[i * 2 + 1]; font-size: 9px; color: #e3f2ea; wrap: word-wrap; overflow: elide; }
+                        }
+                    }
+                }
+                Text { text: "Why"; font-size: 11px; font-weight: 700; color: #ffffff; height: 14px; }
+                Text { text: root.head[2]; font-size: 9.5px; color: #e3f2ea; wrap: word-wrap; }
+                Text { text: root.head[3]; font-size: 9px; color: #b9d5c6; wrap: word-wrap; }
+                Text { text: root.status; font-size: 9px; color: #9aa0b4; wrap: word-wrap; }
+            }
+        }
+    }
+}
