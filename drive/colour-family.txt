@@ -1,0 +1,80 @@
+concat.adjust|Adjust|filter|Adjust
+concat.autumn|Autumn|filter|Scenery
+concat.bleach-bypass|Bleach Bypass|filter|Cinematic
+concat.bloom-pulse|Bloom Pulse|effect|Light
+concat.bronze|Bronze|filter|Retro
+concat.classic-chrome|Classic Chrome|filter|Film
+concat.clean|Clean|filter|Everyday
+concat.cloudless-sky|Cloudless Sky|filter|Everyday
+concat.color-wheels|Color Wheels|effect|Color
+concat.contrast-pop|Contrast Pop|filter|Color
+concat.contrast|Contrast|effect|Color
+concat.cool-blue|Cool Blue|filter|Cinematic
+concat.cool|Cool|filter|Color
+concat.corona|Corona|effect|Film
+concat.curves|Curves|effect|Color
+concat.cyberpunk|Cyberpunk|filter|Cinematic
+concat.daydream|Daydream|filter|Cinematic
+concat.delicious|Delicious|filter|Food
+concat.digicam|Digicam|filter|Retro
+concat.dreamy|Dreamy|filter|Vibe
+concat.edge-glow|Edge Glow|effect|Light
+concat.exposure|Exposure|effect|Color
+concat.fair|Fair|filter|Portrait
+concat.falling-dust|Falling Dust|filter|Retro
+concat.film|Film|filter|Cinematic
+concat.fresh|Fresh|filter|Everyday
+concat.golden-hour|Golden Hour|filter|Everyday
+concat.halation|Halation|effect|Film
+concat.halftone|Halftone|effect|Retro
+concat.high-contrast-mono|High-Contrast Mono|filter|Black & White
+concat.ivory|Ivory|filter|Everyday
+concat.lagoon|Lagoon|filter|Everyday
+concat.landscape-pop|Vivid Landscape|filter|Scenery
+concat.lens-flare|Lens Flare|effect|Light
+concat.midnight|Midnight|filter|Cinematic
+concat.milk|Milk|filter|Everyday
+concat.mono|Mono|filter|Retro
+concat.moody|Moody|filter|Cinematic
+concat.natural|Natural|filter|Portrait
+concat.night|Night|filter|Cinematic
+concat.noir|Noir|filter|Cinematic
+concat.peach|Peach|filter|Portrait
+concat.polaroid|Polaroid|filter|Retro
+concat.rain|Rain|filter|Cinematic
+concat.retro-70s|Retro 70s|filter|Film
+concat.rosy|Rosy|filter|Portrait
+concat.sage|Sage|filter|Cinematic
+concat.saturation|Saturation|effect|Color
+concat.sci-fi|Sci-Fi|filter|Cinematic
+concat.silver|Silver|filter|Black & White
+concat.soft-light|Soft Light|filter|Everyday
+concat.strobe|Strobe|effect|Light
+concat.super-8|Super 8|filter|Film
+concat.teal-orange|Teal & Orange|filter|Cinematic
+concat.tropical|Tropical|filter|Scenery
+concat.umber|Umber|filter|Everyday
+concat.vaporwave|Vaporwave|filter|Vibe
+concat.vhs|VHS|filter|Retro
+concat.vibrance|Vibrance|filter|Color
+concat.vintage|Vintage|filter|Retro
+concat.vivid|Vivid|filter|Everyday
+concat.warm|Warm|filter|Color
+concat.white-balance|White Balance|effect|Color
+concat.winter-cool|Winter Cool|filter|Scenery
+elmohamdy.channel-phase|Channel Phase - Studio|filter|Color
+elmohamdy.genre-ads|Ad Polish|filter|Ads
+elmohamdy.genre-bodybuilding|Gym & Bodybuilding|filter|Bodybuilding
+elmohamdy.genre-championship|Championship Energy|filter|Championship
+elmohamdy.genre-interviews|Interview Natural|filter|Interviews
+elmohamdy.genre-social|Social Pop|filter|Social
+elmohamdy.genre-wedding|Wedding Day|filter|Wedding
+elmohamdy.light-sweep|Light Sweep|effect|Light
+elmohamdy.matte-contour|Matte Contour|effect|Light
+elmohamdy.reel-teal-amber-soft|Teal Amber Low-key Soft|filter|Cinematic
+elmohamdy.reel-teal-amber|Teal Amber Low-key|filter|Cinematic
+elmohamdy.rgb-invert|RGB Invert - Studio|effect|Color
+elmohamdy.selective-color|Selective Color - Studio|filter|Color
+elmohamdy.spot-pop|Spot Pop|effect|Colour
+elmohamdy.tonal-neutralizer|Tonal Neutralizer - Studio|filter|Color
+elmohamdy.zone-saturation|Zone Saturation - Studio|filter|Color

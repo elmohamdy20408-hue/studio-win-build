@@ -1,0 +1,81 @@
+name: qualify
+# Measures how many tools open from the UI, apply to a real clip, and visibly change it.
+# Drop next to build-app.yml on win-ci. Needs a Windows runner and the built artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "Run id that holds the built studio artifact"
+        required: true
+      artifact_name:
+        description: "Artifact name exactly as the build uploaded it"
+        required: true
+      tabs:
+        description: "Panel tabs to drive, comma separated"
+        required: false
+        default: "Filters,Transitions,Titles,Effects,Audio"
+      cats:
+        description: "Category chips inside each tab"
+        required: false
+        default: "Ads,Championship,Bodybuilding,Interviews,Social,Wedding,Retro,Portrait,Color,Everyday,Stylised"
+      max_minutes:
+        description: "Wall clock budget for the drive"
+        required: false
+        default: "50"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  qualify:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: built
+      # build-app.yml publishes the two installers, not the staged folder, so
+      # the app is installed from the .exe the build produced and driven where
+      # it lands. /VERYSILENT keeps the wizard out of the screenshots.
+      - name: Install the built app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Get-ChildItem built -Recurse | ForEach-Object { $_.FullName }
+          $setup = (Get-ChildItem built -Recurse -Filter *-setup.exe | Select-Object -First 1).FullName
+          if (-not $setup) { throw "no *-setup.exe in the artifact" }
+          $dir = "$env:GITHUB_WORKSPACE\app"
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-","/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer exited $($p.ExitCode)" }
+          $exe = Get-ChildItem $dir -Recurse -Filter concat.exe | Select-Object -First 1
+          if (-not $exe) { throw "concat.exe is not in $dir after the install" }
+          Write-Host "installed: $($exe.FullName)"
+          $res = Get-ChildItem built -Recurse -Filter resources-studio.tgz | Select-Object -First 1
+          if ($res) { Write-Host "resources: $($res.FullName)" }
+      - name: Drive the app and write the ledger
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem "$env:GITHUB_WORKSPACE\app" -Recurse -Filter concat.exe | Select-Object -First 1).FullName
+          if (-not $exe) { throw "concat.exe not found after the install" }
+          $res = (Get-ChildItem built -Recurse -Filter resources-studio.tgz | Select-Object -First 1)
+          if ($res) { tar -xzf $res.FullName -C (Split-Path $exe) }
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $env:EXE = $exe
+          $env:OUT = "$env:GITHUB_WORKSPACE\out"
+          $env:TABS = "${{ inputs.tabs }}"
+          $env:CATS = "${{ inputs.cats }}"
+          $env:MAX_MINUTES = "${{ inputs.max_minutes }}"
+          if (-not (Test-Path "drive\qualify.ps1")) { throw "drive/qualify.ps1 missing on win-ci" }
+          & "$env:GITHUB_WORKSPACE\drive\qualify.ps1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qualify-out
+          path: out/
