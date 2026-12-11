@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.box-in"
+name = "Box In"
+kind = "transition"
+category = "Wipe"
+order = 220
+description = "The frame arrives from its edges inward, ring by ring, until the middle fills."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

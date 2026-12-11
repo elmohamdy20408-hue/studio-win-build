@@ -1,0 +1,27 @@
+[effect]
+id = "elmohamdy.audio-tremolo"
+name = "Tremolo"
+kind = "audio"
+category = "Stylised"
+order = 502
+intensity = "rate"
+description = "A steady pulse in the level, slow enough to read as motion."
+
+[[param]]
+key = "rate"
+label = "Rate"
+min = 0.5
+max = 12
+default = 5
+step = 0.5
+unit = "Hz"
+
+[[param]]
+key = "depth"
+label = "Depth"
+min = 0
+max = 1
+default = 0.6
+step = 0.05
+[ffmpeg]
+chain = "tremolo=f={fixed(rate, 1)}:d={fixed(depth, 2)},alimiter=limit=0.95"

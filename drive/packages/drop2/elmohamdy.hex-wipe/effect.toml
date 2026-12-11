@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.hex-wipe"
+name = "Hex Wipe"
+kind = "transition"
+category = "Wipe"
+order = 212
+description = "A hexagon opens from the centre and spreads to the corners."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

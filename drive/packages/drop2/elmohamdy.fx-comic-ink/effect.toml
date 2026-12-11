@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.fx-comic-ink"
+name = "Comic Ink"
+kind = "filter"
+category = "Stylised"
+order = 603
+description = "Flat colour bands with the edges inked in black, page-ready."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

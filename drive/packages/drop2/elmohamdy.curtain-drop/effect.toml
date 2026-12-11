@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.curtain-drop"
+name = "Curtain Drop"
+kind = "transition"
+category = "Wipe"
+order = 208
+description = "A soft hem drops down the frame with a slow wave in it."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

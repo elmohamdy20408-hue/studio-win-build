@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-curve-gentle"
+name = "Curve Gentle"
+kind = "filter"
+category = "Color"
+order = 405
+description = "A light S-curve for shape, colour held back a step so skin stays put."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

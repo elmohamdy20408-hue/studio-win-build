@@ -1,0 +1,151 @@
+name: measure
+# Counts what the tool catalogue really does, with no window: concat-cli
+# loads every effect package, runs its fixtures and probes on the GPU, and
+# draws each one's card from a still. No screenshots, no clicking.
+on:
+  workflow_dispatch:
+    inputs:
+      packages_dir:
+        description: "Folder of package folders to add to %APPDATA%\\studio.elmohamdy.app\\effects (empty: built-ins only)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-2022
+    timeout-minutes: 150
+    env:
+      ORT_VERSION: 1.28.0
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+
+      - name: The pinned toolchain
+        id: toolchain
+        shell: bash
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' src/rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+
+      - name: FFmpeg development libraries and LLVM (Windows)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          & "$env:ProgramFiles\Git\bin\bash.exe" scripts/ci/fetch.sh llvm-win64 llvm.exe
+          Start-Process -Wait -FilePath .\llvm.exe -ArgumentList "/S", "/D=C:\llvm"
+          if (-not (Test-Path C:\llvm\bin\libclang.dll)) { throw "LLVM did not install" }
+          Remove-Item llvm.exe
+          "C:\llvm\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=C:\llvm\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & "$env:ProgramFiles\Git\bin\bash.exe" scripts/ci/fetch.sh ffmpeg-win64 ffmpeg-win.zip
+          Expand-Archive ffmpeg-win.zip -DestinationPath ffdl
+          $dir = (Get-ChildItem ffdl -Directory | Select-Object -First 1).FullName
+          "FFMPEG_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$dir\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: ONNX Runtime (Windows)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          & "$env:ProgramFiles\Git\bin\bash.exe" scripts/ci/fetch.sh onnxruntime-win-x64 onnxruntime.zip
+          Expand-Archive onnxruntime.zip -DestinationPath .
+          $lib = "$PWD\onnxruntime-win-x64-$env:ORT_VERSION\lib"
+          "ORT_LIB_LOCATION=$lib" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "ORT_PREFER_DYNAMIC_LINK=1" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $lib | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+          key: measure
+
+      - name: Build the CLI
+        working-directory: src
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo build --release -p concat-cli --target x86_64-pc-windows-msvc \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee build-cli.log
+
+      - name: The API contract
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $cli = "src\target\x86_64-pc-windows-msvc\release\concat-cli.exe"
+          New-Item -ItemType Directory -Force out | Out-Null
+          & $cli --help *> out\cli-help.txt
+          & $cli --version *> out\cli-version.txt
+          & $cli api '{"id":1,"method":"version"}' *> out\api-version.txt
+          Get-Content out\cli-help.txt -TotalCount 40
+
+      - name: Install the dropped packages where the app loads them
+        if: inputs.packages_dir != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $target = Join-Path $env:APPDATA "studio.elmohamdy.app\effects"
+          New-Item -ItemType Directory -Force $target | Out-Null
+          $src = "${{ inputs.packages_dir }}"
+          # the drop may be a folder of package folders, or hold one level of
+          # wrapping (drop2/): every folder with an effect.toml is a package
+          Get-ChildItem $src -Recurse -Directory |
+            Where-Object { Test-Path (Join-Path $_.FullName "effect.toml") } |
+            ForEach-Object { Copy-Item $_.FullName (Join-Path $target $_.Name) -Recurse -Force }
+          Get-ChildItem $target -Directory | ForEach-Object { $_.Name } | Out-File out\installed.txt
+          "installed: $((Get-ChildItem $target -Directory).Count) packages in $target"
+
+      - name: Check every package
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $cli = "src\target\x86_64-pc-windows-msvc\release\concat-cli.exe"
+          $target = Join-Path $env:APPDATA "studio.elmohamdy.app\effects"
+          "package,exit,seconds" | Out-File out\check.csv -Encoding utf8
+          $dirs = @()
+          if (Test-Path $target) { $dirs += Get-ChildItem $target -Directory }
+          $builtin = "src\crates\concat-effects\packages"
+          $dirs += Get-ChildItem $builtin -Directory
+          foreach ($d in $dirs) {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            & $cli check $d.FullName *> (Join-Path out ("check-" + $d.Name + ".txt"))
+            $code = $LASTEXITCODE
+            $sw.Stop()
+            $note = if ($code -eq 0) { "ok" } else { "exit $code" }
+            ('{0},{1},{2}' -f $d.Name, $note, [int]$sw.Elapsed.TotalSeconds) | Out-File out\check.csv -Append -Encoding utf8
+          }
+          Get-Content out\check.csv | Group-Object { ($_ -split ',')[1] } | ForEach-Object { "$($_.Name): $($_.Count)" }
+
+      - name: Draw every card from a still
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $cli = "src\target\x86_64-pc-windows-msvc\release\concat-cli.exe"
+          # preview takes a still or the first frame of a video
+          $still = "drive\clips\1-31-gulf.mp4"
+          $target = Join-Path $env:APPDATA "studio.elmohamdy.app\effects"
+          $ids = @()
+          if (Test-Path $target) { $ids += (Get-ChildItem $target -Directory).Name }
+          $ids += (Get-ChildItem "src\crates\concat-effects\packages" -Directory).Name
+          "id,exit,bytes" | Out-File out\preview.csv -Encoding utf8
+          $n = 0
+          foreach ($id in $ids) {
+            $out = Join-Path "out" ("card-" + $id + ".jpg")
+            & $cli preview $still $out --effect $id *> (Join-Path "out" ("preview-" + $id + ".txt"))
+            $code = $LASTEXITCODE
+            $size = if (Test-Path $out) { (Get-Item $out).Length } else { 0 }
+            ('{0},{1},{2}' -f $id, $code, $size) | Out-File out\preview.csv -Append -Encoding utf8
+            $n++
+          }
+          "previewed $n effects"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measure-out
+          path: out/

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.vertical-blinds"
+name = "Vertical Blinds"
+kind = "transition"
+category = "Wipe"
+order = 202
+description = "Fourteen vertical slats open left to right."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

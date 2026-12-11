@@ -1,0 +1,28 @@
+[effect]
+id = "elmohamdy.audio-presence"
+name = "Presence"
+kind = "audio"
+category = "Tone"
+order = 505
+intensity = "gain"
+description = "Brings the words forward by lifting the range the consonants live in."
+
+[[param]]
+key = "gain"
+label = "Gain"
+min = 0
+max = 9
+default = 3
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "hz"
+label = "Centre"
+min = 1500
+max = 5000
+default = 3000
+step = 100
+unit = "Hz"
+[ffmpeg]
+chain = "equalizer=f={fixed(hz, 0)}:t=q:w=1.2:g={fixed(gain, 1)},alimiter=limit=0.95"

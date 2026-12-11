@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.triangle-wipe"
+name = "Triangle Wipe"
+kind = "transition"
+category = "Wipe"
+order = 211
+description = "A triangle rises from the bottom edge and widens as it climbs."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

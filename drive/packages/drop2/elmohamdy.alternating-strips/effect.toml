@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.alternating-strips"
+name = "Alternating Strips"
+kind = "transition"
+category = "Wipe"
+order = 223
+description = "Eight vertical strips, each opening from the opposite side to its neighbour."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

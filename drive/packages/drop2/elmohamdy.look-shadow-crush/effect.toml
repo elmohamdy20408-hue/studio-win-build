@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-shadow-crush"
+name = "Shadow Crush"
+kind = "filter"
+category = "Color"
+order = 406
+description = "The deepest shadows pulled down for weight, everything above them untouched."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

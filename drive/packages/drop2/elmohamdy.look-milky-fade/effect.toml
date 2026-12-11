@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-milky-fade"
+name = "Milky Fade"
+kind = "filter"
+category = "Tone"
+order = 403
+description = "A soft grey lifted into the shadows with a gentle S-curve."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

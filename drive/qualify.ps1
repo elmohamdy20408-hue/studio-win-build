@@ -103,8 +103,14 @@ function Compare-Shot([string]$a, [string]$b, [int]$xmin) {
   } finally { $ba.Dispose(); $bb.Dispose() }
 }
 
+function Leaf([string]$path) {
+  # a run that could not take one of the two shots still writes its row
+  if ([string]::IsNullOrWhiteSpace($path)) { return "" }
+  return (Split-Path $path -Leaf)
+}
+
 function Add-Row([string]$tab, [string]$cat, [string]$tool, $diff, [string]$verdict, [string]$note, [string]$basePng, [string]$cardPng) {
-  $line = '{0},{1},{2},"{3}",{4},{5},{6},"{7}",{8},{9}' -f (Get-Date -Format s), $tab, $cat, ($tool -replace '"','""'), $diff.fraction, [Math]::Round($diff.mean, 3), $verdict, ($note -replace '"','""'), (Split-Path $basePng -Leaf), (Split-Path $cardPng -Leaf)
+  $line = '{0},{1},{2},"{3}",{4},{5},{6},"{7}",{8},{9}' -f (Get-Date -Format s), $tab, $cat, ($tool -replace '"','""'), $diff.fraction, [Math]::Round($diff.mean, 3), $verdict, ($note -replace '"','""'), (Leaf $basePng), (Leaf $cardPng)
   $line | Out-File $ledger -Append -Encoding utf8
 }
 

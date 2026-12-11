@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-mono-neutral"
+name = "Mono Neutral"
+kind = "filter"
+category = "Color"
+order = 403
+description = "Neutral black and white with a touch of contrast, nothing tinted."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

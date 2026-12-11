@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.blinds"
+name = "Blinds"
+kind = "transition"
+category = "Wipe"
+order = 201
+description = "Twelve horizontal slats open one after another from the top."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

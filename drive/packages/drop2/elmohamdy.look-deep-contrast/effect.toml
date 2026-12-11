@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-deep-contrast"
+name = "Deep Contrast"
+kind = "filter"
+category = "Color"
+order = 404
+description = "A firm S-curve and harder contrast, colour held back so skin stays as shot."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.fx-anamorphic-streak"
+name = "Anamorphic Streak"
+kind = "filter"
+category = "Light"
+order = 600
+description = "A horizontal streak bleeds out of the brightest points, the way a wide lens flares."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

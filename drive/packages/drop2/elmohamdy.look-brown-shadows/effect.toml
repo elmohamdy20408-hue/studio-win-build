@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-brown-shadows"
+name = "Brown Shadows"
+kind = "filter"
+category = "Retro"
+order = 402
+description = "Warm brown in the shadows for an aged print, skin untouched."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

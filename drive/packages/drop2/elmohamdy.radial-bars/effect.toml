@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.radial-bars"
+name = "Radial Bars"
+kind = "transition"
+category = "Spin"
+order = 224
+description = "Twelve bars fan out from the centre, each one a step behind the last."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.diamond-wipe"
+name = "Diamond Wipe"
+kind = "transition"
+category = "Wipe"
+order = 204
+description = "A diamond grows out of the centre until it fills the frame."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

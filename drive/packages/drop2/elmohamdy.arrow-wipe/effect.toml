@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.arrow-wipe"
+name = "Arrow Wipe"
+kind = "transition"
+category = "Stylised"
+order = 233
+description = "An arrow pushes in from the left and opens the frame behind its head."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

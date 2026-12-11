@@ -1,0 +1,28 @@
+[effect]
+id = "elmohamdy.audio-dehum"
+name = "De-hum"
+kind = "audio"
+category = "Clean"
+order = 500
+intensity = "hz"
+description = "Takes the mains hum and its harmonics out from under the voice."
+
+[[param]]
+key = "hz"
+label = "Mains"
+min = 50
+max = 60
+default = 50
+step = 10
+unit = "Hz"
+
+[[param]]
+key = "depth"
+label = "Depth"
+min = 0
+max = 24
+default = 18
+step = 1
+unit = "dB"
+[ffmpeg]
+chain = "equalizer=f={fixed(hz, 0)}:t=q:w=8:g=-{fixed(depth, 0)},equalizer=f={fixed(hz * 2, 0)}:t=q:w=10:g=-{fixed(depth * 0.6, 0)},alimiter=limit=0.95"

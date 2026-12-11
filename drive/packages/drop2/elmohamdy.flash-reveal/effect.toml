@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.flash-reveal"
+name = "Flash Reveal"
+kind = "transition"
+category = "Light"
+order = 236
+description = "A short flash at the cut, then the incoming shot is simply there."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

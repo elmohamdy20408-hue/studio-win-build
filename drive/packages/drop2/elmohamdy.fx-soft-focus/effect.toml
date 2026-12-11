@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.fx-soft-focus"
+name = "Soft Focus"
+kind = "filter"
+category = "Blur"
+order = 602
+description = "A wide soft glow laid over the picture while the detail underneath stays sharp."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

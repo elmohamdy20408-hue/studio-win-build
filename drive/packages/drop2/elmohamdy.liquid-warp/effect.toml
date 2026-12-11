@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.liquid-warp"
+name = "Liquid Warp"
+kind = "transition"
+category = "Distort"
+order = 234
+description = "A rippling edge runs down the frame, the boundary itself bending as it goes."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

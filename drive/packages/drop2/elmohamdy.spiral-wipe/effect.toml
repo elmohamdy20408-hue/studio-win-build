@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.spiral-wipe"
+name = "Spiral Wipe"
+kind = "transition"
+category = "Wipe"
+order = 207
+description = "The incoming shot winds in along a spiral from the centre outward."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

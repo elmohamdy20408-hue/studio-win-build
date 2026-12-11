@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.checker-wipe"
+name = "Checker Wipe"
+kind = "transition"
+category = "Wipe"
+order = 203
+description = "Squares of the incoming shot arrive in checker order across the frame."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"
