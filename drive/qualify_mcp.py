@@ -112,7 +112,8 @@ def dump(m):
 def probe(m, clip, outdir):
     """What the first three calls really hand back, written down as they came."""
     os.makedirs(outdir, exist_ok=True)
-    loc = os.path.join(outdir, "projects")
+    # the API writes only under the user's home; a project elsewhere is refused
+    loc = os.path.join(os.path.expanduser("~"), "qualify-projects")
     os.makedirs(loc, exist_ok=True)
     proj = os.path.join(loc, "qualify")
     raw = {}
@@ -162,7 +163,8 @@ def clip_of(m, proj):
 
 def sweep(m, clip, outdir, limit=None, export_every=10):
     os.makedirs(outdir, exist_ok=True)
-    loc = os.path.join(outdir, "projects")
+    # the API writes only under the user's home; a project elsewhere is refused
+    loc = os.path.join(os.path.expanduser("~"), "qualify-projects")
     os.makedirs(loc, exist_ok=True)
     proj = os.path.join(loc, "qualify")
 
