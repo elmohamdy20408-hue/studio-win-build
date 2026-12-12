@@ -1,0 +1,95 @@
+name: formvfx-text-frame
+# One frame out of the installed FormVFX on the CPU, with Arabic, English and
+# numbers on it. The formvfx Python package only talks HTTP to the running
+# engine, so the source tree is cloned for that package alone.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frame:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: nodemode-dev/formVFX
+          ref: main
+          path: src
+          sparse-checkout: |
+            python
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install FormVFX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $base = "https://github.com/nodemode-dev/formVFX/releases/download/v0.65.0"
+          curl.exe -L --retry 3 -o out\setup.exe "$base/formvfx-0.65.0-windows-x64-setup.exe"
+          $mine = (Get-FileHash out\setup.exe -Algorithm SHA256).Hash.ToLower()
+          "sha256: $mine" | Tee-Object -FilePath out\run.txt
+          if ($mine -ne "8e5b405dd486c0597a8504e93408d10e6f5e86d47ad1313183cae6d68f15acf3") { throw "SHA256 is not the published one" }
+          $p = Start-Process -FilePath out\setup.exe -ArgumentList "/S" -PassThru -Wait
+          "installer exit: $($p.ExitCode)" | Tee-Object -FilePath out\run.txt -Append
+
+      - name: Start it on the CPU and render three texts
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Continue"
+          $env:FORMVFX_GPU = "0"
+          $exe = "$env:LOCALAPPDATA\FormVFX\formvfx.exe"
+          $p = Start-Process -FilePath $exe -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          $h = @{ "x-formvfx-local" = "1" }
+          $up = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep -Seconds 1
+            try { $r = Invoke-RestMethod -Uri "http://127.0.0.1:8250/api/health" -Headers $h -TimeoutSec 3; "health after $($i+1)s: $($r | ConvertTo-Json -Compress)" | Tee-Object -FilePath out\run.txt -Append; $up = $true; break } catch { }
+          }
+          if (-not $up) { "the engine never answered on 8250" | Tee-Object -FilePath out\run.txt -Append; Get-Content out\stderr.txt -ErrorAction SilentlyContinue | Select-Object -Last 30; exit 0 }
+          $env:FORMVFX_URL = "http://127.0.0.1:8250"
+          $env:PYTHONPATH = "$env:GITHUB_WORKSPACE\src\python"
+          $script = @'
+          import json, sys, formvfx
+          print("engine:", formvfx.state().get("name", "?"), flush=True)
+          c = formvfx.new_comp("Text probe", 1920, 1080, 10.0, 30.0)
+          print("comp:", c.id, c.name, flush=True)
+          c.add_solid("Backdrop", "#101418")
+          ar = c.add_text("أشرف الحوفي", name="AR", position=[960, 420], size=190, fill="#ffffff", justify="center")
+          en = c.add_text("ASHRAF EL HOFY", name="EN", position=[960, 620], size=110, fill="#ffd166", justify="center")
+          num = c.add_text("2026 · 12 · 06 · 128 · 97%", name="NUM", position=[960, 800], size=90, fill="#7fd1ff", justify="center")
+          print("layers:", [l.name for l in c.layers], flush=True)
+          path = r"%s\out\frame-text.png" % __import__("os").environ["GITHUB_WORKSPACE"]
+          print("render:", formvfx.render_frame(c, 1.0, path), flush=True)
+          '@
+          $script | Out-File -Encoding utf8 out\probe.py
+          python out\probe.py 2>&1 | Tee-Object -FilePath out\run.txt -Append
+          "probe exit: $LASTEXITCODE" | Tee-Object -FilePath out\run.txt -Append
+          if (Test-Path out\frame-text.png) {
+            $f = Get-Item out\frame-text.png
+            "frame: $($f.Length) bytes" | Tee-Object -FilePath out\run.txt -Append
+            Add-Type -AssemblyName System.Drawing
+            $img = [System.Drawing.Image]::FromFile($f.FullName)
+            "frame size: $($img.Width)x$($img.Height)" | Tee-Object -FilePath out\run.txt -Append
+            $img.Dispose()
+          } else { "no frame file" | Tee-Object -FilePath out\run.txt -Append }
+          Get-Process | Where-Object { $_.ProcessName -match 'formvfx' } | Stop-Process -Force -ErrorAction SilentlyContinue
+
+      - name: What it said
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: Get-Content out\stderr.txt -ErrorAction SilentlyContinue | Select-Object -Last 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: formvfx-text-frame-out
+          path: out/
