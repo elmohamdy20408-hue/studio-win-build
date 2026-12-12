@@ -25,6 +25,10 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 # Python 3.11's -I implies -P, which keeps this folder off sys.path; the
 # extra renderers live beside this file, so put it back.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Run as a program this file is `__main__`, and `import emrender` inside
+# emrender_extra would load it a second time with a second set of globals:
+# the recorded Arabic lines would go to one and be read from the other.
+sys.modules.setdefault("emrender", sys.modules["__main__"])
 
 
 def _find_program(name):
@@ -85,6 +89,185 @@ def video_encoder():
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "fonts")
+
+# ---------------------------------------------------------------- Arabic text
+# Pillow's Windows wheels ship without libraqm: direction="rtl" raises there,
+# and Arabic drawn without it comes out with its letters apart. So every
+# Arabic string is recorded instead of drawn, and burned in afterwards by
+# FFmpeg's libass, which shapes with harfbuzz and fribidi and reads the pack's
+# own fonts. Latin text still goes through Pillow.
+import re as _re
+
+_ASS_LINES = []
+_ASS_FPS = 30.0
+_ASS_FRAME = 0
+_ASS_NOW = 0.0
+_ARABIC = _re.compile("[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def _arabic(text):
+    return bool(isinstance(text, str) and _ARABIC.search(text))
+
+
+def _ass_align(anchor):
+    """PIL's two-letter anchor as ASS's numpad alignment."""
+    a = (anchor or "la").lower()
+    if len(a) < 2:
+        return 7
+    column = {"l": 0, "m": 1, "r": 2, "s": 0}.get(a[0], 0)
+    row = {"a": 0, "m": 1, "s": 2, "d": 2}.get(a[1], 0)
+    return 7 - 3 * row + column
+
+
+def _ass_colour(fill):
+    from PIL import ImageColor
+    try:
+        if isinstance(fill, str):
+            r, g, b = ImageColor.getrgb(fill)[:3]
+        elif isinstance(fill, (tuple, list)) and len(fill) >= 3:
+            r, g, b = fill[:3]
+        else:
+            r, g, b = 255, 255, 255
+    except Exception:
+        r, g, b = 255, 255, 255
+    return "&H%02X%02X%02X&" % (int(b), int(g), int(r))
+
+
+def _record(xy, text, font, fill, anchor):
+    align = _ass_align(anchor)
+    y = float(xy[1])
+    size = float(getattr(font, "size", 48) or 48)
+    # Pillow's "a" anchor is the ascender's top; libass's top alignment is the
+    # top of a line box that carries leading above it. Lift it by the gap.
+    if align in (7, 8, 9):
+        y -= 0.12 * size
+    _ASS_LINES.append({
+        "text": text,
+        "x": float(xy[0]), "y": y,
+        "size": size,
+        "colour": _ass_colour(fill),
+        "align": align,
+        "font": os.path.splitext(os.path.basename(getattr(font, "path", "") or ""))[0],
+        "t": _ASS_NOW,
+    })
+
+
+_orig_text = ImageDraw.ImageDraw.text
+_orig_bbox = ImageDraw.ImageDraw.textbbox
+_orig_length = ImageDraw.ImageDraw.textlength
+
+
+def _text(self, xy, text, *a, **kw):
+    if _arabic(text):
+        _record(xy, text, kw.get("font", a[1] if len(a) > 1 else None),
+                kw.get("fill", a[0] if a else None), kw.get("anchor"))
+        return
+    kw.pop("direction", None)
+    kw.pop("language", None)
+    return _orig_text(self, xy, text, *a, **kw)
+
+
+def _bbox(self, xy, text, *a, **kw):
+    kw.pop("direction", None)
+    kw.pop("language", None)
+    return _orig_bbox(self, xy, text, *a, **kw)
+
+
+def _length(self, text, *a, **kw):
+    kw.pop("direction", None)
+    kw.pop("language", None)
+    return _orig_length(self, text, *a, **kw)
+
+
+_orig_save = Image.Image.save
+
+
+def _save(self, fp, *a, **kw):
+    global _ASS_FRAME, _ASS_NOW
+    result = _orig_save(self, fp, *a, **kw)
+    if isinstance(fp, str) and fp.lower().endswith(".png"):
+        _ASS_FRAME += 1
+        _ASS_NOW = _ASS_FRAME / _ASS_FPS if _ASS_FPS else 0.0
+    return result
+
+
+if not getattr(Image.Image, "_elm_arabic", False):
+    Image.Image._elm_arabic = True
+    Image.Image.save = _save
+
+if not getattr(ImageDraw.ImageDraw, "_elm_arabic", False):
+    ImageDraw.ImageDraw._elm_arabic = True
+    ImageDraw.ImageDraw.text = _text
+    ImageDraw.ImageDraw.textbbox = _bbox
+    ImageDraw.ImageDraw.textlength = _length
+
+
+def _ass_time(seconds):
+    seconds = max(0.0, float(seconds))
+    h = int(seconds // 3600)
+    m = int((seconds % 3600) // 60)
+    return "%d:%02d:%05.2f" % (h, m, seconds % 60)
+
+
+def _burn_arabic(path, w, h, fps, duration):
+    """One libass pass over the finished render, in a scratch folder.
+
+    The .ass is written there and named relatively, so no drive letter or
+    space ever reaches ffmpeg's filter parser.
+    """
+    if not _ASS_LINES:
+        return
+    work = tempfile.mkdtemp(prefix="ass-")
+    try:
+        head = (
+            "[Script Info]\nScriptType: v4.00+\nPlayResX: %d\nPlayResY: %d\n"
+            "WrapStyle: 2\nScaledBorderAndShadow: yes\n\n"
+            "[V4+ Styles]\n"
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, "
+            "OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, "
+            "ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
+            "MarginL, MarginR, MarginV, Encoding\n"
+            "Style: Main,Almarai,48,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
+            "0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1\n\n"
+            "[Events]\n"
+            "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, "
+            "Effect, Text\n" % (w, h)
+        )
+        groups = {}
+        for line in _ASS_LINES:
+            key = (line["text"], round(line["x"], 1), round(line["y"], 1),
+                   round(line["size"], 1), line["colour"], line["align"], line["font"])
+            seen = groups.get(key)
+            if seen is None:
+                groups[key] = [line["t"], line["t"], line]
+            else:
+                seen[0] = min(seen[0], line["t"])
+                seen[1] = max(seen[1], line["t"])
+        body = []
+        for (text, x, y, size, colour, align, face), (first, last, line) in groups.items():
+            tags = "\\an%d\\pos(%.1f,%.1f)\\fs%.1f\\c%s" % (align, x, y, size, colour)
+            if face:
+                tags += "\\fn" + face
+            end = min(float(duration), last + 1.0 / (fps or 30))
+            body.append("Dialogue: 0,%s,%s,Main,,0,0,0,,{%s}%s" % (
+                _ass_time(first), _ass_time(end), tags, text.replace("\n", "\\N")))
+        with open(os.path.join(work, "subs.ass"), "w", encoding="utf-8") as f:
+            f.write(head + "\n".join(body) + "\n")
+        # relpath across two drives raises on Windows, and the runner's temp
+        # folder and its workspace are on different drives: carry the fonts.
+        shutil.copytree(FONTS, os.path.join(work, "fonts"))
+        fonts = "fonts"
+        out2 = os.path.join(work, "out.mp4")
+        cmd = [FFMPEG, "-v", "error", "-y", "-i", os.path.abspath(path),
+               "-vf", "ass=subs.ass:fontsdir=%s" % fonts,
+               "-c:a", "copy"] + encode_args(w, h, fps) + [out2]
+        done = subprocess.run(cmd, cwd=work, capture_output=True, text=True)
+        if done.returncode != 0:
+            sys.stderr.write("libass pass failed: %s\n%s\n" % (" ".join(cmd), done.stderr[-3000:]))
+            raise SystemExit("libass pass failed")
+        shutil.move(out2, path)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 FONT_FILES = {
     "Almarai": "Almarai-Bold.ttf",
@@ -662,7 +845,11 @@ def cmd_render(args):
     fps = args.fps or out["fps"]
     dur = args.duration or float(tpl.get("timing", {}).get("preview_seconds", 4))
     fn = RENDERERS[tpl["renderer"]]
+    global _ASS_FPS, _ASS_FRAME, _ASS_NOW
+    del _ASS_LINES[:]
+    _ASS_FPS, _ASS_FRAME, _ASS_NOW = float(fps), 0, 0.0
     fn(tpl, p, args.input, args.output, args.start, dur, w, h, fps, args.crf)
+    _burn_arabic(args.output, w, h, fps, dur)
     print(json.dumps({"ok": True, "output": args.output, "template": tpl["id"],
                       "duration": dur, "size": [w, h], "fps": fps}, ensure_ascii=False))
 
