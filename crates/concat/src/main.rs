@@ -8,6 +8,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod launch;
+#[cfg(windows)]
+mod graphics_check;
 
 use launch::Launch;
 
@@ -17,6 +19,10 @@ fn main() -> Result<(), slint::PlatformError> {
     // but an exit code (#326). It writes to standard error until the log
     // opens, and to both after.
     concat_host::crash::catch();
+    #[cfg(windows)]
+    if std::env::args_os().len() == 2 && std::env::args_os().nth(1).is_some_and(|arg| arg == "--graphics-self-test") {
+        std::process::exit(graphics_check::probe());
+    }
     let launch = launch::parse(std::env::args_os().skip(1));
     // Before the log, the GPU and the window: all this proves is that the
     // executable and the libraries it links were loaded, and it should
@@ -64,6 +70,8 @@ fn main() -> Result<(), slint::PlatformError> {
         .inspect_err(concat::report_startup_failure)?;
     match launch {
         Launch::Normal(project) => {
+            #[cfg(windows)]
+            graphics_check::choose();
             concat::run_with_project(project).inspect_err(concat::report_startup_failure)
         }
         Launch::Software => {

@@ -1179,16 +1179,25 @@ pub fn render_on(
     // that failed - the disk full, a read error - left a truncated file
     // where the previous export had been (audit 2026-10-09, finding 4).
     let result = (|| -> Result<(), String> {
-        render_picture(
-            request,
-            compositor,
-            rate,
-            total_frames,
-            &visible,
-            transitions,
-            &silent,
-            &mut reporter,
-        )?;
+        let picture = render_picture(
+            request, compositor, rate, total_frames, &visible, transitions.clone(),
+            &silent, &mut reporter, false,
+        );
+        if let Err(error) = picture {
+            let Some(reason) = error.strip_prefix(DEVICE_RECOVERY_FAILED) else { return Err(error); };
+            if !cfg!(windows) { return Err(reason.to_owned()); }
+            reporter.cancelled()?;
+            cpu_picture_supported(request, &visible, &transitions)
+                .map_err(|limits| format!("Graphics device lost. {limits}"))?;
+            log::warn!("export: {reason}; restarting from frame 0 on the CPU");
+            reporter.emit(0, total_frames, RENDERING_ON_CPU);
+            // A GPU pass may have queued frames before it failed. That writer
+            // was dropped before retrying; never mux a partly rendered file.
+            render_picture(
+                request, None, rate, total_frames, &visible, transitions,
+                &silent, &mut reporter, true,
+            )?;
+        }
 
         let finished = if sound.is_empty() {
             &silent
@@ -1619,6 +1628,8 @@ const NO_RENDERER: &str = "this device's GPU could not be used to draw with";
 #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "ios")))]
 const NO_RENDERER: &str = "no GPU or software renderer is available to draw with";
 
+const DEVICE_RECOVERY_FAILED: &str = "[concat-graphics-recovery] ";
+
 /// How many times an export's device may die under it before the export
 /// gives up: the first death is answered on the GPU again - on the device
 /// the export was lent, where it was lent one, and otherwise a fresh
@@ -1756,6 +1767,7 @@ fn render_picture(
     transitions: Vec<TransitionSpan>,
     destination: &Path,
     reporter: &mut Reporter<'_>,
+    force_cpu: bool,
 ) -> Result<(), String> {
     let effect_offset = quantise(request.effect_time_offset, rate);
     // Whether the window lent its device: a death under the export is then
@@ -1763,7 +1775,7 @@ fn render_picture(
     let lent = compositor.is_some();
     let mut compositor = match compositor {
         Some(gpu) => Some(gpu),
-        None if windows_cpu() => None,
+        None if force_cpu || windows_cpu() => None,
         None => WgpuCompositor::new(),
     };
     let cpu_only = compositor.is_none();
@@ -1840,7 +1852,9 @@ fn render_picture(
     // never finish, so the file is started again on the CPU's encoder -
     // slower, but it takes every frame - and the progress says so.
     'pass: loop {
-        let stage = if options.software_only {
+        let stage = if force_cpu {
+            RENDERING_ON_CPU
+        } else if options.software_only {
             RENDERING_IN_SOFTWARE
         } else {
             "rendering"
@@ -2334,6 +2348,9 @@ impl Spent {
 /// through: from the first frame, once, the count back at nothing.
 pub const RENDERING_IN_SOFTWARE: &str = "rendering in software";
 
+/// A graphics device failed and the timeline is being redrawn by the CPU.
+pub const RENDERING_ON_CPU: &str = "Graphics device unavailable. Restarting export on the CPU.";
+
 /// Whether an export goes again after its encoder failed with `error`,
 /// `frame` frames of `total` in, having opened it with `options`: once,
 /// and only when it was the platform's hardware encoder that stopped
@@ -2576,7 +2593,7 @@ impl Device<'_> {
                 *self.losses,
                 self.hdr,
                 self.lent.then_some(&*self.compositor),
-            )?;
+            ).map_err(|error| format!("{DEVICE_RECOVERY_FAILED}{error}"))?;
             self.compositor.planar(self.planar);
             frame = draw(&mut self.clock());
         }

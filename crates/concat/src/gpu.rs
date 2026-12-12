@@ -81,6 +81,7 @@ impl Gpu {
         // WARP; see `is_software`.
         let software = std::env::var("CONCAT_GPU")
             .is_ok_and(|value| value.trim().eq_ignore_ascii_case("software"));
+        if cfg!(windows) && software { return None; }
         if software {
             log::warn!("CONCAT_GPU=software: the window draws on the software rasteriser");
         }
