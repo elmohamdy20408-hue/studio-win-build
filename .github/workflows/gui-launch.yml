@@ -1,0 +1,96 @@
+name: gui-launch
+# The proof that the built installer puts a window on the screen: install it
+# the way a person does, start it with no arguments, wait for a real window
+# handle, photograph it, and time the whole thing.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "Run id that holds the built studio artifact"
+        required: true
+        default: "48891498634"
+      artifact_name:
+        description: "Artifact name exactly as the build uploaded it"
+        required: true
+        default: "Elmohamdy-studio-windows-x86_64"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  gui-launch:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: built
+
+      - name: Install like a person does, and time it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $setup = (Get-ChildItem built -Recurse -Filter *-setup.exe | Select-Object -First 1).FullName
+          $dir = "$env:GITHUB_WORKSPACE\app"
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-","/DIR=$dir" -Wait -PassThru
+          $sw.Stop()
+          "install exit: $($p.ExitCode)"
+          "install seconds: $([math]::Round($sw.Elapsed.TotalSeconds,1))" | Tee-Object -FilePath out\timings.txt
+          Get-ChildItem $dir -Filter *.exe | Select-Object Name, Length | Out-File out\installed.txt
+
+      - name: Start it with no arguments and wait for the window
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $exe = "$env:GITHUB_WORKSPACE\app\concat.exe"
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $proc = Start-Process -FilePath $exe -PassThru
+          $shown = $false
+          while ($sw.Elapsed.TotalSeconds -lt 120) {
+            Start-Sleep -Milliseconds 500
+            $proc.Refresh()
+            if ($proc.HasExited) { break }
+            if ($proc.MainWindowHandle -ne 0) { $shown = $true; break }
+          }
+          $sw.Stop()
+          "window shown: $shown"
+          "seconds to window: $([math]::Round($sw.Elapsed.TotalSeconds,1))" | Out-File out\timings.txt -Append
+          "process exited: $($proc.HasExited)" | Out-File out\timings.txt -Append
+          Start-Sleep -Seconds 8
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:GITHUB_WORKSPACE\out\window.png")
+          $g.Dispose(); $bmp.Dispose()
+          Get-Process concat -ErrorAction SilentlyContinue | ForEach-Object { $_.MainWindowTitle } | Out-File out\window-title.txt
+          Get-Process concat -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Content out\timings.txt
+
+      - name: What the app logged
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $logs = Join-Path $env:LOCALAPPDATA "studio.elmohamdy.app\logs"
+          if (Test-Path $logs) {
+            Get-ChildItem $logs -Filter *.log | Sort-Object LastWriteTime -Descending |
+              Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName out\app.log; Get-Content $_.FullName -TotalCount 25 }
+          } else { "no log folder at $logs" | Out-File out\app.log }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gui-launch-out
+          path: out/
