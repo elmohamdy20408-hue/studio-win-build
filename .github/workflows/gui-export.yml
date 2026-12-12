@@ -87,6 +87,9 @@ jobs:
             if (-not $prep.HasExited) { Stop-Process -Id $prep.Id; $prep.WaitForExit() }
           }
           Remove-Item "$env:APPDATA\app.concat.editor\settings.json"
+          # Fixture setup force-stops its disposable process; do not let its
+          # crash-start marker stand in for the normal first-launch path.
+          Remove-Item "$env:LOCALAPPDATA\app.concat.editor\startup" -ErrorAction SilentlyContinue
 
       - name: Open it in the window and click
         env:
