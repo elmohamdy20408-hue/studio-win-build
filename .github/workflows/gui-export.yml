@@ -8,11 +8,15 @@ on:
       artifact_run_id:
         description: "Run id that holds the staged app"
         required: true
-        default: "48986548800"
+        default: "48991154073"
       clicks:
         description: "x,y,label points to click in the window, semicolon separated"
-        required: true
-        default: "893,15,export"
+        required: false
+        default: ""
+      mode:
+        type: choice
+        options: [survey, export, warning]
+        default: survey
 
 permissions:
   actions: read
@@ -25,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: win-ci
+          persist-credentials: false
 
       - uses: actions/download-artifact@v4
         with:
@@ -34,48 +38,53 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: built
 
-      - name: The same FFmpeg build the app links
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          curl.exe -sSL -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n8.1.3-9-g29e619e767-win64-lgpl-shared-8.1.zip"
-          Expand-Archive ffmpeg.zip -DestinationPath ffdl
-          $dir = (Get-ChildItem ffdl -Directory | Select-Object -First 1).FullName
-          "$dir\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
-          & "$dir\bin\ffmpeg.exe" -hide_banner -encoders 2>&1 | Select-String -Pattern "libopenh264|h264_mf|libx264"
-
-      - name: Lay the app out and make the clip
+      - name: Build setup.exe from the Windows-verified stage and install it
+        env:
+          QA_MODE: ${{ inputs.mode }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force out | Out-Null
-          $src = (Get-ChildItem built -Recurse -Directory -Filter stage | Select-Object -First 1).FullName
-          New-Item -ItemType Directory -Force app | Out-Null
-          Copy-Item "$src\*" app -Recurse -Force
-          if (-not (Test-Path app\concat.exe)) { throw "concat.exe is not in the staged app" }
+          $src = (Resolve-Path built\stage).Path
+          if (-not (Test-Path "$src\concat.exe")) { throw "Missing staged app" }
+          Copy-Item README-INSTALL-AR-EN.md $src
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" } }
+          $output = "$env:GITHUB_WORKSPACE\out"
+          & $iscc '/DVersion=0.2.9' '/DArch=x64compatible' '/DSuffix=x86_64' "/DStage=$src" "/DOut=$output" assets\windows\concat.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          $setup = Join-Path $output 'Elmohamdy-studio-0.2.9-windows-x86_64-setup.exe'
+          Get-FileHash $setup -Algorithm SHA256 | Format-List | Out-File out\setup-sha256.txt
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          if (Test-Path $installed) { throw "Install destination is not clean" }
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed", "/LOG=$output\setup-log.txt" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
+          if (-not (Test-Path "$installed\unins000.exe")) { throw "Setup did not write an uninstaller" }
+          $app = "$installed\concat.exe"
+          if (-not (Test-Path $app)) { throw "Missing installed executable" }
+          "Installed executable: $app" | Set-Content out\run.txt
+          "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
           $clip = Join-Path $env:USERPROFILE "clip.mp4"
-          & "ffmpeg" -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3" -f lavfi -i "sine=frequency=440:duration=3" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
-          if (-not (Test-Path $clip)) { throw "no clip" }
-          "clip: $((Get-Item $clip).Length) bytes" | Tee-Object -FilePath out\run.txt
+          & "$installed\ffmpeg.exe" -v error -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=3" -f lavfi -i "sine=frequency=440:duration=3" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clip)) { throw "Fixture clip failed" }
           python .github\gui_export_project.py enable
           if ($LASTEXITCODE -ne 0) { throw "Could not configure the fixture" }
-          $app = "$env:GITHUB_WORKSPACE\app\concat.exe"
           $prep = Start-Process -FilePath $app -PassThru -RedirectStandardOutput out\prep-stdout.txt -RedirectStandardError out\prep-stderr.txt
           try {
-            python .github\gui_export_project.py seed $clip 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            python .github\gui_export_project.py seed $clip $env:QA_MODE 2>&1 | Tee-Object -FilePath out\run.txt -Append
             if ($LASTEXITCODE -ne 0) { throw "Could not seed the project through the running app" }
           } finally {
             if (-not $prep.HasExited) { Stop-Process -Id $prep.Id; $prep.WaitForExit() }
           }
-          Remove-Item "$env:APPDATA\studio.elmohamdy.app\settings.json"
+          Remove-Item "$env:APPDATA\app.concat.editor\settings.json"
 
       - name: Open it in the window and click
         env:
+          QA_MODE: ${{ inputs.mode }}
           CLICK_POINTS: ${{ inputs.clicks }}
         shell: pwsh
-        continue-on-error: true
         run: |
-          $ErrorActionPreference = "Continue"
+          $ErrorActionPreference = "Stop"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           Add-Type @"
           using System;
@@ -104,7 +113,7 @@ jobs:
             [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
           }
           $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
-          $proc = Start-Process -FilePath "$env:GITHUB_WORKSPACE\app\concat.exe" -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          $proc = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           $sw = [Diagnostics.Stopwatch]::StartNew()
           while ($sw.Elapsed.TotalSeconds -lt 120) {
             Start-Sleep -Milliseconds 700
@@ -118,7 +127,13 @@ jobs:
             [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
           }
           Start-Sleep -Seconds 8
+          if ($proc.HasExited -or $proc.MainWindowHandle -eq 0) { throw "Installed GUI did not open" }
           Shot "01-project"
+          if ($env:QA_MODE -ne 'warning') {
+            [System.Windows.Forms.SendKeys]::SendWait('^e')
+            Start-Sleep -Seconds 2
+            Shot "02-export-sheet"
+          }
           $n = 0
           foreach ($line in ($env:CLICK_POINTS -split ";")) {
             $t = $line.Trim()
@@ -131,21 +146,26 @@ jobs:
             Shot ("{0:d2}-{1}" -f $n, $p[2].Trim())
           }
           Get-Process concat -ErrorAction SilentlyContinue | ForEach-Object { "title: $($_.MainWindowTitle)" } | Out-File out\window.txt
-          Start-Sleep -Seconds 3
+          if ($env:QA_MODE -eq 'export') { Start-Sleep -Seconds 35; Shot "99-export-result" }
 
-      - name: What it wrote
-        if: always()
+      - name: Verify the actual MP4
+        if: inputs.mode == 'export'
         shell: pwsh
-        continue-on-error: true
         run: |
-          Get-Process concat -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-          $moved = Get-ChildItem (Join-Path $env:USERPROFILE "gui-export") -Recurse -Include *.mp4 -ErrorAction SilentlyContinue
-          foreach ($f in $moved) {
-            "== $($f.FullName) $($f.Length) bytes" | Tee-Object -FilePath out\run.txt -Append
-            Copy-Item $f.FullName out\ -Force
-            & "ffprobe" -v error -show_entries format=duration,size:stream=codec_name,width,height,nb_frames -of json $f.FullName 2>&1 | Tee-Object -FilePath out\run.txt -Append
-          }
-          Get-Content out\stderr.txt -ErrorAction SilentlyContinue | Select-Object -Last 20
+          $ErrorActionPreference = "Stop"
+          $files = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
+          if ($files.Count -ne 1) { throw "Expected exactly one GUI export in Movies, found $($files.Count)" }
+          $f = $files[0]
+          $probe = & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries format=duration,size:stream=codec_type,codec_name,width,height,nb_frames,sample_rate -of json $f.FullName
+          if ($LASTEXITCODE -ne 0) { throw "ffprobe failed" }
+          $probe | Tee-Object out\ffprobe.txt
+          $data = ($probe -join "`n") | ConvertFrom-Json
+          $v = @($data.streams | Where-Object codec_type -eq 'video')
+          $a = @($data.streams | Where-Object codec_type -eq 'audio')
+          if ($v.Count -ne 1 -or $v[0].codec_name -ne 'h264' -or $v[0].width -ne 1920 -or $v[0].height -ne 1080 -or $a.Count -ne 1 -or $a[0].codec_name -ne 'aac' -or [math]::Abs([double]$data.format.duration - 3) -gt 0.1) { throw "GUI export streams or duration are wrong" }
+          & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -xerror -i $f.FullName -map 0:v -map 0:a -f null -
+          if ($LASTEXITCODE -ne 0) { throw "Could not decode both streams" }
+          Copy-Item $f.FullName out\gui-export.mp4
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -155,3 +175,4 @@ jobs:
             out/*.png
             out/*.txt
             out/*.mp4
+            out/*-setup.exe

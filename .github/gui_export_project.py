@@ -10,7 +10,7 @@ import time
 
 HOST = '127.0.0.1'
 PORT = 7420
-SETTINGS = Path(os.environ['APPDATA']) / 'studio.elmohamdy.app' / 'settings.json'
+SETTINGS = Path(os.environ['APPDATA']) / 'app.concat.editor' / 'settings.json'
 LOCATION = Path(os.environ['USERPROFILE']) / 'gui-export'
 PROJECT = LOCATION / 'Export Test'
 
@@ -57,6 +57,9 @@ def main():
         media = call('media.import', path=str(PROJECT), file=sys.argv[2])['createdId']
         track = call('edit.apply', path=str(PROJECT), command={'op': 'addTrack', 'bottom': True})['createdId']
         clip = call('edit.apply', path=str(PROJECT), command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})['createdId']
+        if len(sys.argv) > 3 and sys.argv[3] == 'warning':
+            title = call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'دبا كلاسيك ٢٠٢٦ DIBBA', 'fontFamily': 'Studio QA intentionally missing font'}})['createdId']
+            print(f'Missing-font fixture title {title}')
         call('project.close', path=str(PROJECT), save=True)
         print(f'Prepared and saved fixture {PROJECT}; timeline clip {clip}')
 
