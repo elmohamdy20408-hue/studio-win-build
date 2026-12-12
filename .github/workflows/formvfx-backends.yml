@@ -1,0 +1,89 @@
+name: formvfx-backends
+# FormVFX dies in a compute pipeline on this runner. Is that the software
+# adapter or the shader itself? Start it once per wgpu backend and photograph
+# each attempt, then ask the engine whether it has a headless mode at all.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backends:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Install FormVFX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $base = "https://github.com/nodemode-dev/formVFX/releases/download/v0.65.0"
+          curl.exe -L --retry 3 -o out\setup.exe "$base/formvfx-0.65.0-windows-x64-setup.exe"
+          curl.exe -L --retry 3 -o out\SHA256SUMS.txt "$base/SHA256SUMS.txt"
+          $mine = (Get-FileHash out\setup.exe -Algorithm SHA256).Hash.ToLower()
+          $want = ((Get-Content out\SHA256SUMS.txt | Where-Object { $_ -match 'formvfx-0.65.0-windows-x64-setup.exe' })[0] -split '\s+')[0].ToLower()
+          "file $mine / published $want" | Tee-Object -FilePath out\sha.txt
+          if ($mine -ne $want) { throw "SHA256 does not match" }
+          $p = Start-Process -FilePath out\setup.exe -ArgumentList "/S" -PassThru -Wait
+          "installer exit: $($p.ExitCode)" | Tee-Object -FilePath out\sha.txt -Append
+
+      - name: What the engine offers
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          foreach ($exe in @("$env:LOCALAPPDATA\FormVFX\formvfx-engine.exe","$env:LOCALAPPDATA\FormVFX\formvfx.exe")) {
+            "==== $exe --help" | Tee-Object -FilePath out\help.txt -Append
+            $o = & $exe --help 2>&1 | Out-String
+            $o | Tee-Object -FilePath out\help.txt -Append
+            "==== $exe --version" | Tee-Object -FilePath out\help.txt -Append
+            $o = & $exe --version 2>&1 | Out-String
+            $o | Tee-Object -FilePath out\help.txt -Append
+          }
+          Get-ChildItem "$env:LOCALAPPDATA\FormVFX" | Select-Object Name, Length | Format-Table | Out-String | Tee-Object -FilePath out\help.txt -Append
+
+      - name: Start it once per backend
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot([string]$name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:GITHUB_WORKSPACE\out\$name.png")
+            $g.Dispose(); $bmp.Dispose()
+            "shot $name"
+          }
+          $exe = "$env:LOCALAPPDATA\FormVFX\formvfx.exe"
+          $n = 0
+          foreach ($b in @("dx12","vulkan","gl")) {
+            $n++
+            $env:WGPU_BACKEND = $b
+            $env:WGPU_POWER_PREF = "low"
+            "==== backend $b" | Tee-Object -FilePath out\backends.txt -Append
+            $p = Start-Process -FilePath $exe -PassThru -RedirectStandardOutput "out\stdout-$b.txt" -RedirectStandardError "out\stderr-$b.txt"
+            Start-Sleep -Seconds 25
+            $p.Refresh()
+            "exited: $($p.HasExited) code: $(if ($p.HasExited) { $p.ExitCode } else { 'running' })" | Tee-Object -FilePath out\backends.txt -Append
+            Shot ("0{0}-{1}" -f $n, $b)
+            if (-not $p.HasExited) { Get-Process $p.ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force }
+            Start-Sleep -Seconds 3
+            Remove-Item Env:WGPU_BACKEND
+          }
+
+      - name: What each attempt said
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          foreach ($f in (Get-ChildItem out -Filter 'stderr-*.txt')) { "---- $($f.Name)"; Get-Content $f.FullName | Select-Object -Last 25 }
+          foreach ($f in (Get-ChildItem out -Filter 'stdout-*.txt')) { "---- $($f.Name)"; Get-Content $f.FullName | Select-Object -Last 15 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: formvfx-backends-out
+          path: out/
