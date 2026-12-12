@@ -1,0 +1,75 @@
+name: measure-app
+# The number, from a build that already exists: take the staged app, seed its
+# own package folder with the 66 drop-in packages, start the window, and let
+# the harness ask the window to apply each one to a real clip.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "Run id that holds the staged app"
+        required: true
+        default: "48963900228"
+      artifact_name:
+        description: "Artifact name exactly as the build uploaded it"
+        required: true
+        default: "Elmohamdy-studio-windows-x86_64"
+      version:
+        description: "Version string, for the output folder name"
+        required: true
+        default: "0.2.9"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: built
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Where the app landed
+        shell: pwsh
+        run: |
+          Get-ChildItem built -Recurse -Filter concat.exe | Select-Object FullName
+          Get-ChildItem built -Directory | Select-Object FullName
+          New-Item -ItemType Directory -Force out | Out-Null
+
+      - name: Measure packages in the app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = (Get-ChildItem built -Recurse -Filter concat.exe | Select-Object -First 1).FullName
+          if (-not $exe) { throw "no concat.exe in the artifact" }
+          $out = "out\measure-${{ inputs.version }}"
+          python src\scripts\measure_in_app.py `
+            --app "$exe" `
+            --packages "src\scripts\effects-drop.zip" `
+            --app-args=--software `
+            --out $out
+          "exit: $LASTEXITCODE"
+          if (Test-Path "$out\measure-in-app.log") { Get-Content "$out\measure-in-app.log" -Tail 60 }
+          if (Test-Path "$out\measure-in-app.json") {
+            python -c "import json,sys;d=json.load(open(sys.argv[1],encoding='utf-8'));print(json.dumps(d.get('counts'),indent=1));print('errors:',d.get('errors'));print('rows:',len(d.get('packages',[])))" "$out\measure-in-app.json"
+          } else { throw "the harness wrote no measure-in-app.json" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measured-in-app-x86_64
+          path: out/measure-*/
+          if-no-files-found: warn

@@ -981,7 +981,7 @@ jobs:
           python src\scripts\measure_in_app.py `
             --app "stage\$name\concat.exe" `
             --packages "src\scripts\effects-drop.zip" `
-            --app-args "--software" `
+            --app-args=--software `
             --out $out
           Get-Content "$out\measure-in-app.log" -Tail 40
           exit 0
