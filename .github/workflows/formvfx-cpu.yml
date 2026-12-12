@@ -1,0 +1,75 @@
+name: formvfx-cpu
+# The README says FORM VFX_GPU=0 keeps rendering on the CPU. Does the installed
+# app then open on a runner with no real GPU?
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Install FormVFX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $base = "https://github.com/nodemode-dev/formVFX/releases/download/v0.65.0"
+          curl.exe -L --retry 3 -o out\setup.exe "$base/formvfx-0.65.0-windows-x64-setup.exe"
+          curl.exe -L --retry 3 -o out\SHA256SUMS.txt "$base/SHA256SUMS.txt"
+          $mine = (Get-FileHash out\setup.exe -Algorithm SHA256).Hash.ToLower()
+          $want = ((Get-Content out\SHA256SUMS.txt | Where-Object { $_ -match 'formvfx-0.65.0-windows-x64-setup.exe' })[0] -split '\s+')[0].ToLower()
+          if ($mine -ne $want) { throw "SHA256 does not match: $mine vs $want" }
+          "SHA256 matches: $mine" | Tee-Object -FilePath out\run.txt
+          $p = Start-Process -FilePath out\setup.exe -ArgumentList "/S" -PassThru -Wait
+          "installer exit: $($p.ExitCode)" | Tee-Object -FilePath out\run.txt -Append
+
+      - name: Start it on the CPU
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot([string]$name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:GITHUB_WORKSPACE\out\$name.png")
+            $g.Dispose(); $bmp.Dispose()
+            "shot $name"
+          }
+          $env:FORMVFX_GPU = "0"
+          "FORMVFX_GPU=$env:FORMVFX_GPU" | Tee-Object -FilePath out\run.txt -Append
+          $exe = "$env:LOCALAPPDATA\FormVFX\formvfx.exe"
+          $p = Start-Process -FilePath $exe -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          while ($sw.Elapsed.TotalSeconds -lt 120) {
+            Start-Sleep -Milliseconds 700
+            $p.Refresh()
+            if ($p.HasExited) { "exited after $([int]$sw.Elapsed.TotalSeconds)s code $($p.ExitCode)" | Tee-Object -FilePath out\run.txt -Append; break }
+            if ($p.MainWindowHandle -ne 0) { break }
+          }
+          "window handle: $($p.MainWindowHandle) after $([int]$sw.Elapsed.TotalSeconds)s" | Tee-Object -FilePath out\run.txt -Append
+          Start-Sleep -Seconds 12
+          Shot "01-cpu-12s"
+          Start-Sleep -Seconds 20
+          Shot "02-cpu-32s"
+          Get-Process | Where-Object { $_.ProcessName -match 'formvfx' } | Select-Object ProcessName, Id, MainWindowTitle | Out-File out\procs.txt
+          Get-Process | Where-Object { $_.ProcessName -match 'formvfx' } | Stop-Process -Force -ErrorAction SilentlyContinue
+
+      - name: What it said
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          foreach ($f in @("out\stderr.txt","out\stdout.txt")) { if (Test-Path $f) { "---- $f"; Get-Content $f | Select-Object -Last 30 } }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: formvfx-cpu-out
+          path: out/
