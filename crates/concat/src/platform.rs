@@ -450,7 +450,7 @@ pub fn select_backend(
     let asked = cfg!(target_vendor = "apple")
         && std::env::var("CONCAT_GPU")
             .is_ok_and(|value| value.trim().eq_ignore_ascii_case("software"));
-    let software = asked || gpu.as_ref().is_some_and(Gpu::is_software);
+    let software = asked || gpu.as_ref().is_some_and(Gpu::is_software) || (cfg!(windows) && gpu.is_none());
     if asked {
         log::warn!(
             "CONCAT_GPU=software: the window draws on the CPU and the monitor on a Metal device of its own"
@@ -466,6 +466,7 @@ pub fn select_backend(
         // this function - so nothing reads the environment concurrently.
         unsafe { std::env::set_var("CONCAT_GPU", "software") };
         gpu = None;
+        if cfg!(windows) { concat_media::set_hardware_decode(false); }
     } else if gpu.is_none() {
         log::warn!("no GPU adapter; the monitor composites on the CPU");
     }

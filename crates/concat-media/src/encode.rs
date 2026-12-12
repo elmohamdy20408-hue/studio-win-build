@@ -867,7 +867,9 @@ fn allowed_attempts(
     attempts(encoder_name)
         .iter()
         .copied()
-        .filter(move |attempt| !software_only || attempt.in_software(encoder_name))
+        .filter(move |attempt| {
+            !software_only || (encoder_name != "h264_mf" && attempt.in_software(encoder_name))
+        })
 }
 
 /// The most a plain ask puts on a phone's chip, in kb/s: room for a clean

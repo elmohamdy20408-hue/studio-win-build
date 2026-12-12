@@ -414,6 +414,7 @@ impl Reader {
         still: bool,
         index: i64,
         keyframes: bool,
+        software: bool,
     ) -> Result<Self> {
         // Unpaced, so every source frame comes out with its own timestamp
         // and the index is read from that; a seek lands on the keyframe at
@@ -429,6 +430,9 @@ impl Reader {
             .in_range(range)
             .deep(deep)
             .threaded(READER_THREADS);
+        if software {
+            options.hardware = crate::HwPolicy::Software;
+        }
         if keyframes {
             options = options.nearest_keyframes();
         }
@@ -676,6 +680,7 @@ struct Counters {
 /// behind each other. Two callers wanting the *same* reader take turns,
 /// which is what a single decoder demands anyway.
 pub struct ReaderPool {
+    software: bool,
     /// Source frames: the file at a level, untreated.
     sources: Mutex<FrameCache<SourceKey>>,
     /// Source frames after their crop, fit and chain, at the output size.
@@ -723,6 +728,7 @@ impl ReaderPool {
     pub fn new(cache_bytes: usize, max_readers: usize) -> Self {
         let treated = cache_bytes / 4;
         Self {
+            software: false,
             sources: Mutex::new(FrameCache::new(cache_bytes - treated)),
             treated: Mutex::new(FrameCache::new(treated)),
             readers: Mutex::new(Readers {
@@ -740,6 +746,12 @@ impl ReaderPool {
     /// 512 MB of frames, eight warm readers - enough for a busy timeline.
     pub fn with_defaults() -> Self {
         Self::new(512 * 1024 * 1024, 8)
+    }
+
+    /// A dedicated pool that never opens a hardware decoder.
+    pub fn software_only(mut self) -> Self {
+        self.software = true;
+        self
     }
 
     /// The frame cache a machine with `total_memory` bytes of RAM gets: a
@@ -1579,6 +1591,7 @@ impl ReaderPool {
             facts.still,
             target,
             keyframes,
+            self.software,
         )?));
         let mut readers = self
             .readers

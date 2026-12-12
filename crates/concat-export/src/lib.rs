@@ -46,7 +46,7 @@ use concat_media::{
 };
 use concat_project::model::{AppliedFilter, ClipMask, ColorSpace, Cutout};
 use concat_render::{
-    Compositor, Drawn, FramePlan, PlannedLayer, PlannedTreatment, Transition, WgpuCompositor,
+    Compositor, CpuCompositor, Drawn, FramePlan, PlannedLayer, PlannedTreatment, Transition, WgpuCompositor,
     plan_frame,
 };
 use concat_vision::{Mapping, MaskStore};
@@ -1577,12 +1577,26 @@ fn ground_layer(ground: Frame) -> PlannedLayer {
     PlannedLayer::picture(concat_render::detached_clip(), std::sync::Arc::new(ground))
 }
 
-/// The compositor an export draws with when its caller lends none: a
-/// device of its own on the machine's GPU, or on its software adapter where
-/// it has none (see [`WgpuCompositor::new`]). The one error is a machine
-/// with neither, which is said in words a person can act on.
-fn best_compositor() -> Result<WgpuCompositor, String> {
-    WgpuCompositor::new().ok_or_else(|| NO_RENDERER.to_owned())
+/// Whether Windows is drawing the editor on the CPU, set before workers start.
+fn windows_cpu() -> bool {
+    cfg!(windows) && std::env::var("CONCAT_GPU")
+        .is_ok_and(|mode| mode.trim().eq_ignore_ascii_case("software"))
+}
+
+fn cpu_picture_supported(request: &ExportRequest, visible: &[&ExportClip], transitions: &[TransitionSpan]) -> Result<(), String> {
+    if request.hdr || request.color_space != ColorSpace::Sdr || request.ten_bit {
+        return Err("CPU export supports 8-bit SDR only. Choose SDR and turn off 10-bit colour.".into());
+    }
+    if request.codec != VideoCodec::H264 {
+        return Err("CPU export supports H.264 MP4. Choose H.264 in Export.".into());
+    }
+    if let Some(effect) = visible.iter().flat_map(|clip| &clip.effects).find(|effect| effect.enabled) {
+        return Err(format!("CPU rendering does not support the effect '{}'. Turn it off or use a supported graphics device.", effect.id));
+    }
+    if !transitions.is_empty() {
+        return Err("CPU rendering does not support this transition. Remove it or use a supported graphics device.".into());
+    }
+    Ok(())
 }
 
 /// What an export or a preview says on a machine that offers no GPU and no
@@ -1745,27 +1759,31 @@ fn render_picture(
     // answered on that device again before anything else (see `recovered`).
     let lent = compositor.is_some();
     let mut compositor = match compositor {
-        Some(lent) => lent,
-        None => best_compositor()?,
+        Some(gpu) => Some(gpu),
+        None if windows_cpu() => None,
+        None => WgpuCompositor::new(),
     };
+    let cpu_only = compositor.is_none();
+    if cpu_only {
+        if !cfg!(windows) {
+            return Err(NO_RENDERER.to_owned());
+        }
+        cpu_picture_supported(request, visible, &transitions)?;
+    }
+    let mut cpu = CpuCompositor;
     // Which chip and API the file is drawn on: the first thing a report of
     // an export gone wrong needs to say, and until now could not (#202).
-    let adapter = compositor.adapter_info();
-    log::info!(
-        "export: drawing on {} ({:?}, {:?})",
-        adapter.name,
-        adapter.device_type,
-        adapter.backend
-    );
-    // The request was held to the document's ceiling; a phone's GPU can
-    // hold less, and a frame past it is said here rather than failed on.
-    let most = compositor.max_side();
-    if request.width > most || request.height > most {
-        return Err(format!(
-            "{}×{} is more than {} can draw; the most it takes is {most} a side",
-            request.width, request.height, adapter.name
-        ));
+    if let Some(gpu) = &compositor {
+        let adapter = gpu.adapter_info();
+        log::info!("export: drawing on {} ({:?}, {:?})", adapter.name, adapter.device_type, adapter.backend);
+        let most = gpu.max_side();
+        if request.width > most || request.height > most {
+            return Err(format!("{}×{} is more than {} can draw; the most it takes is {most} a side", request.width, request.height, adapter.name));
+        }
+    } else {
+        log::info!("export: drawing with the CPU compositor, no graphics device");
     }
+
     let BuiltTimeline {
         timeline,
         stills,
@@ -1792,9 +1810,9 @@ fn render_picture(
         bitrate_kbps: request.bitrate_kbps,
         ten_bit: request.ten_bit,
         color_range: request.color_range,
-        hardware: true,
+        hardware: !cpu_only,
         threads: 0,
-        software_only: false,
+        software_only: cpu_only,
     };
     // An HDR file comes out of the compositor as its signal, sixteen bits a
     // channel; anything else, SDR - an HDR timeline's tone-mapped.
@@ -1803,7 +1821,7 @@ fn render_picture(
     // an HDR timeline is tone-mapped into one, as it is on a phone that
     // cannot write ten bits, rather than the export failing.
     let hdr = request.hdr && signal != Signal::Sdr && !request.codec.keeps_alpha();
-    compositor.deliver_hdr(hdr);
+    if let Some(gpu) = &mut compositor { gpu.deliver_hdr(hdr); }
 
     // How many devices have died under this export so far; see `recovered`.
     let mut losses = 0;
@@ -1811,6 +1829,7 @@ fn render_picture(
     // paced decoder: each of its frames is sought by its own source time,
     // through a pool that keeps the reader rolling where it can.
     let sought = concat_media::ReaderPool::with_defaults();
+    let sought = if cpu_only { sought.software_only() } else { sought };
 
     // Each pass renders the whole cut from its first frame. There is a
     // second only when the first one's hardware encoder stopped taking
@@ -1840,7 +1859,7 @@ fn render_picture(
         // frame is converted where it was drawn, and comes back at a byte
         // and a half a pixel rather than four.
         let planar = writer.takes;
-        compositor.planar(planar);
+        if let Some(gpu) = &mut compositor { gpu.planar(planar); }
 
         // When progress was last said; see `progress_due`.
         let mut said = std::time::Instant::now();
@@ -1863,7 +1882,7 @@ fn render_picture(
         // device is for a file nobody will finish.
         let mut in_flight: std::collections::VecDeque<(i64, FramePlan)> =
             std::collections::VecDeque::new();
-        while compositor.collect().is_some() {}
+        while compositor.as_mut().and_then(|gpu| gpu.collect()).is_some() {}
 
         for index in 0..total_frames {
             reporter.cancelled()?;
@@ -1945,7 +1964,8 @@ fn render_picture(
                             .scaled_to(decode_width, decode_height)
                             .at_rate(decode_rate)
                             .in_range(ranges.get(&layer.clip).copied())
-                            .deep(!cutouts.contains_key(&layer.clip));
+                            .deep(!cpu_only && !cutouts.contains_key(&layer.clip));
+                        if cpu_only { options.hardware = concat_media::HwPolicy::Software; }
 
                         // A still is a one-frame stream. Without looping it would
                         // contribute a single frame and then disappear.
@@ -2002,46 +2022,53 @@ fn render_picture(
             };
             let drawing = std::time::Instant::now();
             spent.reading += drawing - reading;
-            let mut device = Device {
-                compositor: &mut compositor,
-                offset: effect_offset,
-                losses: &mut losses,
-                hdr,
-                lent,
-                total_frames,
-                planar,
-            };
-            // A frame one draw makes goes to the device and is collected a
-            // frame or two later, so the device draws while the next frame's
-            // footage is read; one a transition spans is several draws, and
-            // waits for those ahead of it to come back first.
             let mut drawn = Vec::new();
-            let mut unsent = Some(frame_plan);
-            if !transitions.iter().any(|span| span.covers(time))
-                && let Some(mut plan) = unsent.take()
-            {
-                plan.treatments = live_treatments(&treatments, time);
-                if in_flight.len() >= IN_FLIGHT {
-                    drawn.extend(device.collect(&mut in_flight)?);
+            if let Some(gpu) = &mut compositor {
+                let mut device = Device {
+                    compositor: gpu,
+                    offset: effect_offset,
+                    losses: &mut losses,
+                    hdr,
+                    lent,
+                    total_frames,
+                    planar,
+                };
+                // A frame one draw makes goes to the device and is collected a
+                // frame or two later, so the device draws while the next frame's
+                // footage is read; one a transition spans is several draws, and
+                // waits for those ahead of it to come back first.
+                let mut unsent = Some(frame_plan);
+                if !transitions.iter().any(|span| span.covers(time))
+                    && let Some(mut plan) = unsent.take()
+                {
+                    plan.treatments = live_treatments(&treatments, time);
+                    if in_flight.len() >= IN_FLIGHT {
+                        drawn.extend(device.collect(&mut in_flight)?);
+                    }
+                    if device.clock().submit(&plan) {
+                        in_flight.push_back((index, plan));
+                    } else {
+                        unsent = Some(plan);
+                    }
                 }
-                if device.clock().submit(&plan) {
-                    in_flight.push_back((index, plan));
-                } else {
-                    unsent = Some(plan);
+                if let Some(frame_plan) = unsent {
+                    while !in_flight.is_empty() {
+                        drawn.extend(device.collect(&mut in_flight)?);
+                    }
+                    // The plan is kept for a second drawing: a frame drawn on a
+                    // device that died under it is black, and is drawn again on
+                    // the device that takes over. Both drawings borrow it - the
+                    // layers' pictures were never copied, and their passes are
+                    // not either.
+                    drawn.push(Drawn::Rgba(device.surviving(index, time, |clock| {
+                        composite_treated(clock, &frame_plan, &treatments, &transitions)
+                    })?));
                 }
-            }
-            if let Some(frame_plan) = unsent {
-                while !in_flight.is_empty() {
-                    drawn.extend(device.collect(&mut in_flight)?);
+            } else {
+                if frame_plan.layers.iter().any(|layer| !layer.effects.is_empty()) {
+                    return Err("CPU rendering cannot draw a shader in this frame.".into());
                 }
-                // The plan is kept for a second drawing: a frame drawn on a
-                // device that died under it is black, and is drawn again on
-                // the device that takes over. Both drawings borrow it - the
-                // layers' pictures were never copied, and their passes are
-                // not either.
-                drawn.push(Drawn::Rgba(device.surviving(index, time, |clock| {
-                    composite_treated(clock, &frame_plan, &treatments, &transitions)
-                })?));
+                drawn.push(Drawn::Rgba(composite_treated(&mut cpu, &frame_plan, &treatments, &transitions)));
             }
             let queueing = std::time::Instant::now();
             spent.drawing += queueing - drawing;
@@ -2070,20 +2097,22 @@ fn render_picture(
             }
         }
 
-        // The last frames, still on their way back.
-        let mut device = Device {
-            compositor: &mut compositor,
-            offset: effect_offset,
-            losses: &mut losses,
-            hdr,
-            lent,
-            total_frames,
-            planar,
-        };
         let mut taken = true;
-        while taken && !in_flight.is_empty() {
-            let drawn = device.collect(&mut in_flight)?;
-            taken = drawn.into_iter().all(|frame| writer.write(frame));
+        if let Some(gpu) = &mut compositor {
+            // The last frames, still on their way back.
+            let mut device = Device {
+                compositor: gpu,
+                offset: effect_offset,
+                losses: &mut losses,
+                hdr,
+                lent,
+                total_frames,
+                planar,
+            };
+            while taken && !in_flight.is_empty() {
+                let drawn = device.collect(&mut in_flight)?;
+                taken = drawn.into_iter().all(|frame| writer.write(frame));
+            }
         }
         if !taken {
             let (written, error) = match writer.finish() {
@@ -2792,7 +2821,7 @@ pub fn preview_frame(
     // The window composites on its own device through `preview_sources`;
     // this is the API's and the command line's frame, on the shared
     // headless compositor.
-    headless(|gpu| sources.composite(gpu).into_pixels())
+    sources.pixels()
 }
 
 /// The paused monitor's frame, described but not yet drawn: the plan
@@ -2844,7 +2873,23 @@ impl PreviewSources {
     /// The frame as raw RGBA, drawn on the shared headless compositor: the
     /// monitor's picture where the window has no device of its own.
     pub fn pixels(&self) -> Result<Vec<u8>, String> {
-        headless(|gpu| self.composite(gpu).into_pixels())
+        let cpu = || {
+            if self.plan.output != Signal::Sdr {
+                return Err("CPU preview does not support HDR.".into());
+            }
+            if self.plan.layers.iter().any(|layer| !layer.effects.is_empty())
+                || self.treatments.iter().any(|treatment| treatment.effects.iter().any(|effect| effect.enabled))
+                || self.transitions.iter().any(|span| span.covers(self.plan.time))
+            {
+                return Err("CPU preview cannot draw a shader or transition in this frame.".into());
+            }
+            Ok(self.composite(&mut CpuCompositor).into_pixels())
+        };
+        if windows_cpu() { return cpu(); }
+        match headless(|gpu| self.composite(gpu).into_pixels()) {
+            Err(_) if cfg!(windows) => cpu(),
+            result => result,
+        }
     }
 
     /// The frame drawn whole on the GPU and kept there, when what stops

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Jareer Abdullah
 
-//! The CPU compositor, kept for the tests alone: the reference the GPU
+//! The plain CPU compositor, also the reference the GPU
 //! compositor's parity suite holds it to, obvious and dependency-free. It
-//! is not built into the app. It blends 8-bit, gamma-encoded pictures, as
+//! blends 8-bit, gamma-encoded pictures, as
 //! the GPU does today; when the working space goes float and linear, the
 //! suite moves to expectations of its own and this goes.
 //!
