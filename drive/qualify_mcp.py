@@ -10,7 +10,7 @@ draw one. A sample is exported to a file to prove the result reaches disk.
   python qualify_mcp.py --exe concat.exe --clip real.mp4 --out out --sweep
   python qualify_mcp.py --exe concat.exe --clip real.mp4 --out out --sweep --limit 20 --export-every 10
 """
-import json, os, subprocess, sys, threading, time
+import base64, json, os, subprocess, sys, threading, time
 
 try:
     import numpy as np
@@ -145,14 +145,32 @@ def diff(a_path, b_path):
 
 
 def shot(m, proj, outdir, name):
+    """preview_frame either writes the file it was given, hands the picture
+    back inline, or names a path of its own: take whichever came."""
     path = os.path.join(outdir, name)
     try:
-        m.call("preview_frame", {"path": proj, "time": 1.0, "output": path})
-        return path if os.path.exists(path) else None
+        r = m.call("preview_frame", {"path": proj, "time": 1.0, "output": path})
     except Exception as e:
         with open(os.path.join(outdir, "preview-errors.txt"), "a", encoding="utf-8") as f:
             f.write(f"{name}: {e}\n")
         return None
+    if os.path.exists(path):
+        return path
+    if isinstance(r, str) and os.path.exists(r):
+        return r
+    if isinstance(r, dict):
+        blocks = r.get("content") or []
+        for b in blocks:
+            if b.get("type") == "image" and b.get("data"):
+                open(path, "wb").write(base64.b64decode(b["data"]))
+                return path
+            if b.get("type") == "text":
+                text = b.get("text") or ""
+                if os.path.exists(text.strip()):
+                    return text.strip()
+    with open(os.path.join(outdir, "preview-raw.txt"), "a", encoding="utf-8") as f:
+        f.write(f"{name}: {json.dumps(r, default=str)[:800]}\n")
+    return None
 
 
 def clip_of(m, proj):
