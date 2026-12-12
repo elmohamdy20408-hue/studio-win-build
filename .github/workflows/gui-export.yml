@@ -17,6 +17,10 @@ on:
         description: "Diagnostic only: leave WARP memory limits to the OS driver"
         type: boolean
         default: false
+      lavapipe_probe:
+        description: "Diagnostic only: stage the CPU Vulkan driver and add its manifest for the app"
+        type: boolean
+        default: false
       mode:
         type: choice
         options: [survey, export, warning]
@@ -45,6 +49,7 @@ jobs:
       - name: Build setup.exe from the Windows-verified stage and install it
         env:
           QA_MODE: ${{ inputs.mode }}
+          QA_LAVAPIPE: ${{ inputs.lavapipe_probe }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -52,6 +57,7 @@ jobs:
           $src = (Resolve-Path built\stage).Path
           if (-not (Test-Path "$src\concat.exe")) { throw "Missing staged app" }
           Copy-Item README-INSTALL-AR-EN.md $src
+          if ($env:QA_LAVAPIPE -eq "true") { & .github\stage_lavapipe.ps1 -Stage $src }
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" } }
           $output = "$env:GITHUB_WORKSPACE\out"
@@ -85,6 +91,7 @@ jobs:
       - name: Open it in the window and click
         env:
           QA_MODE: ${{ inputs.mode }}
+          QA_LAVAPIPE: ${{ inputs.lavapipe_probe }}
           CLICK_POINTS: ${{ inputs.clicks }}
           QA_WARP_BUDGET: ${{ inputs.warp_budget_control }}
         shell: pwsh
@@ -118,6 +125,7 @@ jobs:
             [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
           }
           if ($env:QA_WARP_BUDGET -eq "true") { $env:CONCAT_GPU_BUDGET = "off" }
+          if ($env:QA_LAVAPIPE -eq "true") { $env:VK_DRIVER_FILES = "$env:STUDIO_INSTALLED\cpu-vulkan\lvp_icd.x86_64.json" }
           $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
           $proc = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           $sw = [Diagnostics.Stopwatch]::StartNew()
