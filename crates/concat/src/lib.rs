@@ -2012,7 +2012,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [source.to_string(), destination.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/hyperframes");
-                std::process::Command::new(crate::python::executable()).arg("-I").arg(root.join("render.py")).args(&values).output()
+                std::process::Command::new(crate::python::executable()).arg("-I").arg("-X").arg("utf8").arg(root.join("render.py")).args(&values).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
                 let status = match result {
@@ -2080,7 +2080,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     let root = concat_ui::resources::resource_path("tools/emrender");
                     let _ = std::fs::create_dir_all(&folder);
                     std::process::Command::new(crate::python::executable())
-                        .arg("-I")
+                        .arg("-I").arg("-X").arg("utf8")
                         .arg(root.join("emrender.py"))
                         .arg("render")
                         .arg("--template")
@@ -2145,7 +2145,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [source.to_string(), destination.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/content-queue");
-                std::process::Command::new(crate::python::executable()).arg("-I").arg(root.join("render.py"))
+                std::process::Command::new(crate::python::executable()).arg("-I").arg("-X").arg("utf8").arg(root.join("render.py"))
                     .args(["--queue", &values[0], "--output", &values[1]]).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
@@ -2167,7 +2167,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [source.to_string(), destination.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/transcription");
-                std::process::Command::new(crate::python::executable()).arg("-I").arg(root.join("render.py"))
+                std::process::Command::new(crate::python::executable()).arg("-I").arg("-X").arg("utf8").arg(root.join("render.py"))
                     .args(["--source", &values[0], "--output", &values[1]]).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
@@ -2193,7 +2193,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [source.to_string(), destination.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/shotcraft");
-                std::process::Command::new(crate::python::executable()).arg(root.join("render.py"))
+                std::process::Command::new(crate::python::executable()).arg("-X").arg("utf8").arg(root.join("render.py"))
                     .args(["--source", &values[0], "--output", &values[1], "--seconds", &duration.to_string()]).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
@@ -2215,7 +2215,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [source.to_string(), destination.to_string(), annotation.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/nikola");
-                std::process::Command::new(crate::python::executable()).arg(root.join("render.py"))
+                std::process::Command::new(crate::python::executable()).arg("-X").arg("utf8").arg(root.join("render.py"))
                     .args(["--image", &values[0], "--output", &values[1], "--annotation", &values[2]]).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
@@ -2355,7 +2355,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [title.to_string(), cards.to_string(), video.to_string(), logo.to_string(), destination.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/remotion");
-                std::process::Command::new(crate::python::executable()).arg(root.join("render.py"))
+                std::process::Command::new(crate::python::executable()).arg("-X").arg("utf8").arg(root.join("render.py"))
                     .args(["--title", &values[0], "--subtitle", &values[1], "--video", &values[2], "--logo", &values[3], "--output", &values[4], "--seconds", &duration.to_string(), "--mode", if split { "split" } else { "title" }]).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
