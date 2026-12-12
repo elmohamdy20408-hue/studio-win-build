@@ -35,7 +35,7 @@ def _bg_video(src, out_w, out_h, duration, start, dim, tmp):
     E.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start + 0.3), "-i", src,
            "-frames:v", "1", "-vf",
            f"scale={out_w}:{out_h}:force_original_aspect_ratio=increase,crop={out_w}:{out_h},"
-           f"eq=brightness=-{0.55 * dim:.3f}:saturation=0.9", png])
+           f"{E.tone(brightness=-0.55 * dim / 2.0, saturation=0.9)}", png])
     return Image.open(png).convert("RGB")
 
 
@@ -289,7 +289,7 @@ def render_clone_glitch(tpl, p, src, dst, start, duration, out_w, out_h, fps, cr
         f"[base][c1x]overlay=0:0[o1];"
         f"[o1][c2x]overlay=0:0[o2];"
         f"[o2]rgbashift=rh={shift}:bh=-{shift},"
-        f"eq=contrast=1.06:saturation=1.08,"
+        f"{E.tone(contrast=1.06, saturation=1.08)},"
         f"noise=alls={int(float(p.get('grain', 6)))}:allf=t,format=yuv420p[v]"
     )
     E.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(duration), "-i", src,

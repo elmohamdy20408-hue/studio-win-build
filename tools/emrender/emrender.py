@@ -19,6 +19,27 @@ import shutil
 import subprocess
 import sys
 
+def tone(brightness=0.0, saturation=1.0, contrast=1.0):
+    """The look `eq` gives, without `eq`.
+
+    The FFmpeg the program links is an LGPL build and carries no `eq` filter
+    (it is GPL-only), so a graph that names it dies with "No such filter".
+    Brightness and contrast become one curves table in the 0..1 scale curves
+    wants, and saturation the hue filter's own.
+    """
+    parts = []
+    if abs(contrast - 1.0) > 1e-6 or abs(brightness) > 1e-6:
+        points = []
+        for step in (0, 32, 64, 96, 128, 160, 192, 224, 255):
+            x = step / 255.0
+            y = (x - 0.5) * contrast + 0.5 + brightness
+            points.append(f"{x:.3f}/{max(0.0, min(1.0, y)):.3f}")
+        parts.append("curves=all='" + " ".join(points) + "'")
+    if abs(saturation - 1.0) > 1e-6:
+        parts.append(f"hue=s={saturation:.3f}")
+    return ",".join(parts)
+
+
 # A Windows console is cp1252 unless something says otherwise, and the pack
 # speaks Arabic: printing a template name to it would raise and take the whole
 # run down. Say UTF-8 and never let a console's code page decide whether the
@@ -598,7 +619,7 @@ def render_golden_frame(tpl, p, src, dst, start, duration, out_w, out_h, fps, cr
             f"[0:v]scale={out_w}:{out_h}:force_original_aspect_ratio=increase,"
             f"crop={out_w}:{out_h},scale={bw}:{bh},gblur=sigma={blur / 4:.2f},"
             f"scale={out_w}:{out_h}:flags=bicubic,"
-            f"eq=brightness={-0.55 * dim:.3f}:saturation={sat:.3f}"
+            + tone(brightness=-0.55 * dim / 2.0, saturation=sat)
             + (f",noise=alls={int(float(p.get('grain') or 0))}:allf=t+u" if float(p.get('grain') or 0) > 0 else "")
             + f",format=rgba[bg];"
             f"[0:v]scale={int(clip_w)}:{int(clip_h)}:force_original_aspect_ratio=increase,"
