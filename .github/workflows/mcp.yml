@@ -21,6 +21,10 @@ on:
         description: "How many catalogue tools to sweep (empty: all)"
         required: false
         default: ""
+      packages_dir:
+        description: "Folder of package folders to add to %APPDATA%\studio.elmohamdy.app\effects (empty: built-ins only)"
+        required: false
+        default: ""
 
 permissions:
   actions: read
@@ -54,6 +58,17 @@ jobs:
           Get-ChildItem $dir -Filter *.exe | ForEach-Object { "exe: $($_.Name) $($_.Length)" }
           New-Item -ItemType Directory -Force out | Out-Null
           Get-ChildItem $dir -Filter *.exe | Select-Object Name, Length | Out-File out\installed-exes.txt
+
+      - name: Install the dropped packages where the app loads them
+        if: inputs.packages_dir != ''
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:APPDATA "studio.elmohamdy.app\effects"
+          New-Item -ItemType Directory -Force $target | Out-Null
+          Get-ChildItem "${{ inputs.packages_dir }}" -Recurse -Directory |
+            Where-Object { Test-Path (Join-Path $_.FullName "effect.toml") } |
+            ForEach-Object { Copy-Item $_.FullName (Join-Path $target $_.Name) -Recurse -Force }
+          "installed: $((Get-ChildItem $target -Directory).Count) packages"
 
       - name: Python packages the harness needs
         shell: pwsh
