@@ -230,6 +230,19 @@ def seed_packages(cfg, source):
     if staging:
         shutil.rmtree(staging, ignore_errors=True)
     log(f"seeded {len(seeded)} package folders into {target}")
+    # Which account, which %APPDATA%, and what is actually in the folder the
+    # app will read: a silent install under another user explains 128 vs 194.
+    try:
+        who = subprocess.run(["whoami"], capture_output=True, text=True).stdout.strip()
+    except Exception:
+        who = "?"
+    log(f"whoami={who} APPDATA={os.environ.get('APPDATA', '')} "
+        f"config={cfg} seeded_into={target}")
+    try:
+        on_disk = sorted(os.listdir(target))
+    except OSError as error:
+        on_disk = [f"<unreadable: {error}>"]
+    log(f"folders in {target}: {len(on_disk)} first: {', '.join(on_disk[:5])}")
     return sorted(set(seeded))
 
 
@@ -605,7 +618,9 @@ def main():
         if isinstance(listed, dict):
             listed = listed.get("packages", listed.get("effects", []))
         by_id = {item.get("id"): item for item in listed if isinstance(item, dict)}
-        log(f"the app lists {len(by_id)} packages in total")
+        mine = sorted(k for k in by_id if k.startswith("elmohamdy."))
+        log(f"the app lists {len(by_id)} packages in total, {len(mine)} of them "
+            f"elmohamdy.*; first ids: {', '.join(sorted(by_id)[:5])}")
 
         # What the app does not list, it does not have: say so per package.
         records = []
