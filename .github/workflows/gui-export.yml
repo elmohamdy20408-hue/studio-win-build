@@ -13,6 +13,10 @@ on:
         description: Existing tested-windows-setup artifact run to reuse instead of compiling setup
         required: false
         default: ""
+      installer_sha256:
+        description: Expected SHA-256 of the reused setup.exe
+        required: false
+        default: ""
       clicks:
         description: "x,y,label points to click in the window, semicolon separated"
         required: false
@@ -60,6 +64,7 @@ jobs:
         env:
           QA_MODE: ${{ inputs.mode }}
           QA_FIXTURE: ${{ inputs.fixture }}
+          QA_SETUP_HASH: ${{ inputs.installer_sha256 }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -71,7 +76,7 @@ jobs:
             if ($bundles.Count -ne 1) { throw 'The tested installer artifact must contain exactly one setup file' }
             Copy-Item $bundles[0].FullName $setup
             $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
-            if ($hash -ne '5236E508C075FCB40C66D5C77362EB2826F6AA079ACB1AEE8CAFE73857DFE6EF') { throw "Unexpected setup SHA-256: $hash" }
+            if ($env:QA_SETUP_HASH -notmatch '^[0-9a-fA-F]{64}$' -or $hash -ne $env:QA_SETUP_HASH) { throw "Unexpected setup SHA-256: $hash" }
           } else {
             $src = (Resolve-Path built\stage).Path
             if (-not (Test-Path "$src\concat.exe")) { throw "Missing staged app" }
@@ -166,6 +171,11 @@ jobs:
           Start-Sleep -Seconds 8
           if ($proc.HasExited -or $proc.MainWindowHandle -eq 0) { throw "Installed GUI did not open" }
           Shot "01-project"
+          if ($env:QA_FIXTURE -eq 'arabic-default') {
+            Click 225 585
+            Start-Sleep -Seconds 2
+            Shot '01-arabic-default-font'
+          }
           if ($env:QA_MODE -ne 'warning') {
             [System.Windows.Forms.SendKeys]::SendWait('^e')
             Start-Sleep -Seconds 2
