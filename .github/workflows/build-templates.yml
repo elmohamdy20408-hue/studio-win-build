@@ -101,7 +101,7 @@ jobs:
           $py = "$env:GITHUB_WORKSPACE\stage\python\python.exe"
           $root = "$env:GITHUB_WORKSPACE\stage\resources\studio\tools\emrender"
           if (-not (Test-Path "$root\emrender.py")) { throw "the pack is not in the staged resources" }
-          $list = & $py -I "$root\emrender.py" list
+          $list = & $py -I -X utf8 "$root\emrender.py" list
           if ($LASTEXITCODE -ne 0) { throw "emrender list exited $LASTEXITCODE" }
           $t = ($list -join "`n") | ConvertFrom-Json
           "templates: $($t.Count)"
@@ -114,7 +114,7 @@ jobs:
           $ok = 0; $bad = 0
           foreach ($id in @("lower-third", "bilingual-title", "arabic-captions")) {
             $out = "$work\$id.mp4"
-            & $py -I "$root\emrender.py" render --template "$root\pack\$id" --input "$work\src.mp4" --output $out 2>&1 | Write-Host
+            & $py -I -X utf8 "$root\emrender.py" render --template "$root\pack\$id" --input "$work\src.mp4" --output $out 2>&1 | Write-Host
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { $bad++; Write-Host "FAILED $id"; continue }
             $d = [double](ffprobe -v error -show_entries format=duration -of csv=p=0 $out)
             $b = (Get-Item $out).Length
