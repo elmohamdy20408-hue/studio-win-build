@@ -34,6 +34,84 @@ impl App {
     pub fn get_anatomy_library_open(&self) -> bool {
         bool::try_from(self.get_prop("anatomy-library-open").expect("get anatomy-library-open")).expect("bool")
     }
+    pub fn set_content_queue_open(&self, value: bool) {
+        self.prop("content-queue-open", Value::Bool(value)).expect("set content-queue-open");
+    }
+    pub fn get_content_queue_open(&self) -> bool {
+        bool::try_from(self.get_prop("content-queue-open").expect("get content-queue-open")).expect("bool")
+    }
+    pub fn set_transcript_open(&self, value: bool) {
+        self.prop("transcript-open", Value::Bool(value)).expect("set transcript-open");
+    }
+    pub fn get_transcript_open(&self) -> bool {
+        bool::try_from(self.get_prop("transcript-open").expect("get transcript-open")).expect("bool")
+    }
+    pub fn set_shotcraft_open(&self, value: bool) {
+        self.prop("shotcraft-open", Value::Bool(value)).expect("set shotcraft-open");
+    }
+    pub fn get_shotcraft_open(&self) -> bool {
+        bool::try_from(self.get_prop("shotcraft-open").expect("get shotcraft-open")).expect("bool")
+    }
+    pub fn set_stroke_open(&self, value: bool) {
+        self.prop("stroke-open", Value::Bool(value)).expect("set stroke-open");
+    }
+    pub fn get_stroke_open(&self) -> bool {
+        bool::try_from(self.get_prop("stroke-open").expect("get stroke-open")).expect("bool")
+    }
+    pub fn set_documentary_open(&self, value: bool) {
+        self.prop("documentary-open", Value::Bool(value)).expect("set documentary-open");
+    }
+    pub fn get_documentary_open(&self) -> bool {
+        bool::try_from(self.get_prop("documentary-open").expect("get documentary-open")).expect("bool")
+    }
+    pub fn set_documentary_vox(&self, value: bool) {
+        self.prop("documentary-vox", Value::Bool(value)).expect("set documentary-vox");
+    }
+    pub fn get_documentary_vox(&self) -> bool {
+        bool::try_from(self.get_prop("documentary-vox").expect("get documentary-vox")).expect("bool")
+    }
+    pub fn set_documentary_status(&self, value: slint::SharedString) {
+        self.prop("documentary-status", Value::String(value.into())).expect("set documentary-status");
+    }
+    pub fn get_documentary_status(&self) -> slint::SharedString {
+        slint::SharedString::try_from(self.get_prop("documentary-status").expect("get documentary-status")).expect("string")
+    }
+    pub fn set_motion_tools_open(&self, value: bool) {
+        self.prop("motion-tools-open", Value::Bool(value)).expect("set motion-tools-open");
+    }
+    pub fn get_motion_tools_open(&self) -> bool {
+        bool::try_from(self.get_prop("motion-tools-open").expect("get motion-tools-open")).expect("bool")
+    }
+    pub fn set_hyperframes_open(&self, value: bool) {
+        self.prop("hyperframes-open", Value::Bool(value)).expect("set hyperframes-open");
+    }
+    pub fn get_hyperframes_open(&self) -> bool {
+        bool::try_from(self.get_prop("hyperframes-open").expect("get hyperframes-open")).expect("bool")
+    }
+    pub fn set_templates_open(&self, value: bool) {
+        self.prop("templates-open", Value::Bool(value)).expect("set templates-open");
+    }
+    pub fn get_templates_open(&self) -> bool {
+        bool::try_from(self.get_prop("templates-open").expect("get templates-open")).expect("bool")
+    }
+    pub fn set_templates_clip(&self, value: slint::SharedString) {
+        self.prop("templates-clip", Value::String(value.into())).expect("set templates-clip");
+    }
+    pub fn get_templates_clip(&self) -> slint::SharedString {
+        slint::SharedString::try_from(self.get_prop("templates-clip").expect("get templates-clip")).expect("string")
+    }
+    pub fn set_templates_folder(&self, value: slint::SharedString) {
+        self.prop("templates-folder", Value::String(value.into())).expect("set templates-folder");
+    }
+    pub fn get_templates_folder(&self) -> slint::SharedString {
+        slint::SharedString::try_from(self.get_prop("templates-folder").expect("get templates-folder")).expect("string")
+    }
+    pub fn set_html_motion_open(&self, value: bool) {
+        self.prop("html-motion-open", Value::Bool(value)).expect("set html-motion-open");
+    }
+    pub fn get_html_motion_open(&self) -> bool {
+        bool::try_from(self.get_prop("html-motion-open").expect("get html-motion-open")).expect("bool")
+    }
     pub fn set_motion_open(&self, value: bool) {
         self.prop("motion-open", Value::Bool(value)).expect("set motion-open");
     }
@@ -457,61 +535,76 @@ impl App {
     pub fn on_content_queue_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString) + 'static) {
         let f = std::cell::RefCell::new(f);
         self.cb_root("content-queue-render", move |args: &[Value]| {
-            (f.borrow_mut())(slint::SharedString::try_from(args[0].clone()).expect("source"), slint::SharedString::try_from(args[1].clone()).expect("destination"));
-            Value::Void
-        }).expect("callback");
-    }
-    pub fn set_documentary_open(&self, value: bool) {
-        self.prop("documentary-open", Value::Bool(value)).expect("set documentary-open");
-    }
-    pub fn get_documentary_open(&self) -> bool {
-        bool::try_from(self.get_prop("documentary-open").expect("get documentary-open")).expect("bool")
-    }
-    pub fn set_documentary_vox(&self, value: bool) {
-        self.prop("documentary-vox", Value::Bool(value)).expect("set documentary-vox");
-    }
-    pub fn get_documentary_vox(&self) -> bool {
-        bool::try_from(self.get_prop("documentary-vox").expect("get documentary-vox")).expect("bool")
-    }
-    pub fn set_documentary_status(&self, value: slint::SharedString) {
-        self.prop("documentary-status", Value::String(value.into())).expect("set documentary-status");
-    }
-    pub fn get_documentary_status(&self) -> slint::SharedString {
-        slint::SharedString::try_from(self.get_prop("documentary-status").expect("get documentary-status")).expect("string")
-    }
-    pub fn set_motion_tools_open(&self, value: bool) {
-        self.prop("motion-tools-open", Value::Bool(value)).expect("set motion-tools-open");
-    }
-    pub fn get_motion_tools_open(&self) -> bool {
-        bool::try_from(self.get_prop("motion-tools-open").expect("get motion-tools-open")).expect("bool")
-    }
-    pub fn set_hyperframes_open(&self, value: bool) {
-        self.prop("hyperframes-open", Value::Bool(value)).expect("set hyperframes-open");
-    }
-    pub fn get_hyperframes_open(&self) -> bool {
-        bool::try_from(self.get_prop("hyperframes-open").expect("get hyperframes-open")).expect("bool")
-    }
-    pub fn set_html_motion_open(&self, value: bool) {
-        self.prop("html-motion-open", Value::Bool(value)).expect("set html-motion-open");
-    }
-    pub fn get_html_motion_open(&self) -> bool {
-        bool::try_from(self.get_prop("html-motion-open").expect("get html-motion-open")).expect("bool")
-    }
-    pub fn on_documentary_insert(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString, bool) + 'static) {
-        let f = std::cell::RefCell::new(f);
-        self.cb_root("documentary-insert", move |args: &[Value]| {
             let mut f = f.borrow_mut();
             let f = &mut *f;
-            let title = slint::SharedString::try_from(args[0].clone()).expect("string");
-            let subtitle = slint::SharedString::try_from(args[1].clone()).expect("string");
-            let seconds = slint::SharedString::try_from(args[2].clone()).expect("string");
-            let vox = bool::try_from(args[3].clone()).expect("bool");
-            f(title, subtitle, seconds, vox);
+            let source = slint::SharedString::try_from(args[0].clone()).expect("string");
+            let destination = slint::SharedString::try_from(args[1].clone()).expect("string");
+            f(source, destination);
             Value::Void
         }).expect("callback");
     }
-    pub fn invoke_documentary_insert(&self, title: slint::SharedString, subtitle: slint::SharedString, seconds: slint::SharedString, vox: bool) {
-        let r = self.inv_root("documentary-insert", &[Value::String(title.into()), Value::String(subtitle.into()), Value::String(seconds.into()), Value::Bool(vox)]).expect("invoke documentary-insert");
+    pub fn invoke_content_queue_render(&self, source: slint::SharedString, destination: slint::SharedString) {
+        let r = self.inv_root("content-queue-render", &[Value::String(source.into()), Value::String(destination.into())]).expect("invoke content-queue-render");
+        let _ = r;
+    }
+    pub fn on_open_content_composer(&self, f: impl FnMut() + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("open-content-composer", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            f();
+            Value::Void
+        }).expect("callback");
+    }
+    pub fn invoke_open_content_composer(&self) {
+        let r = self.inv_root("open-content-composer", &[]).expect("invoke open-content-composer");
+        let _ = r;
+    }
+    pub fn on_transcript_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString) + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("transcript-render", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            let source = slint::SharedString::try_from(args[0].clone()).expect("string");
+            let destination = slint::SharedString::try_from(args[1].clone()).expect("string");
+            f(source, destination);
+            Value::Void
+        }).expect("callback");
+    }
+    pub fn invoke_transcript_render(&self, source: slint::SharedString, destination: slint::SharedString) {
+        let r = self.inv_root("transcript-render", &[Value::String(source.into()), Value::String(destination.into())]).expect("invoke transcript-render");
+        let _ = r;
+    }
+    pub fn on_shotcraft_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString) + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("shotcraft-render", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            let source = slint::SharedString::try_from(args[0].clone()).expect("string");
+            let destination = slint::SharedString::try_from(args[1].clone()).expect("string");
+            let seconds = slint::SharedString::try_from(args[2].clone()).expect("string");
+            f(source, destination, seconds);
+            Value::Void
+        }).expect("callback");
+    }
+    pub fn invoke_shotcraft_render(&self, source: slint::SharedString, destination: slint::SharedString, seconds: slint::SharedString) {
+        let r = self.inv_root("shotcraft-render", &[Value::String(source.into()), Value::String(destination.into()), Value::String(seconds.into())]).expect("invoke shotcraft-render");
+        let _ = r;
+    }
+    pub fn on_stroke_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString) + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("stroke-render", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            let source = slint::SharedString::try_from(args[0].clone()).expect("string");
+            let destination = slint::SharedString::try_from(args[1].clone()).expect("string");
+            let annotation = slint::SharedString::try_from(args[2].clone()).expect("string");
+            f(source, destination, annotation);
+            Value::Void
+        }).expect("callback");
+    }
+    pub fn invoke_stroke_render(&self, source: slint::SharedString, destination: slint::SharedString, annotation: slint::SharedString) {
+        let r = self.inv_root("stroke-render", &[Value::String(source.into()), Value::String(destination.into()), Value::String(annotation.into())]).expect("invoke stroke-render");
         let _ = r;
     }
     pub fn on_automatic_assemble(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString, bool) + 'static) {
@@ -531,51 +624,93 @@ impl App {
         let r = self.inv_root("automatic-assemble", &[Value::String(title.into()), Value::String(subtitle.into()), Value::String(seconds.into()), Value::Bool(vox)]).expect("invoke automatic-assemble");
         let _ = r;
     }
-    pub fn on_open_content_composer(&self, f: impl FnMut() + 'static) {
+    pub fn on_documentary_insert(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString, bool) + 'static) {
         let f = std::cell::RefCell::new(f);
-        self.cb_root("open-content-composer", move |_: &[Value]| { (f.borrow_mut())(); Value::Void }).expect("callback");
-    }
-    pub fn on_transcript_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString) + 'static) {
-        let f = std::cell::RefCell::new(f);
-        self.cb_root("transcript-render", move |args: &[Value]| {
-            (f.borrow_mut())(slint::SharedString::try_from(args[0].clone()).expect("source"), slint::SharedString::try_from(args[1].clone()).expect("destination"));
+        self.cb_root("documentary-insert", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            let title = slint::SharedString::try_from(args[0].clone()).expect("string");
+            let subtitle = slint::SharedString::try_from(args[1].clone()).expect("string");
+            let seconds = slint::SharedString::try_from(args[2].clone()).expect("string");
+            let vox = bool::try_from(args[3].clone()).expect("bool");
+            f(title, subtitle, seconds, vox);
             Value::Void
         }).expect("callback");
     }
-    pub fn on_stroke_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString) + 'static) {
-        let f = std::cell::RefCell::new(f);
-        self.cb_root("stroke-render", move |args: &[Value]| {
-            (f.borrow_mut())(slint::SharedString::try_from(args[0].clone()).expect("source"), slint::SharedString::try_from(args[1].clone()).expect("destination"), slint::SharedString::try_from(args[2].clone()).expect("seconds"));
-            Value::Void
-        }).expect("callback");
-    }
-    pub fn on_shotcraft_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString) + 'static) {
-        let f = std::cell::RefCell::new(f);
-        self.cb_root("shotcraft-render", move |args: &[Value]| {
-            (f.borrow_mut())(slint::SharedString::try_from(args[0].clone()).expect("source"), slint::SharedString::try_from(args[1].clone()).expect("destination"), slint::SharedString::try_from(args[2].clone()).expect("seconds"));
-            Value::Void
-        }).expect("callback");
+    pub fn invoke_documentary_insert(&self, title: slint::SharedString, subtitle: slint::SharedString, seconds: slint::SharedString, vox: bool) {
+        let r = self.inv_root("documentary-insert", &[Value::String(title.into()), Value::String(subtitle.into()), Value::String(seconds.into()), Value::Bool(vox)]).expect("invoke documentary-insert");
+        let _ = r;
     }
     pub fn on_hyperframes_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString) + 'static) {
         let f = std::cell::RefCell::new(f);
         self.cb_root("hyperframes-render", move |args: &[Value]| {
-            (f.borrow_mut())(slint::SharedString::try_from(args[0].clone()).expect("source"), slint::SharedString::try_from(args[1].clone()).expect("destination"));
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            let source = slint::SharedString::try_from(args[0].clone()).expect("string");
+            let destination = slint::SharedString::try_from(args[1].clone()).expect("string");
+            f(source, destination);
             Value::Void
         }).expect("callback");
+    }
+    pub fn invoke_hyperframes_render(&self, source: slint::SharedString, destination: slint::SharedString) {
+        let r = self.inv_root("hyperframes-render", &[Value::String(source.into()), Value::String(destination.into())]).expect("invoke hyperframes-render");
+        let _ = r;
+    }
+    pub fn on_templates_prepare(&self, f: impl FnMut() + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("templates-prepare", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            f();
+            Value::Void
+        }).expect("callback");
+    }
+    pub fn invoke_templates_prepare(&self) {
+        let r = self.inv_root("templates-prepare", &[]).expect("invoke templates-prepare");
+        let _ = r;
+    }
+    pub fn on_templates_render(&self, f: impl FnMut(slint::SharedString) + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("templates-render", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            let id = slint::SharedString::try_from(args[0].clone()).expect("string");
+            f(id);
+            Value::Void
+        }).expect("callback");
+    }
+    pub fn invoke_templates_render(&self, id: slint::SharedString) {
+        let r = self.inv_root("templates-render", &[Value::String(id.into())]).expect("invoke templates-render");
+        let _ = r;
     }
     pub fn on_html_motion_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString) + 'static) {
         let f = std::cell::RefCell::new(f);
         self.cb_root("html-motion-render", move |args: &[Value]| {
-            (f.borrow_mut())(slint::SharedString::try_from(args[0].clone()).expect("source"), slint::SharedString::try_from(args[1].clone()).expect("destination"), slint::SharedString::try_from(args[2].clone()).expect("seconds"));
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            let source = slint::SharedString::try_from(args[0].clone()).expect("string");
+            let destination = slint::SharedString::try_from(args[1].clone()).expect("string");
+            let seconds = slint::SharedString::try_from(args[2].clone()).expect("string");
+            f(source, destination, seconds);
             Value::Void
         }).expect("callback");
     }
+    pub fn invoke_html_motion_render(&self, source: slint::SharedString, destination: slint::SharedString, seconds: slint::SharedString) {
+        let r = self.inv_root("html-motion-render", &[Value::String(source.into()), Value::String(destination.into()), Value::String(seconds.into())]).expect("invoke html-motion-render");
+        let _ = r;
+    }
     pub fn on_open_character_board(&self, f: impl FnMut() + 'static) {
         let f = std::cell::RefCell::new(f);
-        self.cb_root("open-character-board", move |_: &[Value]| {
-            (f.borrow_mut())();
+        self.cb_root("open-character-board", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            f();
             Value::Void
         }).expect("callback");
+    }
+    pub fn invoke_open_character_board(&self) {
+        let r = self.inv_root("open-character-board", &[]).expect("invoke open-character-board");
+        let _ = r;
     }
     pub fn on_motion_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString, slint::SharedString, slint::SharedString, slint::SharedString, bool) + 'static) {
         let f = std::cell::RefCell::new(f);
