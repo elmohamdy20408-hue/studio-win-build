@@ -84,10 +84,10 @@ jobs:
             $err = Join-Path $env:GITHUB_WORKSPACE "app-err.txt"
             $p = Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru `
               -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow
-            "exit: $($p.ExitCode)"
-            if (Test-Path $out) { Get-Content $out -TotalCount 5 }
-            if ((Test-Path $err) -and (Get-Item $err).Length -gt 0) { Get-Content $err -TotalCount 10 }
-            return $p.ExitCode
+            Write-Host "exit: $($p.ExitCode)"
+            if (Test-Path $out) { Get-Content $out -TotalCount 5 | Write-Host }
+            if ((Test-Path $err) -and (Get-Item $err).Length -gt 0) { Get-Content $err -TotalCount 10 | Write-Host }
+            return [int]$p.ExitCode
           }
           $v = Run-App @("--version")
           if ($v -ne 0) { throw "concat --version exited $v" }
