@@ -94,10 +94,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the embedded python cannot import Pillow" }
           Get-ChildItem stage\python | Select-Object Name | Format-Table
 
-      - name: Ten templates, three renders
+      - name: Ten templates, ten renders
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $env:PYTHONUTF8 = "1"
+          $env:PYTHONIOENCODING = "utf-8"
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           $py = "$env:GITHUB_WORKSPACE\stage\python\python.exe"
           $root = "$env:GITHUB_WORKSPACE\stage\resources\studio\tools\emrender"
           if (-not (Test-Path "$root\emrender.py")) { throw "the pack is not in the staged resources" }
@@ -131,6 +134,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $env:PYTHONUTF8 = "1"
+          $env:PYTHONIOENCODING = "utf-8"
           $env:CARGO_TARGET_DIR = "$env:GITHUB_WORKSPACE\target"
           $presets = "$env:GITHUB_WORKSPACE\crates\concat\text-presets"
           New-Item -ItemType Directory -Force out\presets | Out-Null
