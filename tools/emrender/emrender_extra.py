@@ -388,8 +388,9 @@ def render_lower_third(tpl, p, src, dst, start, duration, out_w, out_h, fps, crf
                 # The Latin name sits on the left of the same row, so the
                 # panel has to be wide enough for it too: it used to run
                 # under the Arabic name.
-                en_w = (f_en.getlength(str(p["name_en"]).upper()) + 26 * k
-                        if p.get("name_en") else 0.0)
+                en_lines = [str(p[k]).upper() for k in ("name_en", "role_en") if p.get(k)]
+                en_w = (max(f_en.getlength(t) for t in en_lines) + 26 * k
+                        if en_lines else 0.0)
                 box_w = max(f_name.getlength(p.get("name_ar", "")),
                             f_role.getlength(p.get("role_ar", ""))) + pad * 2 + 14 * k + en_w
                 box_h = f_name.size + f_role.size + pad * 2.2
@@ -406,6 +407,10 @@ def render_lower_third(tpl, p, src, dst, start, duration, out_w, out_h, fps, crf
                     d.text((x + pad, y + pad * 0.55 + f_name.size * 0.2),
                            str(p["name_en"]).upper(), font=f_en, fill=accent[:3] + (int(220 * a),),
                            anchor="la")
+                if p.get("role_en"):
+                    d.text((x + pad, y + pad * 0.55 + f_name.size * 1.15),
+                           str(p["role_en"]).upper(), font=f_en,
+                           fill=muted[:3] + (int(210 * a),), anchor="la")
             layer.save(os.path.join(tmp, "%05d.png" % i))
         _overlay_render(tmp, src, dst, out_w, out_h, fps, duration, start, crf)
     finally:

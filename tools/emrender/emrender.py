@@ -136,6 +136,19 @@ def _ass_colour(fill):
     return "&H%02X%02X%02X&" % (int(b), int(g), int(r))
 
 
+def _ass_family(font):
+    """The family name libass matches on, not the file's name.
+
+    Almarai-Bold.ttf is family "Almarai", style "Bold": asking libass for
+    "Almarai-Bold" makes it fall back to a font with no Arabic at all.
+    """
+    try:
+        family, style = font.getname()
+        return family + ("\\b1" if "bold" in (style or "").lower() else "")
+    except Exception:
+        return os.path.splitext(os.path.basename(getattr(font, "path", "") or ""))[0]
+
+
 def _record(xy, text, font, fill, anchor):
     align = _ass_align(anchor)
     x = float(xy[0]) + _ASS_OFFSET[0]
@@ -151,7 +164,7 @@ def _record(xy, text, font, fill, anchor):
         "size": size,
         "colour": _ass_colour(fill),
         "align": align,
-        "font": os.path.splitext(os.path.basename(getattr(font, "path", "") or ""))[0],
+        "font": _ass_family(font),
         "t": _ASS_NOW,
     })
 
@@ -239,36 +252,69 @@ def _burn_arabic(path, w, h, fps, duration):
         )
         groups = {}
         for line in _ASS_LINES:
-            key = (line["text"], round(line["x"], 1), round(line["y"], 1),
-                   round(line["size"], 1), line["colour"], line["align"], line["font"])
+            key = (line["text"], round(line["size"], 1), line["colour"],
+                   line["align"], line["font"])
+            point = (line["x"], line["y"])
             seen = groups.get(key)
             if seen is None:
-                groups[key] = [line["t"], line["t"], line]
+                groups[key] = {"t0": line["t"], "t1": line["t"],
+                               "p0": point, "p1": point}
             else:
-                seen[0] = min(seen[0], line["t"])
-                seen[1] = max(seen[1], line["t"])
+                if line["t"] < seen["t0"]:
+                    seen["t0"], seen["p0"] = line["t"], point
+                if line["t"] >= seen["t1"]:
+                    seen["t1"], seen["p1"] = line["t"], point
         body = []
-        for (text, x, y, size, colour, align, face), (first, last, line) in groups.items():
-            tags = "\\an%d\\pos(%.1f,%.1f)\\fs%.1f\\c%s" % (align, x, y, size, colour)
+        for (text, size, colour, align, face), g in groups.items():
+            tags = "\\an%d\\fs%.1f\\c%s" % (align, size, colour)
+            moved = (round(g["p0"][0], 1), round(g["p0"][1], 1)) != (
+                round(g["p1"][0], 1), round(g["p1"][1], 1))
+            if moved and g["t1"] > g["t0"]:
+                # It travelled while it was on screen: say where from and to,
+                # instead of drawing every step of the way at once.
+                tags += "\\move(%.1f,%.1f,%.1f,%.1f,%d,%d)" % (
+                    g["p0"][0], g["p0"][1], g["p1"][0], g["p1"][1],
+                    int(g["t0"] * 1000), int(g["t1"] * 1000))
+            else:
+                tags += "\\pos(%.1f,%.1f)" % (g["p1"][0], g["p1"][1])
             if face:
-                tags += "\\fn" + face
+                name, _, bold = face.partition("\\b1")
+                tags += "\\fn" + name + ("\\b1" if bold else "")
             # Drawn on one frame only (a card, a logo) means "for the whole
-            # clip"; drawn per frame means "from its first to its last".
-            end = (min(float(duration), last + 1.0 / (fps or 30))
-                   if last > first else float(duration))
+            # clip"; drawn over a span means "from its first frame to its last".
+            start_t = g["t0"]
+            end_t = (min(float(duration), g["t1"] + 1.0 / (fps or 30))
+                     if g["t1"] > g["t0"] else float(duration))
             body.append("Dialogue: 0,%s,%s,Main,,0,0,0,,{%s}%s" % (
-                _ass_time(first), _ass_time(end), tags, text.replace("\n", "\\N")))
+                _ass_time(start_t), _ass_time(end_t), tags,
+                text.replace("\n", "\\N")))
         with open(os.path.join(work, "subs.ass"), "w", encoding="utf-8") as f:
             f.write(head + "\n".join(body) + "\n")
         # relpath across two drives raises on Windows, and the runner's temp
         # folder and its workspace are on different drives: carry the fonts.
         shutil.copytree(FONTS, os.path.join(work, "fonts"))
         fonts = "fonts"
+        # libass asks fontconfig, and fontconfig answers with whatever the
+        # machine has - DejaVu, which has no Arabic. A fontconfig that knows
+        # only the pack's own fonts makes the answer the right one, on any
+        # machine, every time.
+        cache = os.path.join(work, "fc-cache")
+        os.makedirs(cache, exist_ok=True)
+        conf = os.path.join(work, "fonts.conf")
+        with open(conf, "w", encoding="utf-8") as f:
+            f.write(
+                '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n'
+                "<fontconfig>\n  <dir>%s</dir>\n  <cachedir>%s</cachedir>\n</fontconfig>\n"
+                % (os.path.join(work, "fonts").replace("\\", "/"),
+                   cache.replace("\\", "/")))
+        env = dict(os.environ)
+        env["FONTCONFIG_FILE"] = conf
+        env["FONTCONFIG_PATH"] = work
         out2 = os.path.join(work, "out.mp4")
         cmd = [FFMPEG, "-v", "error", "-y", "-i", os.path.abspath(path),
                "-vf", "ass=subs.ass:fontsdir=%s" % fonts,
                "-c:a", "copy"] + encode_args(w, h, fps) + [out2]
-        done = subprocess.run(cmd, cwd=work, capture_output=True, text=True)
+        done = subprocess.run(cmd, cwd=work, capture_output=True, text=True, env=env)
         if done.returncode != 0:
             sys.stderr.write("libass pass failed: %s\n%s\n" % (" ".join(cmd), done.stderr[-3000:]))
             raise SystemExit("libass pass failed")
@@ -671,6 +717,12 @@ def render_character_card(tpl, p, src, dst, start, duration, out_w, out_h, fps, 
                 d.text((text_right, y), p["title_ar"], font=f_title,
                        fill=muted[:3] + (int(255 * nt * alpha),),
                        anchor="ra", direction="rtl", language="ar")
+            if p.get("title_en"):
+                # The Arabic title needs the same words in Latin, or the card
+                # says one thing in one language and nothing in the other.
+                d.text((text_right, y + f_title.size * 1.3), str(p["title_en"]).upper(),
+                       font=f_title, fill=muted[:3] + (int(200 * nt * alpha),),
+                       anchor="ra", language="en")
 
             if alpha < 0.999:
                 a = layer.getchannel("A").point(lambda v: int(v * alpha))

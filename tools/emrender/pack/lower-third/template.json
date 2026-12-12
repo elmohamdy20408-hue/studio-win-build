@@ -58,6 +58,15 @@
       "default": "إعلامي وبطل كمال أجسام"
     },
     {
+      "key": "role_en",
+      "label": {
+        "en": "Role in Latin",
+        "ar": "الدور بالإنجليزي"
+      },
+      "type": "text",
+      "default": "MEDIA FIGURE & BODYBUILDING CHAMPION"
+    },
+    {
       "key": "name_en",
       "label_en": "Latin name",
       "label_ar": "الاسم اللاتيني",
