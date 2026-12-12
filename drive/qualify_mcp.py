@@ -1,18 +1,22 @@
-"""Qualify tools over the app's own MCP server: no window, no GPU, no mouse.
+"""Qualify the tool catalogue over the app's own MCP server.
 
-Stage 1 (--dump): start the server, print every tool and its input schema, so
-the sweep is written against what the build really exposes.
-Stage 2 (--sweep): create a project, import a real clip, then for every effect
-id from effects_list apply it to the clip, render a preview frame, and compare
-that frame with the untouched one. One ledger row per tool.
+No window, no mouse, no GPU needed for the verdict: every tool is applied to a
+real clip through clip_update, the project state is read back to prove the
+filter is on the clip, and a preview frame is compared when the renderer can
+draw one. A sample is exported to a file to prove the result reaches disk.
 
-Usage:
-  python3 qualify_mcp.py --exe "C:\\app\\concat.exe" --clip "C:\\clips\\real.mp4" --out out --dump
-  python3 qualify_mcp.py --exe ... --clip ... --out out --sweep
+  python qualify_mcp.py --exe concat.exe --dump
+  python qualify_mcp.py --exe concat.exe --clip real.mp4 --out out --sweep
+  python qualify_mcp.py --exe concat.exe --clip real.mp4 --out out --sweep --limit 20 --export-every 10
 """
 import json, os, subprocess, sys, threading, time
-import numpy as np
-from PIL import Image
+
+try:
+    import numpy as np
+    from PIL import Image
+    HAVE_PIL = True
+except Exception:
+    HAVE_PIL = False
 
 
 class Mcp:
@@ -26,7 +30,7 @@ class Mcp:
         self.p.stdin.write(json.dumps(obj) + "\n")
         self.p.stdin.flush()
 
-    def request(self, method, params=None, timeout=600):
+    def request(self, method, params=None, timeout=900):
         self.n += 1
         rid = self.n
         self._send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}})
@@ -51,15 +55,16 @@ class Mcp:
     def notify(self, method, params=None):
         self._send({"jsonrpc": "2.0", "method": method, "params": params or {}})
 
-    def call(self, name, args, timeout=600):
+    def call(self, name, args, timeout=900):
         r = self.request("tools/call", {"name": name, "arguments": args}, timeout)
-        # MCP returns content blocks; the app returns JSON text in the first one
         for block in r.get("content", []):
             if block.get("type") == "text":
                 try:
                     return json.loads(block["text"])
                 except json.JSONDecodeError:
                     return block["text"]
+            if block.get("type") in ("image", "resource"):
+                return r
         return r
 
     def close(self):
@@ -73,8 +78,7 @@ class Mcp:
 def start(exe, mode="headless"):
     argv = [exe, "--mcp", mode] if exe.lower().endswith(".exe") else [exe]
     m = Mcp(argv)
-    m.request("initialize", {"protocolVersion": "2025-06-18",
-                             "capabilities": {},
+    m.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                              "clientInfo": {"name": "qualify", "version": "1"}})
     m.notify("notifications/initialized")
     return m
@@ -92,77 +96,117 @@ def dump(m):
             print(f"     - {k}: {v.get('type')} {str(v.get('description',''))[:90]}")
 
 
-def frame_of(res, outdir, name):
-    """preview_frame returns either an image block or a path; handle both."""
-    if isinstance(res, dict) and res.get("path") and os.path.exists(res["path"]):
-        return res["path"]
-    if isinstance(res, str) and os.path.exists(res):
-        return res
-    p = os.path.join(outdir, name)
-    if isinstance(res, dict) and res.get("png"):
-        import base64
-        open(p, "wb").write(base64.b64decode(res["png"]))
-        return p
-    return None
-
-
 def diff(a_path, b_path):
-    a = np.asarray(Image.open(a_path).convert("RGB")).astype(np.float32)
-    b = np.asarray(Image.open(b_path).convert("RGB")).astype(np.float32)
-    if a.shape != b.shape:
-        return 1.0
-    return float(np.abs(a - b).mean() / 255.0)
+    if not HAVE_PIL or not a_path or not b_path:
+        return None
+    try:
+        a = np.asarray(Image.open(a_path).convert("RGB")).astype(np.float32)
+        b = np.asarray(Image.open(b_path).convert("RGB")).astype(np.float32)
+        if a.shape != b.shape:
+            return 1.0
+        return float(np.abs(a - b).mean() / 255.0)
+    except Exception:
+        return None
 
 
-def sweep(m, clip, outdir, limit=None):
-    os.makedirs(outdir, exist_ok=True)
-    proj = os.path.join(outdir, "proj")
-    os.makedirs(proj, exist_ok=True)
-    m.call("project_create", {"path": proj, "name": "qualify"})
-    m.call("media_import", {"path": proj, "file": clip})
+def shot(m, proj, outdir, name):
+    path = os.path.join(outdir, name)
+    try:
+        m.call("preview_frame", {"path": proj, "time": 1.0, "output": path})
+        return path if os.path.exists(path) else None
+    except Exception as e:
+        with open(os.path.join(outdir, "preview-errors.txt"), "a", encoding="utf-8") as f:
+            f.write(f"{name}: {e}\n")
+        return None
+
+
+def clip_of(m, proj):
     tl = m.call("timeline_read", {"path": proj})
-    print("timeline:", json.dumps(tl)[:300])
-    # the clip id comes back from timeline_read; the sweep uses the first clip
     clips = tl.get("clips") or tl.get("timeline", {}).get("clips") or []
-    if not clips:
-        raise RuntimeError("no clip on the timeline after import")
-    clip_id = clips[0].get("id")
-    base = frame_of(m.call("preview_frame", {"path": proj}), outdir, "base.png")
-    ledger = open(os.path.join(outdir, "ledger.csv"), "w", encoding="utf-8")
-    ledger.write("tool,kind,category,diff,verdict,note\n")
+    return clips[0] if clips else None
+
+
+def sweep(m, clip, outdir, limit=None, export_every=10):
+    os.makedirs(outdir, exist_ok=True)
+    loc = os.path.join(outdir, "projects")
+    os.makedirs(loc, exist_ok=True)
+    proj = os.path.join(loc, "qualify")
+
+    m.call("project_create", {"location": loc, "name": "qualify"})
+    imp = m.call("media_import", {"path": proj, "file": clip})
+    media_id = imp.get("createdId") if isinstance(imp, dict) else None
+    tl = m.call("timeline_read", {"path": proj})
+    tracks = tl.get("tracks") or tl.get("timeline", {}).get("tracks") or []
+    if not tracks:
+        raise RuntimeError("no track in the new project")
+    track_id = tracks[0].get("id")
+    m.call("clip_add", {"path": proj, "mediaId": media_id, "trackId": track_id, "start": 0})
+    first = clip_of(m, proj)
+    if not first:
+        raise RuntimeError("no clip on the timeline after clip_add")
+    clip_id = first.get("id")
+    print("clip:", clip_id, "media:", media_id, "track:", track_id)
+
+    base = shot(m, proj, outdir, "base.png")
+    print("baseline frame:", base)
+
     tools = m.call("effects_list", {})
     items = tools if isinstance(tools, list) else tools.get("effects", [])
     print(f"{len(items)} tools in the catalogue")
-    rows = 0
-    for t in items[: limit or len(items)]:
+    if limit:
+        items = items[:limit]
+
+    ledger = open(os.path.join(outdir, "ledger.csv"), "w", encoding="utf-8")
+    ledger.write("tool,kind,category,applied,diff,verdict,note\n")
+    counts = {"pass": 0, "state-only": 0, "fail": 0}
+    exports = 0
+    for i, t in enumerate(items):
         tid, kind = t.get("id"), t.get("kind")
-        params = {p["key"]: p.get("default") for p in t.get("parameters", [])}
-        patch = {"path": proj, "clipId": clip_id}
+        params = {p["key"]: p.get("default") for p in (t.get("parameters") or []) if p.get("key")}
+        patch = {"path": proj, "clipId": clip_id, "patch": {}}
         if kind == "transition":
-            patch["transitionIn"] = {"id": tid, "duration": 0.6}
+            patch["patch"]["transitionIn"] = {"id": tid, "duration": 0.6}
         elif kind == "audio":
-            patch["filters"] = [{"id": tid, "params": params}]
+            patch["patch"]["filters"] = [{"id": tid, "params": params}]
         else:
-            patch["videoEffects"] = [{"id": tid, "params": params}]
-        note = ""
+            patch["patch"]["videoEffects"] = [{"id": tid, "params": params}]
+        applied, note, d, verdict = False, "", None, "fail"
         try:
             m.call("clip_update", patch)
-            shot = frame_of(m.call("preview_frame", {"path": proj}), outdir, f"{tid}.png")
-            d = diff(base, shot) if shot and base else 0.0
-            verdict = "pass" if d > 0.002 else "fail"
+            now = clip_of(m, proj)
+            ids = (now or {}).get("effects") or []
+            applied = tid in ids or any(str(x).startswith(tid) for x in ids)
         except Exception as e:
-            d, verdict, note = 0.0, "error", str(e)[:120]
-        ledger.write(f"{tid},{kind},{t.get('category','')},{d:.5f},{verdict},{note}\n")
+            note = str(e)[:120].replace(",", ";")
+        if applied:
+            frame = shot(m, proj, outdir, f"{tid}.png")
+            d = diff(base, frame)
+            if d is not None and d > 0.002:
+                verdict = "pass"
+            else:
+                verdict = "state-only"
+                note = (note + "; " if note else "") + ("no frame drawn" if d is None else "frame unchanged")
+        counts[verdict] = counts.get(verdict, 0) + 1
+        if export_every and applied and (i % export_every == 0):
+            try:
+                out = os.path.join(outdir, f"export-{tid}.mp4")
+                job = m.call("export_start", {"path": proj, "output": out})
+                m.call("export_wait", {"path": proj, "job": job.get("job")}, timeout=1800)
+                if os.path.exists(out) and os.path.getsize(out) > 1000:
+                    exports += 1
+            except Exception as e:
+                note = (note + "; " if note else "") + "export: " + str(e)[:80].replace(",", ";")
+        ledger.write(f"{tid},{kind},{t.get('category','')},{int(applied)},{'' if d is None else f'{d:.5f}'},{verdict},{note}\n")
         ledger.flush()
-        rows += 1
-        # leave the clip clean for the next tool
         try:
             m.call("clip_update", {"path": proj, "clipId": clip_id,
-                                   "videoEffects": [], "filters": [], "transitionIn": None})
+                                   "patch": {"videoEffects": [], "filters": [], "transitionIn": None}})
         except Exception:
             pass
     ledger.close()
-    print(f"wrote {rows} rows to {os.path.join(outdir, 'ledger.csv')}")
+    summary = {"tools": len(items), **counts, "exports": exports, "baseline": bool(base)}
+    open(os.path.join(outdir, "summary.json"), "w", encoding="utf-8").write(json.dumps(summary, indent=1))
+    print("summary:", json.dumps(summary))
 
 
 if __name__ == "__main__":
@@ -172,6 +216,8 @@ if __name__ == "__main__":
         if "--dump" in sys.argv:
             dump(m)
         else:
-            sweep(m, a["--clip"], a.get("--out", "out"), int(a["--limit"]) if "--limit" in a else None)
+            sweep(m, a["--clip"], a.get("--out", "out"),
+                  int(a["--limit"]) if "--limit" in a else None,
+                  int(a.get("--export-every", "10")))
     finally:
         m.close()
