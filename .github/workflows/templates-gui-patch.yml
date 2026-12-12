@@ -45,6 +45,8 @@ jobs:
           path: built
 
       - name: Lay the staged app out, with the branch's UI
+        env:
+          UI_REF: ${{ inputs.ui_ref }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -56,11 +58,13 @@ jobs:
           $ui = "app\resources\studio\crates\concat\ui"
           if (-not (Test-Path $ui)) { throw "no ui folder at $ui" }
           Copy-Item "ui-src\crates\concat\ui\*" $ui -Recurse -Force
-          "ui from: ${{ inputs.ui_ref }}" | Tee-Object -FilePath out\stage.txt
+          "ui from: $env:UI_REF" | Tee-Object -FilePath out\stage.txt
           Get-ChildItem $ui -Filter *.slint | Select-Object -First 3 Name | Format-Table
           Get-Content "$ui\dialogs\templates.slint" -TotalCount 12
 
       - name: Start it and photograph it
+        env:
+          CLICK_POINTS: ${{ inputs.clicks }}
         shell: pwsh
         continue-on-error: true
         run: |
@@ -107,9 +111,10 @@ jobs:
           Start-Sleep -Seconds 6
           Shot "00-window"
           $n = 0
-          foreach ($line in ("${{ inputs.clicks }}" -split ";")) {
+          foreach ($line in ($env:CLICK_POINTS -split ";")) {
             $t = $line.Trim()
             if ($t -eq "") { continue }
+            if ($t -notmatch '^\d{1,4},\d{1,4},[A-Za-z0-9_-]{1,32}$') { throw "Invalid click point" }
             $p = $t -split ","
             $n++
             Click ([int]$p[0].Trim()) ([int]$p[1].Trim())

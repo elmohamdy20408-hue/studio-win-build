@@ -19,3 +19,8 @@ Proven working: concat-cli JSON-RPC full chain (project.create/open, media.probe
 5. ui/start.slint VersionLine footer "Concat " -> "Elmohamdy studio ".
 License/attribution files untouched (LICENSE, THIRD_PARTY_NOTICES.md, TRADEMARK.md, LICENSING.md).
 Render-harness changes (slint-viewer preview only, NOT in this tree): i18n callback defaults fed from locales json, seats default layout, frames-timecode rate guard. Preview screenshots: shot-start-en/workspace-en/start-ar/workspace-ar (2026-11-08).
+
+## Internal Windows delivery QA (2026-12-12)
+
+- Known issue: the `concat.exe --mcp window` stdio client on the clean Windows runner closed its pipe before completing the handshake (run 48989079551). The editor's normal launch was verified separately. Do not infer an editor launch or export failure from the stdio result. Follow up after the December 19 delivery.
+- Delivery gate: install the current `setup.exe` on a clean Windows machine, open the installed editor, import a synthetic clip with tone, and export through the GUI. Verify H.264 video and audible/non-silent audio with the resulting MP4. A staged binary or a command-line render is not a substitute for that test.

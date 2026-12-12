@@ -57,9 +57,21 @@ jobs:
           & "ffmpeg" -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3" -f lavfi -i "sine=frequency=440:duration=3" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
           if (-not (Test-Path $clip)) { throw "no clip" }
           "clip: $((Get-Item $clip).Length) bytes" | Tee-Object -FilePath out\run.txt
-          python .github\gui_export_project.py "$env:GITHUB_WORKSPACE\app\concat.exe" $clip 2>&1 | Tee-Object -FilePath out\run.txt -Append
+          python .github\gui_export_project.py enable
+          if ($LASTEXITCODE -ne 0) { throw "Could not configure the fixture" }
+          $app = "$env:GITHUB_WORKSPACE\app\concat.exe"
+          $prep = Start-Process -FilePath $app -PassThru -RedirectStandardOutput out\prep-stdout.txt -RedirectStandardError out\prep-stderr.txt
+          try {
+            python .github\gui_export_project.py seed $clip 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            if ($LASTEXITCODE -ne 0) { throw "Could not seed the project through the running app" }
+          } finally {
+            if (-not $prep.HasExited) { Stop-Process -Id $prep.Id; $prep.WaitForExit() }
+          }
+          Remove-Item "$env:APPDATA\studio.elmohamdy.app\settings.json"
 
       - name: Open it in the window and click
+        env:
+          CLICK_POINTS: ${{ inputs.clicks }}
         shell: pwsh
         continue-on-error: true
         run: |
@@ -108,9 +120,10 @@ jobs:
           Start-Sleep -Seconds 8
           Shot "01-project"
           $n = 0
-          foreach ($line in ("${{ inputs.clicks }}" -split ";")) {
+          foreach ($line in ($env:CLICK_POINTS -split ";")) {
             $t = $line.Trim()
             if ($t -eq "") { continue }
+            if ($t -notmatch '^\d{1,4},\d{1,4},[A-Za-z0-9_-]{1,32}$') { throw "Invalid click point" }
             $p = $t -split ","
             $n++
             Click ([int]$p[0].Trim()) ([int]$p[1].Trim())

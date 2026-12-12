@@ -119,6 +119,7 @@ jobs:
           New-Item -ItemType Directory -Force $work | Out-Null
           ffmpeg -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=4" -f lavfi -i "sine=frequency=440:duration=4" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y "$work\src.mp4"
           if ($LASTEXITCODE -ne 0) { throw "could not make the test clip" }
+          New-Item -ItemType Directory -Force out\templates | Out-Null
           $ok = 0; $bad = 0
           foreach ($id in @("daboul-golden-frame", "character-card", "bilingual-title", "logo-intro", "outro-card", "arabic-captions", "split-screen", "clone-glitch", "card-3d", "lower-third")) {
             $out = "$work\$id.mp4"
@@ -127,15 +128,17 @@ jobs:
             $d = [double](ffprobe -v error -show_entries format=duration -of csv=p=0 $out)
             $b = (Get-Item $out).Length
             $size = ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x $out
-            $psnr = (ffmpeg -v info -ss 2 -i $out -ss 2 -i "$work\src.mp4" -filter_complex "[1:v]scale=$($size):force_original_aspect_ratio=decrease,pad=$($size):(ow-iw)/2:(oh-ih)/2,setsar=1[b];[0:v]setsar=1[a];[a][b]psnr" -f null - 2>&1 | Out-String)
-            $avg = ([regex]::Match($psnr, "average:([0-9.]+)")).Groups[1].Value
-            "RESULT $id duration=$d bytes=$b size=$size psnr_vs_source=$avg"
-            if ($d -gt 0 -and $b -gt 1000) { $ok++ } else { $bad++ }
+            "RESULT $id duration=$d bytes=$b size=$size"
+            if ($d -gt 0 -and $b -gt 1000 -and $size -eq "1080x1920") {
+              Copy-Item $out "out\templates\$id.mp4"
+              $ok++
+            } else { $bad++ }
           }
-          "PROOF index=10 rendered=$ok of 10 failures=$bad"
+          "PROOF index=10 rendered=$ok failures=$bad"
           if ($ok -ne 10 -or $bad -ne 0) { throw "only $ok of 10 rendered, $bad failed" }
 
-      - name: The six title presets on a mixed Arabic line
+      - name: The 15 title presets on mixed Arabic, English and digits
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -147,6 +150,7 @@ jobs:
           Get-ChildItem out\presets -Filter *.png | Select-Object Name, Length | Format-Table | Out-String | Tee-Object -FilePath out\presets.txt -Append
 
       - name: Does it start
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -173,3 +177,4 @@ jobs:
           path: |
             stage/
             build.log
+            out/
