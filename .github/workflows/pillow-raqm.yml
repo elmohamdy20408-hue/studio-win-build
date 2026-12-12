@@ -1,0 +1,28 @@
+name: pillow-raqm
+# Which Pillow wheel for Windows can shape Arabic. Without libraqm, Pillow
+# refuses direction/language outright, and two of the ten templates set both.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Which versions can shape Arabic
+        shell: pwsh
+        run: |
+          foreach ($v in @("12.3.0", "11.3.0", "10.4.0", "9.5.0")) {
+            $d = "v$v"
+            python -m venv $d
+            & "$d\Scripts\python.exe" -m pip install -q --no-warn-script-location "pillow==$v"
+            if ($LASTEXITCODE -ne 0) { "pillow $v : no wheel for 3.11"; continue }
+            & "$d\Scripts\python.exe" -c "import PIL; from PIL import features; print('PILLOW', PIL.__version__, 'raqm=', features.check('raqm'), 'freetype=', features.version('freetype2'))"
+            Get-ChildItem "$d\Lib\site-packages\PIL" -Filter *.dll | Select-Object Name | Format-Table
+          }

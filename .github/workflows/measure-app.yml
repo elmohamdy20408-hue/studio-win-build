@@ -42,19 +42,26 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Where the app landed
+      - name: Install the built installer, the way a person does
         shell: pwsh
         run: |
-          Get-ChildItem built -Recurse -Filter concat.exe | Select-Object FullName
-          Get-ChildItem built -Directory | Select-Object FullName
+          $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force out | Out-Null
+          Get-ChildItem built -Recurse | Select-Object FullName | Format-Table
+          $setup = (Get-ChildItem built -Recurse -Filter *-setup.exe | Select-Object -First 1).FullName
+          if (-not $setup) { throw "no installer in the artifact" }
+          $dir = "$env:GITHUB_WORKSPACE\app"
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=$dir" -Wait -PassThru
+          "install exit: $($p.ExitCode)"
+          Get-ChildItem $dir | Select-Object Name, Length | Format-Table
+          if (-not (Test-Path "$dir\concat.exe")) { throw "the installer put no concat.exe in $dir" }
 
       - name: Measure packages in the app
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $exe = (Get-ChildItem built -Recurse -Filter concat.exe | Select-Object -First 1).FullName
-          if (-not $exe) { throw "no concat.exe in the artifact" }
+          $exe = "$env:GITHUB_WORKSPACE\app\concat.exe"
+          if (-not (Test-Path $exe)) { throw "no installed concat.exe" }
           $out = "out\measure-${{ inputs.version }}"
           python src\scripts\measure_in_app.py `
             --app "$exe" `
