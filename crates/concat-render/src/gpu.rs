@@ -1051,15 +1051,30 @@ impl WgpuCompositor {
         } else {
             wgpu::Backends::VULKAN
         };
+        if cfg!(windows) {
+            // A usable DX12 GPU is still the preferred compositor. When
+            // there is only a CPU, try the Vulkan rasterizer before WARP:
+            // WARP can lose its device on the first buffer map (#673).
+            return (!software_only)
+                .then(|| Self::on_backends(own, &[false]))
+                .flatten()
+                .or_else(|| Self::on_backends(wgpu::Backends::VULKAN, &[true]))
+                .or_else(|| Self::on_backends(own, &[true]))
+                .or_else(|| {
+                    let choices: &[bool] = if software_only { &[true] } else { &[false, true] };
+                    Self::on_backends(wgpu::Backends::all(), choices)
+                });
+        }
+        let choices: &[bool] = if software_only { &[true] } else { &[false, true] };
         [own, wgpu::Backends::all()]
             .into_iter()
-            .find_map(|backends| Self::on_backends(backends, software_only))
+            .find_map(|backends| Self::on_backends(backends, choices))
     }
 
     /// A compositor on the best adapter among `backends`, hardware before
     /// software - or software alone - or `None` when none of them opens a
     /// device.
-    fn on_backends(backends: wgpu::Backends, software_only: bool) -> Option<Self> {
+    fn on_backends(backends: wgpu::Backends, choices: &[bool]) -> Option<Self> {
         let mut descriptor = wgpu::InstanceDescriptor {
             backends,
             flags: instance_flags(),
@@ -1076,11 +1091,6 @@ impl WgpuCompositor {
         descriptor.backend_options.dx12.shader_compiler =
             wgpu::Dx12Compiler::from_env().unwrap_or(wgpu::Dx12Compiler::Fxc);
         let instance = wgpu::Instance::new(descriptor);
-        let choices: &[bool] = if software_only {
-            &[true]
-        } else {
-            &[false, true]
-        };
         choices.iter().copied().find_map(|software| {
             let adapter =
                 match pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
@@ -1098,6 +1108,16 @@ impl WgpuCompositor {
                     }
                 };
             let info = adapter.get_info();
+            // A non-forced DX12 request can still hand back WARP when no
+            // hardware adapter exists. Let the explicit software passes
+            // choose it only after the independent Vulkan CPU adapter.
+            if cfg!(windows)
+                && !software
+                && backends == wgpu::Backends::DX12
+                && info.device_type == wgpu::DeviceType::Cpu
+            {
+                return None;
+            }
             let (device, queue) =
                 match pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                     label: Some("concat compositor"),

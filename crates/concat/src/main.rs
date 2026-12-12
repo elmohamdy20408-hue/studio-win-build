@@ -11,7 +11,39 @@ mod launch;
 
 use launch::Launch;
 
+/// Register the app's private CPU Vulkan driver before wgpu starts any threads.
+/// Keep system drivers available and honor an explicit developer override.
+#[cfg(windows)]
+fn add_software_vulkan() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let Some(dir) = exe.parent() else { return };
+    #[cfg(target_arch = "x86_64")]
+    let manifest = dir.join("cpu-vulkan/lvp_icd.x86_64.json");
+    #[cfg(not(target_arch = "x86_64"))]
+    let manifest = dir.join("cpu-vulkan/lvp_icd.json");
+    if !manifest.is_file()
+        || std::env::var_os("VK_DRIVER_FILES").is_some()
+        || std::env::var_os("VK_ICD_FILENAMES").is_some()
+    {
+        return;
+    }
+    let name = "VK_ADD_DRIVER_FILES";
+    let mut paths: Vec<_> = std::env::var_os(name)
+        .map(|old| std::env::split_paths(&old).collect())
+        .unwrap_or_default();
+    if !paths.contains(&manifest) {
+        paths.insert(0, manifest);
+    }
+    if let Ok(paths) = std::env::join_paths(paths) {
+        // SAFETY: this is the first action in the Windows executable's main,
+        // before the renderer, logger, engine or worker threads are started.
+        unsafe { std::env::set_var(name, paths) };
+    }
+}
+
 fn main() -> Result<(), slint::PlatformError> {
+    #[cfg(windows)]
+    add_software_vulkan();
     // First of all, so that even `--version` says where it crashed if it
     // does: v0.2.7-rc.4's Windows on ARM build died there with nothing
     // but an exit code (#326). It writes to standard error until the log
