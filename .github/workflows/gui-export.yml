@@ -13,6 +13,10 @@ on:
         description: "x,y,label points to click in the window, semicolon separated"
         required: false
         default: ""
+      warp_budget_control:
+        description: "Diagnostic only: leave WARP memory limits to the OS driver"
+        type: boolean
+        default: false
       mode:
         type: choice
         options: [survey, export, warning]
@@ -82,6 +86,7 @@ jobs:
         env:
           QA_MODE: ${{ inputs.mode }}
           CLICK_POINTS: ${{ inputs.clicks }}
+          QA_WARP_BUDGET: ${{ inputs.warp_budget_control }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -112,6 +117,7 @@ jobs:
             Start-Sleep -Milliseconds 100
             [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
           }
+          if ($env:QA_WARP_BUDGET -eq "true") { $env:CONCAT_GPU_BUDGET = "off" }
           $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
           $proc = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -156,13 +162,13 @@ jobs:
           $files = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
           if ($files.Count -ne 1) { throw "Expected exactly one GUI export in Movies, found $($files.Count)" }
           $f = $files[0]
-          $probe = & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries format=duration,size:stream=codec_type,codec_name,width,height,nb_frames,sample_rate -of json $f.FullName
+          $probe = & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,nb_frames,sample_rate -of json $f.FullName
           if ($LASTEXITCODE -ne 0) { throw "ffprobe failed" }
           $probe | Tee-Object out\ffprobe.txt
           $data = ($probe -join "`n") | ConvertFrom-Json
           $v = @($data.streams | Where-Object codec_type -eq 'video')
           $a = @($data.streams | Where-Object codec_type -eq 'audio')
-          if ($v.Count -ne 1 -or $v[0].codec_name -ne 'h264' -or $v[0].width -ne 1920 -or $v[0].height -ne 1080 -or $a.Count -ne 1 -or $a[0].codec_name -ne 'aac' -or [math]::Abs([double]$data.format.duration - 3) -gt 0.1) { throw "GUI export streams or duration are wrong" }
+          if ($v.Count -ne 1 -or $v[0].codec_name -ne 'h264' -or $v[0].width -ne 1920 -or $v[0].height -ne 1080 -or $v[0].avg_frame_rate -ne '30/1' -or $a.Count -ne 1 -or $a[0].codec_name -ne 'aac' -or [math]::Abs([double]$data.format.duration - 3) -gt 0.1) { throw "GUI export streams or duration are wrong" }
           & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -xerror -i $f.FullName -map 0:v -map 0:a -f null -
           if ($LASTEXITCODE -ne 0) { throw "Could not decode both streams" }
           Copy-Item $f.FullName out\gui-export.mp4
@@ -175,4 +181,9 @@ jobs:
             out/*.png
             out/*.txt
             out/*.mp4
-            out/*-setup.exe
+
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.mode == 'export'
+        with:
+          name: tested-windows-setup
+          path: out/*-setup.exe
