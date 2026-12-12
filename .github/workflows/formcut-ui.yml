@@ -17,7 +17,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force out | Out-Null
-          $base = "https://github.com/nodemode-dev/formcut/releases/download/v0.65.0"
+          $base = "https://github.com/nodemode-dev/formcut/releases/download/v2.35.0"
           curl.exe -L --retry 5 --retry-all-errors --retry-delay 3 -o out\setup.exe "$base/formcut-2.35.0-windows-x64-setup.exe"
           curl.exe -L --retry 3 -o out\SHA256SUMS.txt "$base/SHA256SUMS.txt"
           $mine = (Get-FileHash out\setup.exe -Algorithm SHA256).Hash.ToLower()
