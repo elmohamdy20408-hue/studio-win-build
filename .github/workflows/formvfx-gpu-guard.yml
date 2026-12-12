@@ -15,6 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          path: me
+
+      - uses: actions/checkout@v4
+        with:
           repository: nodemode-dev/formVFX
           ref: main
           path: src
@@ -54,7 +58,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          python .github/formvfx-gpu-guard.py "src\native\fvx-core\src\render\gpu.rs" 2>&1 | Tee-Object -FilePath out\guard.txt
+          python me/.github/formvfx-gpu-guard.py "src\native\fvx-core\src\render\gpu.rs" 2>&1 | Tee-Object -FilePath out\guard.txt
           if ($LASTEXITCODE -ne 0) { throw "the guard was not applied" }
           git -C src diff --stat | Tee-Object -FilePath out\guard.txt -Append
 
