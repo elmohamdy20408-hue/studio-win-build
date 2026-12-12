@@ -684,22 +684,27 @@ def main():
             if not track_id:
                 result["errors"].append(f"no lane to place a clip on: {why[:300]}")
                 raise SystemExit(0)
-            ok, text, _, _ = mcp.call("clip_add", {"path": project, "mediaId": media_id,
-                                                   "trackId": track_id, "start": 0.0})
+            ok, text, _, structured_add = mcp.call(
+                "clip_add", {"path": project, "mediaId": media_id,
+                             "trackId": track_id, "start": 0.0})
             if not ok:
                 result["errors"].append(f"clip_add failed: {text[:300]}")
                 raise SystemExit(0)
+            placed = read_json(structured_add, text) or {}
+            clip_id = str(placed.get("createdId") or "")
+            log(f"clip_add: lane={track_id} clip={clip_id}")
 
-            ok, text, _, structured = mcp.call("timeline_read", {"path": project})
-            clip_id = ""
-            timeline = read_json(structured, text)
-            if isinstance(timeline, dict):
-                for track in timeline.get("tracks", []):
-                    for clip in track.get("clips", []):
-                        clip_id = clip.get("id", "")
-                        break
-                    if clip_id:
-                        break
+            if not clip_id:
+                ok, text, _, structured = mcp.call("timeline_read", {"path": project})
+                timeline = read_json(structured, text)
+                if isinstance(timeline, dict):
+                    log("timeline_read keys: " + ", ".join(sorted(timeline.keys())[:12]))
+                    for track in timeline.get("tracks", []):
+                        for clip in track.get("clips", []):
+                            clip_id = clip.get("id", "")
+                            break
+                        if clip_id:
+                            break
             if not clip_id:
                 result["errors"].append("could not read the placed clip's id")
                 raise SystemExit(0)
