@@ -6,6 +6,7 @@ filter is on the clip, and a preview frame is compared when the renderer can
 draw one. A sample is exported to a file to prove the result reaches disk.
 
   python qualify_mcp.py --exe concat.exe --dump
+  python qualify_mcp.py --exe concat.exe --clip real.mp4 --out out --probe
   python qualify_mcp.py --exe concat.exe --clip real.mp4 --out out --sweep
   python qualify_mcp.py --exe concat.exe --clip real.mp4 --out out --sweep --limit 20 --export-every 10
 """
@@ -75,6 +76,18 @@ class Mcp:
         self.p.terminate()
 
 
+def as_json(value):
+    """MCP hands back text blocks; some are JSON, some are prose."""
+    if isinstance(value, (dict, list)):
+        return value
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except Exception:
+            return None
+    return None
+
+
 def start(exe, mode="headless"):
     argv = [exe, "--mcp", mode] if exe.lower().endswith(".exe") else [exe]
     m = Mcp(argv)
@@ -94,6 +107,27 @@ def dump(m):
         props = t.get("inputSchema", {}).get("properties", {})
         for k, v in list(props.items())[:12]:
             print(f"     - {k}: {v.get('type')} {str(v.get('description',''))[:90]}")
+
+
+def probe(m, clip, outdir):
+    """What the first three calls really hand back, written down as they came."""
+    os.makedirs(outdir, exist_ok=True)
+    loc = os.path.join(outdir, "projects")
+    os.makedirs(loc, exist_ok=True)
+    proj = os.path.join(loc, "qualify")
+    raw = {}
+    for label, name, args in [
+        ("project_create", "project_create", {"location": loc, "name": "qualify"}),
+        ("media_import", "media_import", {"path": proj, "file": clip}),
+        ("timeline_read", "timeline_read", {"path": proj}),
+    ]:
+        try:
+            raw[label] = m.call(name, args)
+        except Exception as e:
+            raw[label] = {"error": str(e)}
+    open(os.path.join(outdir, "raw.json"), "w", encoding="utf-8").write(json.dumps(raw, indent=1, default=str))
+    for k, v in raw.items():
+        print("##", k, "->", json.dumps(v, default=str)[:900])
 
 
 def diff(a_path, b_path):
@@ -121,7 +155,7 @@ def shot(m, proj, outdir, name):
 
 
 def clip_of(m, proj):
-    tl = m.call("timeline_read", {"path": proj})
+    tl = as_json(m.call("timeline_read", {"path": proj})) or {}
     clips = tl.get("clips") or tl.get("timeline", {}).get("clips") or []
     return clips[0] if clips else None
 
@@ -133,12 +167,14 @@ def sweep(m, clip, outdir, limit=None, export_every=10):
     proj = os.path.join(loc, "qualify")
 
     m.call("project_create", {"location": loc, "name": "qualify"})
-    imp = m.call("media_import", {"path": proj, "file": clip})
-    media_id = imp.get("createdId") if isinstance(imp, dict) else None
-    tl = m.call("timeline_read", {"path": proj})
+    imp = as_json(m.call("media_import", {"path": proj, "file": clip})) or {}
+    media_id = imp.get("createdId") or imp.get("id")
+    tl = as_json(m.call("timeline_read", {"path": proj})) or {}
     tracks = tl.get("tracks") or tl.get("timeline", {}).get("tracks") or []
     if not tracks:
-        raise RuntimeError("no track in the new project")
+        open(os.path.join(outdir, "timeline-raw.txt"), "w", encoding="utf-8").write(
+            json.dumps({"import": imp, "timeline": tl}, indent=1, default=str))
+        raise RuntimeError("no track in the new project: " + json.dumps(tl, default=str)[:300])
     track_id = tracks[0].get("id")
     m.call("clip_add", {"path": proj, "mediaId": media_id, "trackId": track_id, "start": 0})
     first = clip_of(m, proj)
@@ -150,7 +186,7 @@ def sweep(m, clip, outdir, limit=None, export_every=10):
     base = shot(m, proj, outdir, "base.png")
     print("baseline frame:", base)
 
-    tools = m.call("effects_list", {})
+    tools = as_json(m.call("effects_list", {})) or {}
     items = tools if isinstance(tools, list) else tools.get("effects", [])
     print(f"{len(items)} tools in the catalogue")
     if limit:
@@ -173,8 +209,8 @@ def sweep(m, clip, outdir, limit=None, export_every=10):
         applied, note, d, verdict = False, "", None, "fail"
         try:
             m.call("clip_update", patch)
-            now = clip_of(m, proj)
-            ids = (now or {}).get("effects") or []
+            now = clip_of(m, proj) or {}
+            ids = now.get("effects") or []
             applied = tid in ids or any(str(x).startswith(tid) for x in ids)
         except Exception as e:
             note = str(e)[:120].replace(",", ";")
@@ -190,7 +226,7 @@ def sweep(m, clip, outdir, limit=None, export_every=10):
         if export_every and applied and (i % export_every == 0):
             try:
                 out = os.path.join(outdir, f"export-{tid}.mp4")
-                job = m.call("export_start", {"path": proj, "output": out})
+                job = as_json(m.call("export_start", {"path": proj, "output": out})) or {}
                 m.call("export_wait", {"path": proj, "job": job.get("job")}, timeout=1800)
                 if os.path.exists(out) and os.path.getsize(out) > 1000:
                     exports += 1
@@ -215,6 +251,8 @@ if __name__ == "__main__":
     try:
         if "--dump" in sys.argv:
             dump(m)
+        elif "--probe" in sys.argv:
+            probe(m, a["--clip"], a.get("--out", "out"))
         else:
             sweep(m, a["--clip"], a.get("--out", "out"),
                   int(a["--limit"]) if "--limit" in a else None,
