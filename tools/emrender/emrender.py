@@ -18,6 +18,16 @@ import os
 import shutil
 import subprocess
 import sys
+
+# A Windows console is cp1252 unless something says otherwise, and the pack
+# speaks Arabic: printing a template name to it would raise and take the whole
+# run down. Say UTF-8 and never let a console's code page decide whether the
+# render happens.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
 import tempfile
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -926,7 +936,7 @@ def cmd_render(args):
     fn(tpl, p, args.input, args.output, args.start, dur, w, h, fps, args.crf)
     _burn_arabic(args.output, w, h, fps, dur)
     print(json.dumps({"ok": True, "output": args.output, "template": tpl["id"],
-                      "duration": dur, "size": [w, h], "fps": fps}, ensure_ascii=False))
+                      "duration": dur, "size": [w, h], "fps": fps}, ensure_ascii=True))
 
 
 def cmd_list(args):
@@ -938,7 +948,7 @@ def cmd_list(args):
             t = load_template(d)
             rows.append({"id": t["id"], "name": t["name"], "category": t.get("category"),
                          "params": len(t.get("params", []))})
-    print(json.dumps(rows, ensure_ascii=False, indent=2))
+    print(json.dumps(rows, ensure_ascii=True, indent=2))
 
 
 def cmd_registry(args):
