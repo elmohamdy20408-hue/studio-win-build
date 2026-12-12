@@ -82,7 +82,7 @@ jobs:
             [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
           }
           $exe = "$env:GITHUB_WORKSPACE\app\concat.exe"
-          $proc = Start-Process -FilePath $exe -PassThru
+          $proc = Start-Process -FilePath $exe -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           $sw = [Diagnostics.Stopwatch]::StartNew()
           while ($sw.Elapsed.TotalSeconds -lt 150) {
             Start-Sleep -Milliseconds 500
@@ -113,11 +113,25 @@ jobs:
         shell: pwsh
         continue-on-error: true
         run: |
-          $logs = Join-Path $env:LOCALAPPDATA "studio.elmohamdy.app\logs"
-          if (Test-Path $logs) {
-            Get-ChildItem $logs -Filter *.log | Sort-Object LastWriteTime -Descending |
-              Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName out\app.log; Get-Content $_.FullName -TotalCount 30 }
-          } else { "no log folder at $logs" | Out-File out\app.log }
+          $found = $false
+          foreach ($id in @("app.concat.editor","studio.elmohamdy.app")) {
+            $logs = Join-Path $env:LOCALAPPDATA "$id\logs"
+            "== $logs" | Out-File out\app.log -Append
+            if (Test-Path $logs) {
+              $found = $true
+              Get-ChildItem $logs -Filter *.log | Sort-Object LastWriteTime -Descending |
+                Select-Object -First 2 | ForEach-Object {
+                  "---- $($_.Name)" | Out-File out\app.log -Append
+                  Get-Content $_.FullName | Out-File out\app.log -Append
+                  Get-Content $_.FullName | Select-Object -Last 60
+                }
+            } else { "no log folder" | Out-File out\app.log -Append }
+          }
+          if (-not $found) {
+            "no log folder under either app id; listing LOCALAPPDATA" | Out-File out\app.log -Append
+            Get-ChildItem $env:LOCALAPPDATA | Select-Object Name | Out-File out\app.log -Append
+          }
+          if (Test-Path out\stderr.txt) { "---- stderr" | Out-File out\app.log -Append; Get-Content out\stderr.txt | Out-File out\app.log -Append; Get-Content out\stderr.txt | Select-Object -Last 40 }
 
       - uses: actions/upload-artifact@v4
         if: always()
