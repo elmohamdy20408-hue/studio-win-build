@@ -24,7 +24,7 @@ on:
       fixture:
         description: Timeline fixture to open from the installed app
         type: choice
-        options: [landscape, portrait-mix, portrait-40-real, arabic-default]
+        options: [landscape, portrait-mix, portrait-40-real, arabic-default, shader-refusal, transition-refusal]
         default: landscape
       mode:
         type: choice
@@ -128,6 +128,8 @@ jobs:
           } finally {
             if (-not $prep.HasExited) { Stop-Process -Id $prep.Id; $prep.WaitForExit() }
           }
+          $cache = "$env:LOCALAPPDATA\app.concat.editor\graphics-self-test-v1"
+          if (Test-Path $cache) { Copy-Item $cache out\graphics-self-test-prep.txt }
           Remove-Item "$env:APPDATA\app.concat.editor\settings.json"
           # Fixture setup force-stops its disposable process; do not let its
           # crash-start marker stand in for the normal first-launch path.
@@ -185,6 +187,8 @@ jobs:
           Start-Sleep -Seconds 8
           if ($proc.HasExited -or $proc.MainWindowHandle -eq 0) { throw "Installed GUI did not open" }
           Shot "01-project"
+          $cache = "$env:LOCALAPPDATA\app.concat.editor\graphics-self-test-v1"
+          if (Test-Path $cache) { Copy-Item $cache out\graphics-self-test-gui.txt }
           if ($env:QA_FIXTURE -eq 'arabic-default') {
             Click 225 585
             Start-Sleep -Seconds 2
@@ -235,6 +239,12 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $files = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
+          if ($env:QA_FIXTURE -in @('shader-refusal','transition-refusal')) {
+            if ($files.Count -ne 0) { throw 'The editor wrote a file with an unsupported effect' }
+            $what = if ($env:QA_FIXTURE -eq 'shader-refusal') { 'the effect' } else { 'this transition' }
+            if (-not (Select-String -Path out\stderr.txt -SimpleMatch "CPU rendering does not support $what")) { throw "The UI did not explicitly refuse $what" }
+            exit 0
+          }
           if ($files.Count -ne 1) { throw "Expected exactly one GUI export in Movies, found $($files.Count)" }
           $f = $files[0]
           $probe = & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,nb_frames,sample_rate -of json $f.FullName

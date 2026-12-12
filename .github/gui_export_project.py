@@ -70,6 +70,13 @@ def main():
             call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': over, 'patch': {'opacity': 0.35, 'muted': True}})
             call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': length, 'style': {'content': ('(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org' if long else 'STUDIO QA 2026'), 'fontFamily': 'Arial', 'fontSize': (0.035 if long else 0.09), 'maxWidth': 0.90}, 'offsetY': (0.35 if long else 0)})
             print('Portrait fixture: trimmed footage, two blended video tracks, text overlay and audio fades')
+        if len(sys.argv) > 4 and sys.argv[4] == 'shader-refusal':
+            call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': clip, 'patch': {'videoEffects': [{'id': 'concat.mono', 'params': {}}]}})
+            print('CPU refusal fixture: enabled concat.mono shader')
+        if len(sys.argv) > 4 and sys.argv[4] == 'transition-refusal':
+            second = call('edit.apply', path=str(PROJECT), command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 3})['createdId']
+            call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': second, 'patch': {'transitionIn': {'id': 'concat.push', 'duration': 0.5}}})
+            print('CPU refusal fixture: enabled concat.push transition')
         if len(sys.argv) > 4 and sys.argv[4] == 'arabic-default':
             title = call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'دبا كلاسيك ٢٠٢٦'}})['createdId']
             print(f'Automatic Arabic title {title}: fontFamily omitted')
