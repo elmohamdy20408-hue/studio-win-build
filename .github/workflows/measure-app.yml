@@ -62,7 +62,9 @@ jobs:
           $ErrorActionPreference = "Stop"
           $exe = "$env:GITHUB_WORKSPACE\app\concat.exe"
           if (-not (Test-Path $exe)) { throw "no installed concat.exe" }
-          $out = "out\measure-${{ inputs.version }}"
+          # The app refuses to write outside the user's own folder, so the
+          # frames and the JSON are made there and copied out afterwards.
+          $out = "$env:USERPROFILE\measure-${{ inputs.version }}"
           python src\scripts\measure_in_app.py `
             --app "$exe" `
             --packages "src\scripts\effects-drop.zip" `
@@ -70,6 +72,8 @@ jobs:
             --out $out
           "exit: $LASTEXITCODE"
           if (Test-Path "$out\measure-in-app.log") { Get-Content "$out\measure-in-app.log" -Tail 60 }
+          New-Item -ItemType Directory -Force out | Out-Null
+          if (Test-Path $out) { Copy-Item $out "out\measure-${{ inputs.version }}" -Recurse -Force }
           if (Test-Path "$out\measure-in-app.json") {
             python -c "import json,sys;d=json.load(open(sys.argv[1],encoding='utf-8'));print(json.dumps(d.get('counts'),indent=1));print('errors:',d.get('errors'));print('rows:',len(d.get('packages',[])))" "$out\measure-in-app.json"
           } else { throw "the harness wrote no measure-in-app.json" }
