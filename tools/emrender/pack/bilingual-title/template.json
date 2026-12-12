@@ -107,7 +107,7 @@
       "label_en": "Arabic size",
       "label_ar": "حجم العربي",
       "type": "number",
-      "default": 104,
+      "default": 245,
       "min": 40,
       "max": 180,
       "step": 2

@@ -470,6 +470,21 @@ def run(cmd):
         raise SystemExit("ffmpeg failed")
 
 
+def fit_font(family, size, text, max_w):
+    """The font at `size`, shrunk until `text` fits `max_w`.
+
+    A template that draws a name has to fit the frame: the size a person
+    picks is the size they want, until it would run off the edge.
+    """
+    face = font(family, size)
+    if max_w <= 0 or not text:
+        return face
+    width = face.getlength(text)
+    if width <= max_w:
+        return face
+    return font(family, max(8, int(size * max_w / width)))
+
+
 def encode_args(out_w, out_h, fps, crf=18):
     enc = list(video_encoder())
     if enc[1] == "libx264":
@@ -747,7 +762,8 @@ def render_bilingual_title(tpl, p, src, dst, start, duration, out_w, out_h, fps,
     k = out_w / 1080.0
     cream = rgba(p.get("text_color") or "#F6F0E4")
     gold = rgba(p["accent"])
-    f_ar = font(p.get("font_ar", "Almarai"), int(float(p["size_ar"]) * k))
+    f_ar = fit_font(p.get("font_ar", "Almarai"), int(float(p["size_ar"]) * k),
+                    p.get("text_ar", ""), out_w * 0.92)
     f_en = font(p.get("font_en", "Bebas Neue"), int(float(p["size_en"]) * k))
     tracking = float(p.get("tracking_en", 8)) * k
     cy = out_h * float(p["pos_y"])

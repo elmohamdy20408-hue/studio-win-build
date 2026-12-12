@@ -111,7 +111,7 @@
       "label_en": "Arabic name size",
       "label_ar": "حجم الاسم",
       "type": "number",
-      "default": 66,
+      "default": 156,
       "min": 32,
       "max": 110,
       "step": 2

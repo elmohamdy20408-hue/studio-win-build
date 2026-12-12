@@ -49,8 +49,12 @@ def render_logo_intro(tpl, p, src, dst, start, duration, out_w, out_h, fps, crf)
         logo = Image.open(p["logo"]).convert("RGBA")
         target = int(float(p.get("logo_size", 460)) * k)
         logo.thumbnail((target, target), Image.LANCZOS)
-        f_sub = E.font(p.get("font_en", "Bebas Neue"), int(float(p.get("size_sub", 40)) * k))
-        f_ar = E.font(p.get("font_ar", "Almarai"), int(float(p.get("size_ar", 54)) * k))
+        # The Latin line's size is the one the template declares; size_sub is
+        # the older name for it, kept so an old params file still renders.
+        f_sub = E.font(p.get("font_en", "Bebas Neue"),
+                       int(float(p.get("size_en") or p.get("size_sub") or 40) * k))
+        f_ar = E.fit_font(p.get("font_ar", "Almarai"), int(float(p.get("size_ar", 54)) * k),
+                          p.get("text_ar", ""), out_w * 0.92)
         total = max(1, int(round(duration * fps)))
         in_s = float(p.get("in_ms", 900)) / 1000.0
         sweep_at = float(p.get("sweep_at_ms", 1100)) / 1000.0
@@ -78,12 +82,16 @@ def render_logo_intro(tpl, p, src, dst, start, duration, out_w, out_h, fps, crf)
 
             d = ImageDraw.Draw(layer)
             tp = E.ease(min(1.0, max(0.0, (t - in_s * 0.55) / (in_s * 0.9))), "outCubic")
+            # The Latin line follows the Arabic one, whatever size it is:
+            # a fixed offset put it under a big name instead of below it.
+            y_ar = cy + lg.height // 2 + 46 * k + (1 - tp) * 24 * k
             if p.get("text_ar"):
-                d.text((out_w // 2, cy + lg.height // 2 + 46 * k + (1 - tp) * 24 * k),
+                d.text((out_w // 2, y_ar),
                        p["text_ar"], font=f_ar, fill=E.rgba(p.get("text_color", "#F6F0E4"))[:3]
                        + (int(255 * tp),), anchor="ma", direction="rtl", language="ar")
             if p.get("text_en"):
-                E.draw_latin_tracked(d, (out_w // 2, cy + lg.height // 2 + 122 * k),
+                y_en = y_ar + int(f_ar.size * (1.15 if p.get("text_ar") else 0.35))
+                E.draw_latin_tracked(d, (out_w // 2, y_en),
                                      str(p["text_en"]).upper(), f_sub, accent[:3] + (int(255 * tp),),
                                      float(p.get("tracking", 8)) * k)
             # light sweep
@@ -310,17 +318,31 @@ def render_card_3d(tpl, p, src, dst, start, duration, out_w, out_h, fps, crf):
             ph = E.cover_crop(Image.open(p["photo"]).convert("RGB"), cw, int(chh * 0.58),
                               float(p.get("focus_x", 0.5)), float(p.get("focus_y", 0.4)))
             card.paste(ph, (0, 0))
-        f1 = E.font(p.get("font_ar", "Almarai"), int(float(p.get("size_ar", 52)) * k))
+        f1 = E.fit_font(p.get("font_ar", "Almarai"), int(float(p.get("size_ar", 52)) * k),
+                        p.get("text_ar", ""), cw * 0.86)
         f2 = E.font(p.get("font_en", "Bebas Neue"), int(float(p.get("size_en", 30)) * k))
         # The card is pasted centred at (cx, cy) once it has settled, so the
         # Arabic burned in afterwards lands on the card and not on the frame.
         cx = out_w // 2
         cy = int(out_h * float(p.get("pos_y", 0.5)))
         E._ASS_OFFSET = (cx - cw / 2.0, cy - chh / 2.0)
+        # The two lines sit on the card's bottom edge, whatever size they are:
+        # a bigger name used to push the Latin line off the card.
+        gap = int(f1.size * 0.34)
+        block = f1.size + gap + f2.size
+        # The name goes under the photo, and the card is only so tall: a size
+        # that would not fit there is brought down until it does.
+        room = chh - int(chh * 0.60) - int(24 * k)
+        if block > room:
+            shrink = max(0.3, (room - f2.size) / float(f1.size * 1.34))
+            f1 = E.font(p.get("font_ar", "Almarai"), max(12, int(f1.size * shrink)))
+            gap = int(f1.size * 0.34)
+            block = f1.size + gap + f2.size
+        y_ar = chh - int(24 * k) - block
         try:
-            d.text((cw - 30 * k, int(chh * 0.62)), p.get("text_ar", "اسم البطل"), font=f1,
+            d.text((cw - 30 * k, y_ar), p.get("text_ar", "اسم البطل"), font=f1,
                    fill=cream, anchor="ra", direction="rtl", language="ar")
-            d.text((cw - 30 * k, int(chh * 0.62) + f1.size * 1.15), str(p.get("text_en", "")).upper(),
+            d.text((cw - 30 * k, y_ar + f1.size + gap), str(p.get("text_en", "")).upper(),
                    font=f2, fill=accent, anchor="ra")
         finally:
             E._ASS_OFFSET = (0.0, 0.0)
