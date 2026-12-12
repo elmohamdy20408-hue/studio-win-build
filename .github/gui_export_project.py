@@ -24,7 +24,7 @@ class Mcp:
         while True:
             line = self.proc.stdout.readline()
             if not line:
-                raise RuntimeError("the MCP server closed its end: " + (self.proc.stderr.read() or "")[:400])
+                raise RuntimeError("the MCP server closed its end: " + (self.proc.stderr.read() or "")[-1500:])
             line = line.strip()
             if not line:
                 continue
@@ -46,8 +46,32 @@ class Mcp:
         return result.get("structuredContent") or {}, texts
 
 
+APP_FOLDER = "studio.elmohamdy.app"
+LISTEN = "127.0.0.1:7420"
+TOKEN = "gui-export-token"
+
+
+def enable_server():
+    """The window's MCP end reads its automation switch from settings.json."""
+    cfg = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), APP_FOLDER)
+    os.makedirs(cfg, exist_ok=True)
+    path = os.path.join(cfg, "settings.json")
+    settings = {}
+    if os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                settings = json.load(handle)
+        except Exception:  # noqa: BLE001
+            settings = {}
+    settings["server"] = {"enabled": True, "listen": LISTEN, "token": TOKEN}
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(settings, handle, indent=2)
+    print("automation server on at", LISTEN, "(", path, ")")
+
+
 def main():
     app = sys.argv[1]
+    enable_server()
     home = os.environ["USERPROFILE"]
     project = os.path.join(home, "gui-export", "Export Test")
     clip = sys.argv[2]
