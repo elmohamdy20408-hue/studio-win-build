@@ -10,7 +10,7 @@ draw one. A sample is exported to a file to prove the result reaches disk.
   python qualify_mcp.py --exe concat.exe --clip real.mp4 --out out --sweep
   python qualify_mcp.py --exe concat.exe --clip real.mp4 --out out --sweep --limit 20 --export-every 10
 """
-import base64, json, os, subprocess, sys, threading, time
+import base64, json, os, shutil, subprocess, sys, threading, time
 
 try:
     import numpy as np
@@ -147,7 +147,9 @@ def diff(a_path, b_path):
 def shot(m, proj, outdir, name):
     """preview_frame either writes the file it was given, hands the picture
     back inline, or names a path of its own: take whichever came."""
-    path = os.path.join(outdir, name)
+    home_dir = os.path.join(os.path.expanduser("~"), "qualify-frames")
+    os.makedirs(home_dir, exist_ok=True)
+    path = os.path.join(home_dir, name)
     try:
         r = m.call("preview_frame", {"path": proj, "time": 1.0, "output": path})
     except Exception as e:
@@ -155,6 +157,10 @@ def shot(m, proj, outdir, name):
             f.write(f"{name}: {e}\n")
         return None
     if os.path.exists(path):
+        try:
+            shutil.copy(path, os.path.join(outdir, name))
+        except Exception:
+            pass
         return path
     if isinstance(r, str) and os.path.exists(r):
         return r
@@ -262,11 +268,17 @@ def sweep(m, clip, outdir, limit=None, export_every=10):
         counts[verdict] = counts.get(verdict, 0) + 1
         if export_every and applied and (i % export_every == 0):
             try:
-                out = os.path.join(outdir, f"export-{tid}.mp4")
+                home_out = os.path.join(os.path.expanduser("~"), "qualify-exports")
+                os.makedirs(home_out, exist_ok=True)
+                out = os.path.join(home_out, f"export-{tid}.mp4")
                 job = as_json(m.call("export_start", {"path": proj, "output": out})) or {}
                 m.call("export_wait", {"path": proj, "job": job.get("job")}, timeout=1800)
                 if os.path.exists(out) and os.path.getsize(out) > 1000:
                     exports += 1
+                    try:
+                        shutil.copy(out, os.path.join(outdir, f"export-{tid}.mp4"))
+                    except Exception:
+                        pass
             except Exception as e:
                 note = (note + "; " if note else "") + "export: " + str(e)[:80].replace(",", ";")
         ledger.write(f"{tid},{kind},{t.get('category','')},{int(applied)},{'' if d is None else f'{d:.5f}'},{verdict},{note}\n")
