@@ -57,7 +57,9 @@ def main():
         media = call('media.import', path=str(PROJECT), file=sys.argv[2])['createdId']
         track = call('edit.apply', path=str(PROJECT), command={'op': 'addTrack', 'bottom': True})['createdId']
         clip = call('edit.apply', path=str(PROJECT), command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})['createdId']
-        if len(sys.argv) > 4 and sys.argv[4] == 'portrait-mix':
+        if len(sys.argv) > 4 and sys.argv[4] in ('portrait-mix', 'portrait-40-real'):
+            long = sys.argv[4] == 'portrait-40-real'
+            length = 40 if long else 3
             call('project.setVideo', path=str(PROJECT), video={'width': 1080, 'height': 1920, 'rateNum': 30, 'rateDen': 1})
             call('edit.apply', path=str(PROJECT), command={'op': 'trimClip', 'clipId': clip, 'edge': 'start', 'delta': 0.5})
             call('edit.apply', path=str(PROJECT), command={'op': 'moveClips', 'moves': [{'clipId': clip, 'trackId': track, 'start': 0}]})
@@ -66,7 +68,7 @@ def main():
             upper = call('edit.apply', path=str(PROJECT), command={'op': 'addTrack', 'bottom': False})['createdId']
             over = call('edit.apply', path=str(PROJECT), command={'op': 'addClip', 'mediaId': overlay, 'trackId': upper, 'start': 0})['createdId']
             call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': over, 'patch': {'opacity': 0.35, 'muted': True}})
-            call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'STUDIO QA 2026', 'fontFamily': 'Arial'}})
+            call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': length, 'style': {'content': ('(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org' if long else 'STUDIO QA 2026'), 'fontFamily': 'Arial', 'fontSize': (0.035 if long else 0.09), 'maxWidth': 0.90}, 'offsetY': (0.35 if long else 0)})
             print('Portrait fixture: trimmed footage, two blended video tracks, text overlay and audio fades')
         if len(sys.argv) > 4 and sys.argv[4] == 'arabic-default':
             title = call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'دبا كلاسيك ٢٠٢٦'}})['createdId']

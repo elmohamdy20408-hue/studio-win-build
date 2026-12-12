@@ -24,7 +24,7 @@ on:
       fixture:
         description: Timeline fixture to open from the installed app
         type: choice
-        options: [landscape, portrait-mix, arabic-default]
+        options: [landscape, portrait-mix, portrait-40-real, arabic-default]
         default: landscape
       mode:
         type: choice
@@ -97,13 +97,27 @@ jobs:
           "Installed executable: $app" | Set-Content out\run.txt
           "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
           $clip = Join-Path $env:USERPROFILE "clip.mp4"
+          $overlay = Join-Path $env:USERPROFILE 'overlay.mp4'
+          if ($env:QA_FIXTURE -eq 'portrait-40-real') {
+            $zip = Join-Path $env:RUNNER_TEMP 'BigBuckBunny.zip'
+            $media = Join-Path $env:RUNNER_TEMP 'studio-real-qa'
+            curl.exe -fsSL --max-time 120 --retry 1 -o $zip https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4.zip
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash $zip -Algorithm SHA256).Hash -ne '109e3ede8790bd633f374ca311d9cc61dce8d7f98f5b0797ca98199c9fbceedf') { throw 'Open film download or digest failed' }
+            Expand-Archive $zip $media
+            $footage = Join-Path $media 'BigBuckBunny_320x180.mp4'
+            & "$installed\ffmpeg.exe" -v error -ss 60 -i $footage -t 40.5 -vf "scale=1920:1080:flags=lanczos,fps=30" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -y $clip
+            if ($LASTEXITCODE -ne 0) { throw 'Could not cut the real-footage clip' }
+            & "$installed\ffmpeg.exe" -v error -ss 140 -i $footage -t 40 -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -an -y $overlay
+            if ($LASTEXITCODE -ne 0) { throw 'Could not cut the real-footage overlay' }
+            '(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org. Cropped and re-edited for this benchmark. CC BY 3.0: https://creativecommons.org/licenses/by/3.0/' | Set-Content out\footage-attribution.txt
+          } else {
           $sourceDuration = if ($env:QA_FIXTURE -eq "portrait-mix") { "3.5" } else { "3" }
           & "$installed\ffmpeg.exe" -v error -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=$sourceDuration" -f lavfi -i "sine=frequency=440:duration=$sourceDuration" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clip)) { throw "Fixture clip failed" }
-          $overlay = Join-Path $env:USERPROFILE 'overlay.mp4'
           if ($env:QA_FIXTURE -eq 'portrait-mix') {
             & "$installed\ffmpeg.exe" -v error -f lavfi -i "color=blue:size=1080x1920:rate=30:duration=3" -c:v libopenh264 -pix_fmt yuv420p -y $overlay
             if ($LASTEXITCODE -ne 0) { throw "Fixture overlay failed" }
+          }
           }
           python .github\gui_export_project.py enable
           if ($LASTEXITCODE -ne 0) { throw "Could not configure the fixture" }
@@ -194,7 +208,8 @@ jobs:
           }
           Get-Process concat -ErrorAction SilentlyContinue | ForEach-Object { "title: $($_.MainWindowTitle)" } | Out-File out\window.txt
           if ($env:QA_MODE -eq 'export') {
-            $until = (Get-Date).AddSeconds(150)
+            $limit = if ($env:QA_FIXTURE -eq 'portrait-40-real') { 750 } else { 150 }
+            $until = (Get-Date).AddSeconds($limit)
             do {
               Start-Sleep -Seconds 3
               if ($proc.HasExited) { break }
@@ -228,15 +243,20 @@ jobs:
           $data = ($probe -join "`n") | ConvertFrom-Json
           $v = @($data.streams | Where-Object codec_type -eq 'video')
           $a = @($data.streams | Where-Object codec_type -eq 'audio')
-          $width = 1920; $height = 1080
-          if ($env:QA_FIXTURE -eq 'portrait-mix') { $width = 1080; $height = 1920 }
+          $width = 1920; $height = 1080; $duration = 3
+          if ($env:QA_FIXTURE -in @('portrait-mix','portrait-40-real')) { $width = 1080; $height = 1920 }
+          if ($env:QA_FIXTURE -eq 'portrait-40-real') { $duration = 40 }
           $cpu = Select-String -Path out\stderr.txt -SimpleMatch 'export: drawing with the CPU compositor, no graphics device'
           $encode = Select-String -Path out\stderr.txt -SimpleMatch 'export: encoding with libopenh264 (software)'
           if (-not $cpu -or -not $encode) { throw 'The log did not prove CPU compositing and software OpenH264' }
-          if ($v.Count -ne 1 -or $v[0].codec_name -ne 'h264' -or $v[0].width -ne $width -or $v[0].height -ne $height -or $v[0].avg_frame_rate -ne '30/1' -or $a.Count -ne 1 -or $a[0].codec_name -ne 'aac' -or [math]::Abs([double]$data.format.duration - 3) -gt 0.1) { throw "GUI export streams or duration are wrong" }
+          if ($v.Count -ne 1 -or $v[0].codec_name -ne 'h264' -or $v[0].width -ne $width -or $v[0].height -ne $height -or $v[0].avg_frame_rate -ne '30/1' -or $a.Count -ne 1 -or $a[0].codec_name -ne 'aac' -or [math]::Abs([double]$data.format.duration - $duration) -gt 0.1) { throw "GUI export streams or duration are wrong" }
           & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -xerror -i $f.FullName -map 0:v -map 0:a -f null -
           if ($LASTEXITCODE -ne 0) { throw "Could not decode both streams" }
           Copy-Item $f.FullName out\gui-export.mp4
+          if ($env:QA_FIXTURE -eq 'portrait-40-real') {
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 20 -i $f.FullName -frames:v 1 -y out\real-40-export-frame.png
+            if ($LASTEXITCODE -ne 0) { throw 'Could not capture the 40-second output proof' }
+          }
           if ($env:QA_FIXTURE -eq 'portrait-mix') {
             & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1.5 -i $f.FullName -frames:v 1 -y out\portrait-output.png
             if ($LASTEXITCODE -ne 0) { throw 'Could not capture portrait export proof' }
