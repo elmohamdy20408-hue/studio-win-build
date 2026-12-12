@@ -955,6 +955,47 @@ jobs:
       # told its thumbprint, so the password never reaches a command line:
       # it goes from the environment to the import as a SecureString. The
       # store is emptied of it again in the last step, whatever happens.
+      - uses: actions/setup-python@v5
+        if: matrix.platform == 'windows'
+        with:
+          python-version: "3.12"
+
+      # The number from the program itself: every package seeded into the
+      # app's own folder, listed by the app, applied to a real clip, and its
+      # composited frame compared with the same frame unapplied. The window
+      # is what installs user packages, so the harness drives the window and
+      # never the headless mode, which only ever sees the built-ins.
+      - name: Measure packages in the app (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Continue"
+          if (-not (Test-Path "src\scripts\effects-drop.zip")) {
+            "No package drop in src\scripts\effects-drop.zip yet: nothing measured." | Tee-Object -FilePath measure-missing.txt
+            exit 0
+          }
+          $name = "Elmohamdy-studio-$env:VERSION-windows-${{ matrix.arch }}"
+          $out = "stage\measure-$env:VERSION"
+          python src\scripts\measure_in_app.py `
+            --app "stage\$name\concat.exe" `
+            --packages "src\scripts\effects-drop.zip" `
+            --app-args "--software" `
+            --out $out
+          Get-Content "$out\measure-in-app.log" -Tail 40
+          exit 0
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.platform == 'windows'
+        with:
+          name: measured-in-app-${{ matrix.arch }}
+          path: |
+            stage/measure-*
+            measure-missing.txt
+          if-no-files-found: warn
+
+
       - name: Sign (Windows)
         if: matrix.platform == 'windows'
         shell: pwsh
