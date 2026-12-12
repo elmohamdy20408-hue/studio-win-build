@@ -20,6 +20,8 @@ jobs:
     env:
       ORT_VERSION: 1.28.0
       CARGO_TERM_COLOR: always
+      # the CLI draws on the CPU: the runner has no GPU and loses the device
+      CONCAT_GPU: software
     steps:
       - uses: actions/checkout@v4
         with:
