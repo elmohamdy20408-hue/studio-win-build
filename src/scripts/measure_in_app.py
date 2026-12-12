@@ -619,7 +619,15 @@ def main():
             listed = listed.get("packages", listed.get("effects", []))
         listed = listed or []
         by_id = {item.get("id"): item for item in listed if isinstance(item, dict)}
-        log(f"the app lists {len(by_id)} packages")
+        listed_ids, seeded_ids = set(by_id), set(seeded)
+        included = sorted(listed_ids & seeded_ids)
+        others = sorted(listed_ids - seeded_ids)
+        missing = sorted(seeded_ids - listed_ids)
+        result["catalogue"] = {"total_listed": len(listed_ids), "seeded": len(seeded_ids),
+                               "seeded_listed": included, "other_listed": others,
+                               "seeded_missing": missing}
+        log(f"the app lists {len(listed_ids)} distinct packages: {len(included)} from the drop, "
+            f"{len(others)} outside the drop; {len(missing)} seeded IDs missing")
 
         records = []
         for pid in seeded:
@@ -666,33 +674,17 @@ def main():
                 result["errors"].append(f"media_import returned no id: {text[:300]}")
                 raise SystemExit(0)
 
-            ok, text, _, structured = mcp.call("timeline_read", {"path": project})
-            timeline = read_json(structured, text)
-            track_id = ""
-            if isinstance(timeline, dict):
-                tracks = timeline.get("tracks") or []
-                if tracks:
-                    track_id = tracks[0].get("id", "")
+            ok, text, _, structured = mcp.call("edit_apply", {
+                "path": project, "command": {"op": "addTrack", "bottom": True}})
+            track_id = dig_id(structured, text, prefixes=("t",)) if ok else ""
             if not track_id:
-                result["errors"].append("the timeline has no lane to place a clip on")
+                result["errors"].append(f"addTrack returned no lane id: {text[:300]}")
                 raise SystemExit(0)
-            ok, text, _, _ = mcp.call("clip_add", {"path": project, "mediaId": media_id,
-                                                   "trackId": track_id, "start": 0.0})
-            if not ok:
-                result["errors"].append(f"clip_add failed: {text[:300]}")
-                raise SystemExit(0)
-            ok, text, _, structured = mcp.call("timeline_read", {"path": project})
-            timeline = read_json(structured, text)
-            clip_id = ""
-            if isinstance(timeline, dict):
-                for track in timeline.get("tracks", []):
-                    for clip in track.get("clips", []):
-                        clip_id = clip.get("id", "")
-                        break
-                    if clip_id:
-                        break
+            ok, text, _, structured = mcp.call("clip_add", {
+                "path": project, "mediaId": media_id, "trackId": track_id, "start": 0.0})
+            clip_id = dig_id(structured, text, prefixes=("c",)) if ok else ""
             if not clip_id:
-                result["errors"].append("could not read the placed clip's id")
+                result["errors"].append(f"clip_add returned no clip id: {text[:300]}")
                 raise SystemExit(0)
             log(f"clip placed: {clip_id} on {track_id}")
 
