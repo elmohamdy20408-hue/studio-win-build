@@ -79,11 +79,20 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $exe = "$env:GITHUB_WORKSPACE\stage\concat.exe"
-          & $exe --version
-          if ($LASTEXITCODE -ne 0) { throw "concat --version exited $LASTEXITCODE" }
-          & $exe --smoke
-          "smoke exit: $LASTEXITCODE"
-          if ($LASTEXITCODE -ne 0) { throw "concat --smoke exited $LASTEXITCODE" }
+          function Run-App([string[]]$arguments) {
+            $out = Join-Path $env:GITHUB_WORKSPACE "app-out.txt"
+            $err = Join-Path $env:GITHUB_WORKSPACE "app-err.txt"
+            $p = Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru `
+              -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow
+            "exit: $($p.ExitCode)"
+            if (Test-Path $out) { Get-Content $out -TotalCount 5 }
+            if ((Test-Path $err) -and (Get-Item $err).Length -gt 0) { Get-Content $err -TotalCount 10 }
+            return $p.ExitCode
+          }
+          $v = Run-App @("--version")
+          if ($v -ne 0) { throw "concat --version exited $v" }
+          $s = Run-App @("--smoke")
+          if ($s -ne 0) { throw "concat --smoke exited $s" }
 
       - uses: actions/upload-artifact@v4
         if: always()
