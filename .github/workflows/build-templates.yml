@@ -112,7 +112,7 @@ jobs:
           if ($t.Count -ne 10) { throw "emrender list printed $($t.Count) templates, expected 10" }
           $work = "$env:USERPROFILE\tpl-proof"
           New-Item -ItemType Directory -Force $work | Out-Null
-          ffmpeg -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=4" -f lavfi -i "sine=frequency=440:duration=4" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -y "$work\src.mp4"
+          ffmpeg -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=4" -f lavfi -i "sine=frequency=440:duration=4" -c:v mpeg4 -q:v 2 -pix_fmt yuv420p -c:a aac -shortest -y "$work\src.mp4"
           if ($LASTEXITCODE -ne 0) { throw "could not make the test clip" }
           $ok = 0; $bad = 0
           foreach ($id in @("daboul-golden-frame", "character-card", "bilingual-title", "logo-intro", "outro-card", "arabic-captions", "split-screen", "clone-glitch", "card-3d", "lower-third")) {
