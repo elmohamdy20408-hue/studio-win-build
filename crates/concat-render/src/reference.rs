@@ -147,6 +147,25 @@ impl Weighing<'_> {
     /// `0..=255` at `u`, `v` across the picture, blended into `under`.
     #[inline]
     fn blend_into(&self, under: &mut [u8], sample: [f32; 4], u: f32, v: f32) {
+        // Straight source-over with a fully opaque, unshaded pixel is an
+        // exact copy, even over transparency. Avoid a gamma round trip on
+        // every pixel of ordinary footage. Masks and fades stay on the
+        // general path below.
+        if sample[3] >= 255.0
+            && self.opacity == 1.0
+            && self.blend == Blend::Normal
+            && self.mask.is_none()
+            && self.shape == MaskUniform::NONE
+            && self.shading.scale == 1.0
+            && self.shading.offset == [0.0; 3]
+        {
+            if self.shading.keeps(u) {
+                for (channel, value) in sample.iter().enumerate() {
+                    under[channel] = value.round().clamp(0.0, 255.0) as u8;
+                }
+            }
+            return;
+        }
         if !self.shading.keeps(u) {
             return;
         }
@@ -336,6 +355,14 @@ fn blend_aligned(output: &mut Frame, picture: &Frame, geometry: &Geometry, weigh
 
     let src_pixels = picture.pixels();
     let dst_pixels = output.pixels_mut();
+    let direct = weigh.opacity == 1.0
+        && weigh.blend == Blend::Normal
+        && weigh.mask.is_none()
+        && weigh.shape == MaskUniform::NONE
+        && weigh.shading.scale == 1.0
+        && weigh.shading.offset == [0.0; 3]
+        && weigh.shading.keeps(0.0)
+        && weigh.shading.keeps(1.0);
 
     for row in 0..rows as usize {
         let src_offset = (src_y as usize + row) * src_stride + src_x as usize * BYTES_PER_PIXEL;
@@ -345,6 +372,10 @@ fn blend_aligned(output: &mut Frame, picture: &Frame, geometry: &Geometry, weigh
         let src_row = &src_pixels[src_offset..src_offset + span];
         let dst_row = &mut dst_pixels[dst_offset..dst_offset + span];
 
+        if direct && src_row.chunks_exact(BYTES_PER_PIXEL).all(|p| p[3] == 255) {
+            dst_row.copy_from_slice(src_row);
+            continue;
+        }
         for (column, (src_pixel, dst_pixel)) in src_row
             .chunks_exact(BYTES_PER_PIXEL)
             .zip(dst_row.chunks_exact_mut(BYTES_PER_PIXEL))

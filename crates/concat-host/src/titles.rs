@@ -618,9 +618,10 @@ fn title_style(style: &TextStyle) -> TitleStyle {
     // The words in their case, and the runs moved onto the characters
     // their own became in it.
     let (content, runs) = style.display();
+    let font_family = concat_text::title_family(&style.font_family, &content).to_owned();
     TitleStyle {
         content,
-        font_family: style.font_family.clone(),
+        font_family,
         font_size: style.font_size,
         font_weight: style.font_weight,
         italic: style.italic,

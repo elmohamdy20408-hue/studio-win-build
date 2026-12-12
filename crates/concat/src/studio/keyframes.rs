@@ -1022,10 +1022,11 @@ impl Studio {
         let text = clip.text.clone().unwrap_or_default();
         // Where the family sits in the picker's list; none when nothing on
         // this machine has it, which the picker shows in red.
+        let family = concat_text::title_family(&text.font_family, &text.content);
         let family_row = self
             .font_families()
             .iter()
-            .position(|family| family.eq_ignore_ascii_case(text.font_family.trim_matches('"')));
+            .position(|available| available.eq_ignore_ascii_case(family));
         // Some words selected in the text box: the typography controls
         // style those words, so they show what the first of them wears -
         // a run's override where it has one, the title's look elsewhere.
@@ -1124,12 +1125,10 @@ impl Studio {
             fade_in: clip.fade_in as f32,
             fade_out: clip.fade_out as f32,
             content: text.content.as_str().into(),
-            font_family: text.font_family.trim_matches('"').into(),
+            font_family: family.into(),
             family_row: family_row.unwrap_or(0) as i32,
-            font_missing: family_row.is_none()
-                && !text.font_family.trim_matches('"').trim().is_empty(),
-            font_arabic_fallback: !text.font_family.trim().is_empty()
-                && self.host.titles.needs_arabic_fallback(
+            font_missing: family_row.is_none(),
+            font_arabic_fallback: self.host.titles.needs_arabic_fallback(
                     self.project(),
                     &text.font_family,
                     text.font_weight.round() as u16,

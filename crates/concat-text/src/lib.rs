@@ -321,6 +321,22 @@ impl Default for Fonts {
 /// installed it. The window embeds the same five files (concat/ui/app.slint).
 /// Licensed under the SIL Open Font License; see fonts/LICENSE-HankenGrotesk.txt.
 pub const BUNDLED_FAMILY: &str = "Hanken Grotesk";
+/// The native title face for Arabic in the automatic font mode.
+pub const BUNDLED_ARABIC_FAMILY: &str = "Cairo";
+
+/// An explicit family is unchanged; automatic titles use an actual bundled
+/// face, not an unrelated face plus an implicit fallback for Arabic glyphs.
+pub fn title_family<'a>(selected: &'a str, content: &str) -> &'a str {
+    let named = selected.trim().trim_matches('"').trim_matches('\'');
+    if !named.is_empty() {
+        named
+    } else if content.chars().any(|ch| ch.script() == Script::Arabic) {
+        BUNDLED_ARABIC_FAMILY
+    } else {
+        BUNDLED_FAMILY
+    }
+}
+
 const BUNDLED: [&[u8]; 5] = [
     include_bytes!("../fonts/HankenGrotesk-Regular.ttf"),
     include_bytes!("../fonts/HankenGrotesk-Medium.ttf"),
@@ -500,6 +516,7 @@ impl Fonts {
 
     /// True when the chosen face needs fallback for Arabic letters or digits in this title.
     pub fn needs_arabic_fallback(&self, family: &str, weight: u16, text: &str) -> bool {
+        let family = title_family(family, text);
         let sample: String = text.chars().filter(|c| c.script() == Script::Arabic).collect();
         !sample.is_empty() && !self.missing(family.trim().trim_matches('"'), weight, &sample).is_empty()
     }
@@ -2161,6 +2178,18 @@ fn straight_rgba(canvas: &Pixmap) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn automatic_arabic_uses_cairo_and_keeps_explicit_family_warnings() {
+        let sample = "دبا كلاسيك ٢٠٢٦";
+        let fonts = Fonts::with_system(false);
+        assert_eq!(title_family("", sample), "Cairo");
+        assert_eq!(title_family("", "DIBBA 2026"), "Hanken Grotesk");
+        assert_eq!(title_family("Hanken Grotesk", sample), "Hanken Grotesk");
+        assert!(!fonts.needs_arabic_fallback("", 700, sample));
+        assert!(fonts.needs_arabic_fallback("Hanken Grotesk", 700, sample));
+        assert!(fonts.needs_arabic_fallback("Studio QA deliberately missing", 700, sample));
+    }
 
     #[test]
     fn a_font_file_names_its_family_and_anything_else_names_none() {
