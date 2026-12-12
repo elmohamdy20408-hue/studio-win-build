@@ -1,0 +1,160 @@
+name: formvfx-mp4
+# One frame out of the installed FormVFX on the CPU, with Arabic, English and
+# numbers on it. The formvfx Python package only talks HTTP to the running
+# engine, so the source tree is cloned for that package alone.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frame:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: nodemode-dev/formVFX
+          ref: main
+          path: src
+          sparse-checkout: |
+            python
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install FormVFX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $base = "https://github.com/nodemode-dev/formVFX/releases/download/v0.65.0"
+          curl.exe -L --retry 3 -o out\setup.exe "$base/formvfx-0.65.0-windows-x64-setup.exe"
+          $mine = (Get-FileHash out\setup.exe -Algorithm SHA256).Hash.ToLower()
+          "sha256: $mine" | Tee-Object -FilePath out\run.txt
+          if ($mine -ne "8e5b405dd486c0597a8504e93408d10e6f5e86d47ad1313183cae6d68f15acf3") { throw "SHA256 is not the published one" }
+          $p = Start-Process -FilePath out\setup.exe -ArgumentList "/S" -PassThru -Wait
+          "installer exit: $($p.ExitCode)" | Tee-Object -FilePath out\run.txt -Append
+
+      - name: Start the engine headless, take its window key, render an MP4
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Continue"
+          $env:FORMVFX_GPU = "0"
+          $env:FORMVFX_WINDOW_KEY_STDOUT = "1"
+          "---- engine start" | Tee-Object -FilePath out\run.txt -Append
+          $eng = "$env:LOCALAPPDATA\FormVFX\formvfx-engine.exe"
+          $p = Start-Process -FilePath $eng -ArgumentList "--headless" -PassThru -RedirectStandardOutput out\engine-out.txt -RedirectStandardError out\engine-err.txt
+          $key = $null
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 1
+            if (Test-Path out\engine-out.txt) {
+              $m = Select-String -Path out\engine-out.txt -Pattern 'formvfx-window-key:\s*(\S+)' -AllMatches | Select-Object -First 1
+              if ($m) { $key = $m.Matches[0].Groups[1].Value; break }
+            }
+          }
+          "key found: $([bool]$key)" | Tee-Object -FilePath out\run.txt -Append
+          Get-Content out\engine-out.txt -ErrorAction SilentlyContinue | Select-Object -First 10 | Tee-Object -FilePath out\run.txt -Append
+          if (-not $key) { Get-Content out\engine-err.txt -ErrorAction SilentlyContinue | Select-Object -Last 20 | Tee-Object -FilePath out\run.txt -Append; exit 0 }
+          $env:FORMVFX_KEY = $key
+          $ports = @()
+          foreach ($pr in (Get-Process | Where-Object { $_.ProcessName -match 'formvfx' })) {
+            foreach ($x in (Get-NetTCPConnection -State Listen -OwningProcess $pr.Id -ErrorAction SilentlyContinue)) { $ports += "http://127.0.0.1:$($x.LocalPort)" }
+          }
+          $ports = $ports | Select-Object -Unique
+          "candidates: $($ports -join ' ')" | Tee-Object -FilePath out\run.txt -Append
+          $env:FORMVFX_CANDIDATES = ($ports -join " ")
+          $script = @'
+          import json, os, urllib.request, urllib.error
+
+          key = os.environ["FORMVFX_KEY"]
+
+          def get(url, path):
+              req = urllib.request.Request(url + path, headers={"x-formvfx-local": "1"})
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  return json.loads(r.read().decode() or "{}")
+
+          base = None
+          for cand in (os.environ.get("FORMVFX_CANDIDATES") or "").split():
+              try:
+                  print("health", cand, get(cand, "/api/health"), flush=True)
+                  base = cand
+                  break
+              except Exception as exc:
+                  print("health", cand, "failed", exc, flush=True)
+          if not base:
+              raise SystemExit("no engine port answered")
+
+          def cmd(command, **params):
+              body = {"jsonrpc": "2.0", "id": 1, "method": "command.execute", "params": {"command": command, "params": params}}
+              req = urllib.request.Request(base + "/api/rpc", data=json.dumps(body).encode(), method="POST",
+                                           headers={"Content-Type": "application/json", "x-formvfx-local": "1",
+                                                    "x-formvfx-window-key": key, "x-formvfx-source": "probe"})
+              try:
+                  with urllib.request.urlopen(req, timeout=300) as r:
+                      reply = json.loads(r.read().decode() or "{}")
+              except urllib.error.HTTPError as exc:
+                  out = {"http": exc.code, "body": exc.read().decode()[:300]}
+                  print(command, "->", out, flush=True)
+                  return out
+              if "error" in reply:
+                  print(command, "-> error", reply["error"], flush=True)
+                  return {"error": reply["error"]}
+              print(command, "->", json.dumps(reply.get("result"))[:300], flush=True)
+              return reply.get("result")
+
+          out = cmd("comp.new", name="Text probe", width=1920, height=1080, duration=10.0, frameRate=30.0)
+          comp = (out or {}).get("comp") or (out or {}).get("id")
+          print("comp:", comp, flush=True)
+          if not comp:
+              raise SystemExit("no comp")
+          cmd("layer.newSolid", comp=comp, name="Backdrop", color="#101418")
+          cmd("layer.newText", comp=comp, text="أشرف الحوفي", name="AR", position=[960, 420], size=190, fill="#ffffff", justify="center")
+          cmd("layer.newText", comp=comp, text="ASHRAF EL HOFY", name="EN", position=[960, 620], size=110, fill="#ffd166", justify="center")
+          cmd("layer.newText", comp=comp, text="2026 · 12 · 06 · 128 · 97%", name="NUM", position=[960, 800], size=90, fill="#7fd1ff", justify="center")
+          # a moving element, so the video is not a still: the name slides in
+          cmd("layer.setTransform", comp=comp, layer=6, position=[960, 620])
+          cmd("keys.set", comp=comp, layer=6, prop="transform/position", time=0.0, value=[700, 620])
+          cmd("keys.set", comp=comp, layer=6, prop="transform/position", time=2.0, value=[960, 620])
+          png = os.path.join(os.environ["GITHUB_WORKSPACE"], "out", "frame-text.png")
+          cmd("comp.saveFrameAs", comp=comp, time=1.0, path=png)
+          mp4 = os.path.join(os.environ["GITHUB_WORKSPACE"], "out", "text.mp4")
+          cmd("renderQueue.add", comp=comp, format="h264", output=mp4, timeSpan="comp", quality="best", resolution="full")
+          print("queue:", json.dumps(cmd("renderQueue.list"))[:400], flush=True)
+          cmd("renderQueue.render", wait=True)
+          print("mp4 exists:", os.path.exists(mp4), os.path.getsize(mp4) if os.path.exists(mp4) else 0, flush=True)
+          '@
+          $script | Out-File -Encoding utf8 out\probe.py
+          python out\probe.py 2>&1 | Tee-Object -FilePath out\run.txt -Append
+          "probe exit: $LASTEXITCODE" | Tee-Object -FilePath out\run.txt -Append
+          if (Test-Path out\text.mp4) {
+            "mp4: $((Get-Item out\text.mp4).Length) bytes" | Tee-Object -FilePath out\run.txt -Append
+            $pr = ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,nb_frames -of json out\text.mp4 2>&1 | Out-String
+            $pr | Tee-Object -FilePath out\run.txt -Append
+          } else { "no mp4 file" | Tee-Object -FilePath out\run.txt -Append }
+          if (Test-Path out\frame-text.png) {
+            $f = Get-Item out\frame-text.png
+            "frame: $($f.Length) bytes" | Tee-Object -FilePath out\run.txt -Append
+            Add-Type -AssemblyName System.Drawing
+            $img = [System.Drawing.Image]::FromFile($f.FullName)
+            "frame size: $($img.Width)x$($img.Height)" | Tee-Object -FilePath out\run.txt -Append
+            $img.Dispose()
+          } else { "no frame file" | Tee-Object -FilePath out\run.txt -Append }
+          Get-Content out\engine-err.txt -ErrorAction SilentlyContinue | Select-Object -Last 25 | Tee-Object -FilePath out\run.txt -Append
+          Get-Process | Where-Object { $_.ProcessName -match 'formvfx' } | Stop-Process -Force -ErrorAction SilentlyContinue
+
+      - name: What it said
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: Get-Content out\stderr.txt -ErrorAction SilentlyContinue | Select-Object -Last 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: formvfx-mp4-out
+          path: out/
