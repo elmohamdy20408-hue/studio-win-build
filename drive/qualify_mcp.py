@@ -151,7 +151,10 @@ def shot(m, proj, outdir, name):
     os.makedirs(home_dir, exist_ok=True)
     path = os.path.join(home_dir, name)
     try:
-        r = m.call("preview_frame", {"path": proj, "time": 1.0, "output": path})
+        # a small frame renders in a fraction of the time on the CPU, and the
+        # difference an effect makes is the same at 640x360
+        r = m.call("preview_frame", {"path": proj, "time": 1.0, "output": path,
+                                     "width": 640, "height": 360}, timeout=300)
     except Exception as e:
         with open(os.path.join(outdir, "preview-errors.txt"), "a", encoding="utf-8") as f:
             f.write(f"{name}: {e}\n")
