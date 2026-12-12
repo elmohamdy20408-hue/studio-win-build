@@ -113,18 +113,24 @@ jobs:
           if not comp:
               raise SystemExit("no comp")
           cmd("layer.newSolid", comp=comp, name="Backdrop", color="#101418")
-          cmd("layer.newText", comp=comp, text="أشرف الحوفي", name="AR", position=[960, 420], size=190, fill="#ffffff", justify="center")
-          cmd("layer.newText", comp=comp, text="ASHRAF EL HOFY", name="EN", position=[960, 620], size=110, fill="#ffd166", justify="center")
-          cmd("layer.newText", comp=comp, text="2026 · 12 · 06 · 128 · 97%", name="NUM", position=[960, 800], size=90, fill="#7fd1ff", justify="center")
-          # a moving element, so the video is not a still: the name slides in
-          cmd("layer.setTransform", comp=comp, layer=6, position=[960, 620])
-          cmd("keys.set", comp=comp, layer=6, prop="transform/position", time=0.0, value=[700, 620])
-          cmd("keys.set", comp=comp, layer=6, prop="transform/position", time=2.0, value=[960, 620])
+          ar = cmd("layer.newText", comp=comp, text="أشرف الحوفي", name="AR", position=[960, 420], size=190, fill="#ffffff", justify="center")
+          en = cmd("layer.newText", comp=comp, text="ASHRAF EL HOFY", name="EN", position=[960, 620], size=110, fill="#ffd166", justify="center")
+          num = cmd("layer.newText", comp=comp, text="2026 · 12 · 06 · 128 · 97%", name="NUM", position=[960, 800], size=90, fill="#7fd1ff", justify="center")
+          ar_id = (ar or {}).get("layer")
+          en_id = (en or {}).get("layer")
+          num_id = (num or {}).get("layer")
+          print("layers:", ar_id, en_id, num_id, flush=True)
+          # the Latin line slides in from the left, the numbers fade up under it
+          for t, x in ((0.0, 420), (1.5, 960)):
+              cmd("prop.addKey", comp=comp, layer=en_id, path="transform/position", time=t, value=[x, 620])
+          for t, o in ((0.0, 0), (1.5, 100)):
+              cmd("prop.addKey", comp=comp, layer=num_id, path="transform/opacity", time=t, value=o)
+          for t, sc in ((2.5, 100), (4.5, 112), (10.0, 100)):
+              cmd("prop.addKey", comp=comp, layer=ar_id, path="transform/scale", time=t, value=[sc, sc])
           png = os.path.join(os.environ["GITHUB_WORKSPACE"], "out", "frame-text.png")
           cmd("comp.saveFrameAs", comp=comp, time=1.0, path=png)
           mp4 = os.path.join(os.environ["GITHUB_WORKSPACE"], "out", "text.mp4")
           cmd("renderQueue.add", comp=comp, format="h264", output=mp4, timeSpan="comp", quality="best", resolution="full")
-          print("queue:", json.dumps(cmd("renderQueue.list"))[:400], flush=True)
           cmd("renderQueue.render", wait=True)
           print("mp4 exists:", os.path.exists(mp4), os.path.getsize(mp4) if os.path.exists(mp4) else 0, flush=True)
           '@
