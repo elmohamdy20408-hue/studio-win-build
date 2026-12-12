@@ -904,6 +904,10 @@ jobs:
           New-Item -ItemType Directory -Force $dir | Out-Null
           Copy-Item "src\target\${{ matrix.target }}\app\concat.exe" $dir
           Copy-Item "$env:FFMPEG_DIR\bin\*.dll" $dir
+          # The template engine and the other local tools call the ffmpeg
+          # command, not the libraries: it ships beside the program so a
+          # machine with no FFmpeg of its own can still render.
+          Copy-Item "$env:FFMPEG_DIR\bin\ffmpeg.exe", "$env:FFMPEG_DIR\bin\ffprobe.exe" $dir
           Copy-Item "$env:ORT_DIR\lib\*.dll" $dir
           # whisper's DLLs and its CPU modules, one per x86_64 generation
           # (the job's `env` says why), from the bin\ whisper-rs-sys
