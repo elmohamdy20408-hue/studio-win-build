@@ -192,9 +192,7 @@ impl Weighing<'_> {
         for channel in 0..3 {
             let colour = self.shading.colour(channel, linear(sample[channel]));
             let ground = linear(f32::from(under[channel])) * coverage;
-            under[channel] = encoded(mix(self.blend, colour, ground, alpha) / covered)
-                .round()
-                .clamp(0.0, 255.0) as u8;
+            under[channel] = encode_channel(mix(self.blend, colour, ground, alpha) / covered);
         }
         under[3] = (covered * 255.0).round().clamp(0.0, 255.0) as u8;
     }
@@ -203,12 +201,40 @@ impl Weighing<'_> {
 /// A stored eight-bit level, `0..=255`, as linear light `0..1`: BT.1886's
 /// 2.4 gamma, the GPU's upload.
 fn linear(level: f32) -> f32 {
+    static INTEGRAL: std::sync::OnceLock<[f32; 256]> = std::sync::OnceLock::new();
+    let at = level as usize;
+    if at < 256 && level == at as f32 {
+        INTEGRAL.get_or_init(|| std::array::from_fn(|i| linear_exact(i as f32)))[at]
+    } else {
+        linear_exact(level)
+    }
+}
+
+fn linear_exact(level: f32) -> f32 {
     (level / 255.0).max(0.0).powf(2.4)
 }
 
 /// Linear light back to an eight-bit level, clipped: the GPU's resolve.
 fn encoded(light: f32) -> f32 {
     light.clamp(0.0, 1.0).powf(1.0 / 2.4) * 255.0
+}
+
+/// Exact round-trip for 8-bit compositing: within a bucket that rounds to
+/// the same byte at both endpoints, monotonic gamma cannot change the
+/// intermediate result. Run the original expression near byte boundaries.
+fn encode_channel(light: f32) -> u8 {
+    const BUCKETS: usize = 16384;
+    static EDGES: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    fn exact(light: f32) -> u8 {
+        encoded(light).round().clamp(0.0, 255.0) as u8
+    }
+    if !(light > 0.0 && light < 1.0) {
+        return exact(light);
+    }
+    let i = (light * BUCKETS as f32) as usize;
+    let edges = EDGES.get_or_init(|| (0..=BUCKETS)
+        .map(|i| exact(i as f32 / BUCKETS as f32)).collect());
+    if i < BUCKETS && edges[i] == edges[i + 1] { edges[i] } else { exact(light) }
 }
 
 /// One channel of `blend`: `colour` is the layer's straight colour, `under`
