@@ -25,7 +25,7 @@ class Mcp:
             line = self.proc.stdout.readline()
             if not line:
                 detail = ""
-                logs = os.path.join(os.environ.get("LOCALAPPDATA", ""), "app.concat.editor", "logs")
+                logs = os.path.join(os.environ.get("LOCALAPPDATA", ""), "studio.elmohamdy.app", "logs")
                 try:
                     newest = max((os.path.join(logs, n) for n in os.listdir(logs)), key=os.path.getmtime)
                     with open(newest, "r", encoding="utf-8", errors="replace") as handle:
