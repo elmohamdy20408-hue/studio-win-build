@@ -66,12 +66,18 @@ jobs:
             [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
           }
           "@
-          [M]::SetCursorPos(370, 357) | Out-Null
-          Start-Sleep -Milliseconds 300
-          [M]::mouse_event(0x02, 0, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 100
-          [M]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Seconds 8
+          function Click([int]$x, [int]$y) {
+            [M]::SetCursorPos($x, $y) | Out-Null
+            Start-Sleep -Milliseconds 400
+            [M]::mouse_event(0x02, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 120
+            [M]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
+          }
+          Click 370 357
+          Start-Sleep -Seconds 5
+          # open the Last Light demo so the timeline is on screen
+          Click 350 310
+          Start-Sleep -Seconds 10
           Shot "02-editor"
           Start-Sleep -Seconds 6
           Shot "03-editor-later"
