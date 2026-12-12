@@ -128,7 +128,8 @@ jobs:
             $g.Dispose(); $bmp.Dispose()
             "shot $name"
           }
-          $exe = (Get-Content out\install.txt | Where-Object { $_ -match '\.exe$' } | Select-Object -First 1)
+          $exe = (Get-Content out\install.txt | Where-Object { $_ -match '\.exe$' -and $_ -notmatch 'engine|uninstall|crash|update' } | Select-Object -First 1)
+          if (-not $exe) { $exe = (Get-Content out\install.txt | Where-Object { $_ -match '\.exe$' -and $_ -notmatch 'uninstall' } | Select-Object -First 1) }
           if (-not $exe) { throw "no installed exe to start" }
           "starting: $exe" | Tee-Object -FilePath out\start.txt
           $proc = Start-Process -FilePath $exe -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
@@ -153,7 +154,8 @@ jobs:
             Shot "01-window"
             Start-Sleep -Seconds 10
             Shot "02-window-later"
-            Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object ProcessName, MainWindowTitle | Out-File out\windows.txt
+            Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object ProcessName, MainWindowTitle, Id | Out-File out\windows.txt
+            Get-Process | Where-Object { $_.ProcessName -match "${{ matrix.app }}" } | Select-Object ProcessName, Id, MainWindowHandle, MainWindowTitle | Out-File out\windows.txt -Append
             Get-Process $proc.ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
           } else {
             Shot "01-after-exit"
