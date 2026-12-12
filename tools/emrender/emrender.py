@@ -22,6 +22,10 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+# Python 3.11's -I implies -P, which keeps this folder off sys.path; the
+# extra renderers live beside this file, so put it back.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 
 def _find_program(name):
     """The ffmpeg beside the app first, then PATH.
