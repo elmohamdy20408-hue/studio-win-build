@@ -1,0 +1,261 @@
+{
+  "schema": "elmohamdy.template/1",
+  "id": "daboul-golden-frame",
+  "version": "1.0.0",
+  "renderer": "golden_frame",
+  "category": "frame",
+  "name": {
+    "en": "Golden Frame + Blur Fill",
+    "ar": "الإطار الدهبي + البلور فيل"
+  },
+  "summary": {
+    "en": "Puts a horizontal or off-ratio clip inside a vertical 1080x1920 frame: the clip itself, blurred and darkened, fills the screen behind it, and the sharp clip sits inside a thin gold border. No black bars, no crop of the subject.",
+    "ar": "ياخد أي لقطة أفقية أو مقاسها مش 1080×1920 ويحطها جوه فريم رأسي: نفس اللقطة مبلّرة ومغمّقة تملأ الشاشة من ورا، واللقطة الحادة جوه إطار دهبي رفيع. مفيش بارات سودة، ومفيش قص للشخص. القص بيتوسّط على الشخص لوحده (auto_center) عشان الجسم الكامل ما يتقصش لو واقف على جنب."
+  },
+  "when_to_use": {
+    "en": "Every horizontal interview, TV clip, stage wide or downloaded championship footage that lands in a vertical film. This is the fix for the empty bars above and below landscape shots.",
+    "ar": "أي إنترفيو أفقي، أو لقطة تلفزيون، أو كادر مسرح واسع، أو فيديو محمّل من بطولة بيتحط في فيلم رأسي. ده الحل بتاع البارات الفاضية فوق وتحت اللقطات الأفقية."
+  },
+  "built_from": {
+    "job": "Michael Daboul film (Daboul Classic) — v8b review",
+    "skill": "blur-fill + gold frame",
+    "note": {
+      "en": "The exact treatment Mahmoud asked for on 11 Dec 2026 after the bars were flagged: blurred self behind, sharp clip inside the golden frame.",
+      "ar": "نفس المعالجة اللي محمود طلبها 11 ديسمبر 2026 بعد ما اتقال إن فيه بارات فاضية: اللقطة نفسها مبلّرة ورا، والحادة جوه الإطار الدهبي."
+    }
+  },
+  "inputs": {
+    "video": {
+      "type": "video",
+      "required": true,
+      "note": "any aspect ratio; 16:9 and 4:3 are the normal cases"
+    }
+  },
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p"
+  },
+  "timing": {
+    "preview_seconds": 4
+  },
+  "fonts": {
+    "arabic": [
+      "Almarai",
+      "Tajawal",
+      "Cairo"
+    ],
+    "latin": [
+      "Bebas Neue",
+      "Montserrat"
+    ]
+  },
+  "layers": [
+    {
+      "order": 1,
+      "name": "bg",
+      "op": "scale-cover + gblur + dim",
+      "desc_ar": "خلفية مبلّرة من نفس اللقطة"
+    },
+    {
+      "order": 2,
+      "name": "clip",
+      "op": "scale-to-width + rounded mask",
+      "desc_ar": "اللقطة الحادة جوه الفريم"
+    },
+    {
+      "order": 3,
+      "name": "frame",
+      "op": "gold stroke + glow + inner hairline",
+      "desc_ar": "الإطار الدهبي + الهايرلاين"
+    },
+    {
+      "order": 4,
+      "name": "vignette",
+      "op": "radial darkening",
+      "desc_ar": "تغميق الأطراف"
+    }
+  ],
+  "params": [
+    {
+      "key": "frame_color",
+      "label_en": "Frame colour",
+      "label_ar": "لون الإطار",
+      "type": "color",
+      "default": "#C8A24A"
+    },
+    {
+      "key": "clip_aspect",
+      "label_en": "Sharp window aspect (w/h)",
+      "label_ar": "نسبة نافذة اللقطة (عرض/طول)",
+      "type": "number",
+      "default": 0.8,
+      "min": 0.5,
+      "max": 1.78,
+      "step": 0.01
+    },
+    {
+      "key": "auto_center",
+      "label_en": "Auto subject centering",
+      "label_ar": "توسيط القص على الشخص تلقائياً",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "clip_height_ratio",
+      "label_en": "Clip height (% of frame)",
+      "label_ar": "طول اللقطة (٪ من الكادر)",
+      "type": "number",
+      "default": 0.65,
+      "min": 0.3,
+      "max": 0.9,
+      "step": 0.01
+    },
+    {
+      "key": "frame_width",
+      "label_en": "Frame thickness (px)",
+      "label_ar": "تخن الإطار (بكسل)",
+      "type": "number",
+      "default": 6,
+      "min": 1,
+      "max": 30,
+      "step": 1
+    },
+    {
+      "key": "frame_inset",
+      "label_en": "Margin from screen edge (px)",
+      "label_ar": "الهامش من حرف الشاشة (بكسل)",
+      "type": "number",
+      "default": 44,
+      "min": 0,
+      "max": 220,
+      "step": 2
+    },
+    {
+      "key": "corner_radius",
+      "label_en": "Corner radius (px)",
+      "label_ar": "استدارة الأركان (بكسل)",
+      "type": "number",
+      "default": 18,
+      "min": 0,
+      "max": 80,
+      "step": 2
+    },
+    {
+      "key": "glow",
+      "label_en": "Outer glow",
+      "label_ar": "توهج خارجي",
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "inner_line",
+      "label_en": "Inner hairline",
+      "label_ar": "خط داخلي رفيع",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "inner_line_color",
+      "label_en": "Hairline colour",
+      "label_ar": "لون الخط الداخلي",
+      "type": "color",
+      "default": "#F6EEDC"
+    },
+    {
+      "key": "inner_line_gap",
+      "label_en": "Hairline gap (px)",
+      "label_ar": "مسافة الخط الداخلي (بكسل)",
+      "type": "number",
+      "default": 12,
+      "min": 2,
+      "max": 40,
+      "step": 1
+    },
+    {
+      "key": "blur_sigma",
+      "label_en": "Background blur",
+      "label_ar": "قوة البلور",
+      "type": "number",
+      "default": 46,
+      "min": 0,
+      "max": 120,
+      "step": 2
+    },
+    {
+      "key": "dim",
+      "label_en": "Background darkening",
+      "label_ar": "تغميق الخلفية",
+      "type": "number",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "bg_saturation",
+      "label_en": "Background saturation",
+      "label_ar": "تشبع الخلفية",
+      "type": "number",
+      "default": 1.06,
+      "min": 0.6,
+      "max": 1.6,
+      "step": 0.02
+    },
+    {
+      "key": "pos_y",
+      "label_en": "Vertical position",
+      "label_ar": "الموضع الرأسي",
+      "type": "number",
+      "default": 0.44,
+      "min": 0.2,
+      "max": 0.8,
+      "step": 0.01
+    },
+    {
+      "key": "vignette",
+      "label_en": "Vignette",
+      "label_ar": "تغميق الأطراف",
+      "type": "number",
+      "default": 0.35,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "grain",
+      "label_en": "Film grain on the fill",
+      "label_ar": "جراين على الخلفية",
+      "type": "number",
+      "default": 10,
+      "min": 0,
+      "max": 40,
+      "step": 1
+    }
+  ],
+  "studio_binding": {
+    "module": "Templates screen",
+    "engine": "ffmpeg",
+    "entry": "emrender.py render --template pack/daboul-golden-frame",
+    "applies_to": [
+      "any clip",
+      "interview",
+      "stage wide",
+      "downloaded footage"
+    ],
+    "replaces": "manual blur-fill + gold border build"
+  },
+  "preview": {
+    "before": "preview/before.mp4",
+    "after": "preview/after.mp4",
+    "poster": "preview/after.jpg",
+    "source_note": {
+      "en": "16:9 crop of Daboul Classic stage footage (d2_09_flexers_group_finale.mp4), rendered 4 s at 720x1280.",
+      "ar": "قص 16:9 من كادر مسرح دبا كلاسيك (d2_09_flexers_group_finale.mp4)، 4 ثانية على 720×1280."
+    }
+  }
+}

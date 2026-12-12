@@ -27,6 +27,7 @@ import { StrokeDialog } from "dialogs/stroke.slint";
 import { DocumentaryMotionDialog } from "dialogs/documentary-motion.slint";
 import { MotionToolsDialog } from "dialogs/motion-tools.slint";
 import { HyperFramesDialog } from "dialogs/hyperframes.slint";
+import { TemplatesDialog } from "dialogs/templates.slint";
 import { HtmlMotionDialog } from "dialogs/html-motion.slint";
 import { MotionDialog } from "dialogs/motion.slint";
 import { SoftwareRoadmap } from "dialogs/software-roadmap.slint";
@@ -265,6 +266,11 @@ export component App inherits Window {
     property <bool> motion-tools-open;
     property <bool> hyperframes-open;
     callback hyperframes-render(source: string, destination: string);
+    property <bool> templates-open;
+    in property <string> templates-clip;
+    in property <string> templates-folder;
+    callback templates-prepare();
+    callback templates-render(id: string);
     property <bool> html-motion-open;
     callback html-motion-render(source: string, destination: string, seconds: string);
     property <bool> motion-open;
@@ -273,7 +279,7 @@ export component App inherits Window {
     callback open-character-board();
     callback motion-render(title: string, cards: string, video: string, logo: string, destination: string, seconds: string, split: bool);
     property <bool> software-roadmap-open;
-    property <bool> sheet-open: root.documentary-open || root.paper-cut-open || root.first-cut-open || root.anatomy-library-open || root.software-roadmap-open || root.motion-open || root.hyperframes-open || root.html-motion-open || root.motion-tools-open || root.stroke-open || root.shotcraft-open || root.transcript-open || root.content-queue-open || root.export.open || root.settings.open
+    property <bool> sheet-open: root.documentary-open || root.paper-cut-open || root.first-cut-open || root.anatomy-library-open || root.software-roadmap-open || root.motion-open || root.hyperframes-open || root.html-motion-open || root.templates-open || root.motion-tools-open || root.stroke-open || root.shotcraft-open || root.transcript-open || root.content-queue-open || root.export.open || root.settings.open
         || root.project-sheet.open || root.captions.open || root.speech.open
         || root.start.composing || root.new-voice.open;
     changed sheet-open => {
@@ -1037,6 +1043,7 @@ export component App inherits Window {
         closed => { root.motion-tools-open = false; }
         motion => { root.motion-tools-open = false; root.motion-open = true; }
         hyperframes => { root.motion-tools-open = false; root.hyperframes-open = true; }
+        templates => { root.templates-prepare(); root.motion-tools-open = false; root.templates-open = true; }
         html => { root.motion-tools-open = false; root.html-motion-open = true; }
         shotcraft => { root.motion-tools-open = false; root.shotcraft-open = true; }
         stroke => { root.motion-tools-open = false; root.stroke-open = true; }
@@ -1069,6 +1076,12 @@ export component App inherits Window {
         open: root.hyperframes-open; busy: root.motion-busy; status: root.motion-status;
         closed => { root.hyperframes-open = false; }
         render(source,destination) => { root.hyperframes-render(source,destination); }
+    }
+    TemplatesDialog {
+        open: root.templates-open; busy: root.motion-busy; status: root.motion-status;
+        clip: root.templates-clip; folder: root.templates-folder;
+        closed => { root.templates-open = false; }
+        render(id) => { root.templates-render(id); }
     }
     HtmlMotionDialog {
         open: root.html-motion-open;

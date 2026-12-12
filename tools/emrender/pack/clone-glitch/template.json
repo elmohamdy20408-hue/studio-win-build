@@ -1,0 +1,112 @@
+{
+  "schema": "elmohamdy.template/1",
+  "version": "1.0.0",
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p"
+  },
+  "timing": {
+    "preview_seconds": 4
+  },
+  "fonts": {
+    "arabic": [
+      "Almarai",
+      "Tajawal",
+      "Cairo"
+    ],
+    "latin": [
+      "Bebas Neue",
+      "Montserrat"
+    ]
+  },
+  "id": "clone-glitch",
+  "renderer": "clone_glitch",
+  "category": "effect",
+  "name": {
+    "en": "Clone + Glitch Shot",
+    "ar": "الكلون + الجليتش"
+  },
+  "summary": {
+    "en": "The Naruto-style shadow clone: two offset copies of the shot peel off the subject while an RGB split and grain run over the frame, so one athlete becomes three for a beat.",
+    "ar": "كلون ناروتو: نسختين مزاحتين من اللقطة بيطلعوا من جسم اللاعب مع RGB سبليت وجراين على الكادر، فيبقى اللاعب واحد تلاتة للّحظة."
+  },
+  "when_to_use": {
+    "en": "Signature effect on chosen shots only — the posing beat, the impact, the line he repeats. Never on the whole video.",
+    "ar": "إيفكت مميز على لقطات مختارة بس — وقفة البوز، لحظة الانفجار، الجملة اللي بيتكرر. ممنوع على الفيديو كله."
+  },
+  "inputs": {
+    "video": {
+      "type": "video",
+      "required": true
+    }
+  },
+  "params": [
+    {
+      "key": "offset",
+      "label_en": "Clone offset (px)",
+      "label_ar": "إزاحة الكلون",
+      "type": "number",
+      "default": 120,
+      "min": 20,
+      "max": 320,
+      "step": 5
+    },
+    {
+      "key": "opacity",
+      "label_en": "Clone opacity",
+      "label_ar": "شفافية الكلون",
+      "type": "number",
+      "default": 0.55,
+      "min": 0.1,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "rgb_shift",
+      "label_en": "RGB split",
+      "label_ar": "تقسيم الألوان",
+      "type": "number",
+      "default": 6,
+      "min": 0,
+      "max": 30,
+      "step": 1
+    },
+    {
+      "key": "grain",
+      "label_en": "Grain",
+      "label_ar": "الجراين",
+      "type": "number",
+      "default": 6,
+      "min": 0,
+      "max": 30,
+      "step": 1
+    },
+    {
+      "key": "pop_ms",
+      "label_en": "Pop time (ms)",
+      "label_ar": "زمن الظهور",
+      "type": "number",
+      "default": 220,
+      "min": 0,
+      "max": 900,
+      "step": 10
+    }
+  ],
+  "studio_binding": {
+    "module": "Templates screen",
+    "engine": "ffmpeg",
+    "entry": "emrender.py render --template pack/clone-glitch",
+    "replaces": "the v3-v5 clone builds on the Al-Majed reel"
+  },
+  "preview": {
+    "before": "preview/before.mp4",
+    "after": "preview/after.mp4",
+    "poster": "preview/after.jpg",
+    "source_note": {
+      "en": "Daboul Classic stage clip.",
+      "ar": "لقطة من مسرح دبا كلاسيك."
+    }
+  }
+}

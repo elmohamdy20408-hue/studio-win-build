@@ -1,0 +1,191 @@
+{
+  "schema": "elmohamdy.template/1",
+  "version": "1.0.0",
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p"
+  },
+  "timing": {
+    "preview_seconds": 4
+  },
+  "fonts": {
+    "arabic": [
+      "Almarai",
+      "Tajawal",
+      "Cairo"
+    ],
+    "latin": [
+      "Bebas Neue",
+      "Montserrat"
+    ]
+  },
+  "id": "logo-intro",
+  "renderer": "logo_intro",
+  "category": "intro",
+  "name": {
+    "en": "Quick Logo Intro",
+    "ar": "الإنترو السريع — لوجو"
+  },
+  "summary": {
+    "en": "A 2-3 s opener: the footage dims behind a veil, the logo scales in with a gold glow, the Arabic line and the Latin line come under it, and a light sweep crosses the frame once.",
+    "ar": "افتتاحية ٢-٣ ثواني: اللقطة بتغمق ورا فيل، اللوجو بيكبر بتوهج دهبي، السطر العربي واللاتيني بيطلعوا تحته، ولمعة ضوء بتعدي على الكادر مرة واحدة."
+  },
+  "when_to_use": {
+    "en": "The 4-s logo opener Ashraf's videos start with, or any clip that needs a branded first two seconds.",
+    "ar": "افتتاحية اللوجو اللي فيديوهات أشرف بتبدأ بيها، أو أي لقطة محتاجة أول ثانيتين بهوية."
+  },
+  "inputs": {
+    "video": {
+      "type": "video",
+      "required": true
+    },
+    "logo": {
+      "type": "image",
+      "required": true
+    }
+  },
+  "params": [
+    {
+      "key": "logo",
+      "label_en": "Logo file",
+      "label_ar": "ملف اللوجو",
+      "type": "image",
+      "default": "assets/logo_placeholder.png"
+    },
+    {
+      "key": "text_ar",
+      "label_en": "Arabic line",
+      "label_ar": "السطر العربي",
+      "type": "text",
+      "default": "أشرف الحوفي"
+    },
+    {
+      "key": "text_en",
+      "label_en": "Latin line",
+      "label_ar": "السطر اللاتيني",
+      "type": "text",
+      "default": "ASHRAF EL HOFY"
+    },
+    {
+      "key": "accent",
+      "label_en": "Accent colour",
+      "label_ar": "لون الأكسنت",
+      "type": "color",
+      "default": "#C8A24A"
+    },
+    {
+      "key": "logo_size",
+      "label_en": "Logo size (px)",
+      "label_ar": "حجم اللوجو",
+      "type": "number",
+      "default": 460,
+      "min": 200,
+      "max": 700,
+      "step": 10
+    },
+    {
+      "key": "veil",
+      "label_en": "Veil darkness",
+      "label_ar": "تغميق الفيل",
+      "type": "number",
+      "default": 0.45,
+      "min": 0,
+      "max": 0.95,
+      "step": 0.05
+    },
+    {
+      "key": "veil_color",
+      "label_en": "Veil colour",
+      "label_ar": "لون الفيل",
+      "type": "color",
+      "default": "#0A0908"
+    },
+    {
+      "key": "dim",
+      "label_en": "Footage dimming",
+      "label_ar": "تغميق اللقطة",
+      "type": "number",
+      "default": 0.75,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "size_ar",
+      "label_en": "Arabic size",
+      "label_ar": "حجم العربي",
+      "type": "number",
+      "default": 54,
+      "min": 24,
+      "max": 90,
+      "step": 2
+    },
+    {
+      "key": "size_en",
+      "label_en": "Latin size",
+      "label_ar": "حجم اللاتيني",
+      "type": "number",
+      "default": 40,
+      "min": 18,
+      "max": 70,
+      "step": 2
+    },
+    {
+      "key": "tracking",
+      "label_en": "Latin letter spacing",
+      "label_ar": "مسافة الحروف",
+      "type": "number",
+      "default": 8,
+      "min": 0,
+      "max": 26,
+      "step": 1
+    },
+    {
+      "key": "in_ms",
+      "label_en": "Enter time (ms)",
+      "label_ar": "زمن الدخول",
+      "type": "number",
+      "default": 900,
+      "min": 200,
+      "max": 2500,
+      "step": 50
+    },
+    {
+      "key": "sweep_at_ms",
+      "label_en": "Light sweep at (ms)",
+      "label_ar": "لمعة الضوء عند",
+      "type": "number",
+      "default": 1100,
+      "min": 0,
+      "max": 4000,
+      "step": 50
+    },
+    {
+      "key": "pos_y",
+      "label_en": "Vertical position",
+      "label_ar": "الموضع الرأسي",
+      "type": "number",
+      "default": 0.42,
+      "min": 0.2,
+      "max": 0.8,
+      "step": 0.01
+    }
+  ],
+  "studio_binding": {
+    "module": "Templates screen",
+    "engine": "ffmpeg + Pillow",
+    "entry": "emrender.py render --template pack/logo-intro",
+    "replaces": "hand-built 4-s opener"
+  },
+  "preview": {
+    "before": "preview/before.mp4",
+    "after": "preview/after.mp4",
+    "poster": "preview/after.jpg",
+    "source_note": {
+      "en": "Placeholder EH monogram stands in for the client's logo.",
+      "ar": "المونوجرام EH بديل عن لوجو العميل."
+    }
+  }
+}

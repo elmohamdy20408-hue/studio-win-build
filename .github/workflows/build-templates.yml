@@ -74,16 +74,78 @@ jobs:
           Get-ChildItem stage\resources -Recurse -File | Measure-Object -Property Length -Sum |
             ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
 
+      - name: Python beside the app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o py.zip "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip"
+          Expand-Archive py.zip -DestinationPath stage\python
+          # The embeddable zip's _pth is the whole sys.path: site-packages is not on it.
+          $pth = Get-ChildItem stage\python\python*._pth | Select-Object -First 1
+          $lines = @(Get-Content $pth.FullName) + @("Lib\site-packages", "import site")
+          Set-Content -Path $pth.FullName -Value $lines -Encoding ascii
+          New-Item -ItemType Directory -Force stage\python\Lib\site-packages | Out-Null
+          # Pillow is not in the embeddable zip; the wheel is the one dependency.
+          curl.exe -sSL -o pillow.zip "https://files.pythonhosted.org/packages/63/c6/4bad1b18d132a50b27e1365e1ab163616f7a5bb56d330f66f9d1d9d4f9d4/pillow-12.3.0-cp311-cp311-win_amd64.whl"
+          $sha = (Get-FileHash pillow.zip -Algorithm SHA256).Hash.ToLower()
+          if ($sha -ne "8e95e1385e4998ae9694eeaa4730ba5457ff61185b3a55e2e7bea0880aef452a") { throw "pillow wheel sha256 $sha" }
+          Expand-Archive pillow.zip -DestinationPath stage\python\Lib\site-packages -Force
+          & stage\python\python.exe -I -c "import sys, PIL; print('python', sys.version.split()[0], 'pillow', PIL.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw "the embedded python cannot import Pillow" }
+          Get-ChildItem stage\python | Select-Object Name | Format-Table
+
+      - name: Ten templates, three renders
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $py = "$env:GITHUB_WORKSPACE\stage\python\python.exe"
+          $root = "$env:GITHUB_WORKSPACE\stage\resources\studio\tools\emrender"
+          if (-not (Test-Path "$root\emrender.py")) { throw "the pack is not in the staged resources" }
+          $list = & $py -I "$root\emrender.py" list
+          if ($LASTEXITCODE -ne 0) { throw "emrender list exited $LASTEXITCODE" }
+          $t = ($list -join "`n") | ConvertFrom-Json
+          "templates: $($t.Count)"
+          $t | ForEach-Object { "  $($_.id)  $($_.params) params" }
+          if ($t.Count -ne 10) { throw "emrender list printed $($t.Count) templates, expected 10" }
+          $work = "$env:USERPROFILE\tpl-proof"
+          New-Item -ItemType Directory -Force $work | Out-Null
+          ffmpeg -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=4" -f lavfi -i "sine=frequency=440:duration=4" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -y "$work\src.mp4"
+          if ($LASTEXITCODE -ne 0) { throw "could not make the test clip" }
+          $ok = 0; $bad = 0
+          foreach ($id in @("lower-third", "bilingual-title", "arabic-captions")) {
+            $out = "$work\$id.mp4"
+            & $py -I "$root\emrender.py" render --template "$root\pack\$id" --input "$work\src.mp4" --output $out 2>&1 | Write-Host
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { $bad++; Write-Host "FAILED $id"; continue }
+            $d = [double](ffprobe -v error -show_entries format=duration -of csv=p=0 $out)
+            $b = (Get-Item $out).Length
+            $size = ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x $out
+            $psnr = (ffmpeg -v info -ss 2 -i $out -ss 2 -i "$work\src.mp4" -filter_complex "[1:v]scale=$($size):force_original_aspect_ratio=decrease,pad=$($size):(ow-iw)/2:(oh-ih)/2,setsar=1[b];[0:v]setsar=1[a];[a][b]psnr" -f null - 2>&1 | Out-String)
+            $avg = ([regex]::Match($psnr, "average:([0-9.]+)")).Groups[1].Value
+            "RESULT $id duration=$d bytes=$b size=$size psnr_vs_source=$avg"
+            if ($d -gt 0 -and $b -gt 1000) { $ok++ } else { $bad++ }
+          }
+          "PROOF index=10 rendered=$ok of 3 failures=$bad"
+          if ($ok -ne 3 -or $bad -ne 0) { throw "only $ok of 3 rendered, $bad failed" }
+
       - name: Does it start
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $exe = "$env:GITHUB_WORKSPACE\stage\concat.exe"
-          & $exe --version
-          if ($LASTEXITCODE -ne 0) { throw "concat --version exited $LASTEXITCODE" }
-          & $exe --smoke
-          "smoke exit: $LASTEXITCODE"
-          if ($LASTEXITCODE -ne 0) { throw "concat --smoke exited $LASTEXITCODE" }
+          function Run-App([string[]]$arguments) {
+            $out = Join-Path $env:GITHUB_WORKSPACE "app-out.txt"
+            $err = Join-Path $env:GITHUB_WORKSPACE "app-err.txt"
+            $p = Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru `
+              -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow
+            Write-Host "exit: $($p.ExitCode)"
+            if (Test-Path $out) { Get-Content $out -TotalCount 5 | Write-Host }
+            if ((Test-Path $err) -and (Get-Item $err).Length -gt 0) { Get-Content $err -TotalCount 10 | Write-Host }
+            return [int]$p.ExitCode
+          }
+          $v = Run-App @("--version")
+          if ($v -ne 0) { throw "concat --version exited $v" }
+          $s = Run-App @("--smoke")
+          if ($s -ne 0) { throw "concat --smoke exited $s" }
 
       - uses: actions/upload-artifact@v4
         if: always()

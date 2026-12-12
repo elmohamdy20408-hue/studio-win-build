@@ -1,0 +1,380 @@
+{
+  "schema": "elmohamdy.template/1",
+  "id": "character-card",
+  "version": "1.0.0",
+  "renderer": "character_card",
+  "category": "card",
+  "name": {
+    "en": "Character Card — Round Photo",
+    "ar": "كارت الشخصية — صورة دايرة"
+  },
+  "summary": {
+    "en": "A dark card that rises over the footage: the person's photo in a gold-ringed circle, the Arabic name in a display face, the Latin name in caps under it, a gold divider, then the title. Animates in and out on its own.",
+    "ar": "كارت غامق يطلع فوق اللقطة: صورة الشخص في دايرة بإطار دهبي، الاسم بالعربي بخط عريض، وتحته الاسم باللاتيني كابيتال، وخط دهبي فاصل، وبعده اللقب. بيدخل ويخرج بحركته لوحده."
+  },
+  "when_to_use": {
+    "en": "When a champion, coach, organiser or speaker is named on screen — the pop-up card with photo and titles that the Al-Majed and Daboul videos use whenever a name is mentioned.",
+    "ar": "لما يتذكر اسم بطل أو كوتش أو منظم أو متحدث على الشاشة — كارت بوب-أب بالصورة والألقاب زي اللي في فيديوهات الماجد ودبا لما يتقال اسم حد."
+  },
+  "built_from": {
+    "job": "Al-Majed Classic promo (pop-up card) + Daboul film (character card)",
+    "note": {
+      "en": "Placeholder name in the preview on purpose: the client's spellings for the athletes are not confirmed, and a wrong name on a card is a rejected delivery.",
+      "ar": "الاسم في المعاينة بديل بشكل مقصود: تهجئة الأسماء من العميل مش متأكدة، والاسم الغلط على كارت = تسليم مرفوض."
+    }
+  },
+  "inputs": {
+    "video": {
+      "type": "video",
+      "required": true
+    },
+    "photo": {
+      "type": "image",
+      "required": true,
+      "note": "any photo; cropped to the circle by focus_x/focus_y/zoom"
+    }
+  },
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p"
+  },
+  "timing": {
+    "preview_seconds": 4,
+    "in_ms": 520,
+    "out_ms": 380
+  },
+  "fonts": {
+    "arabic": [
+      "Almarai",
+      "Tajawal",
+      "Cairo"
+    ],
+    "latin": [
+      "Bebas Neue",
+      "Montserrat"
+    ]
+  },
+  "layers": [
+    {
+      "order": 1,
+      "name": "shadow",
+      "op": "blurred black plate"
+    },
+    {
+      "order": 2,
+      "name": "panel",
+      "op": "rounded dark panel + gold hairline"
+    },
+    {
+      "order": 3,
+      "name": "photo",
+      "op": "cover-crop + circle mask + gold ring"
+    },
+    {
+      "order": 4,
+      "name": "text",
+      "op": "name_ar (RTL) / name_en / divider / title_ar"
+    }
+  ],
+  "params": [
+    {
+      "key": "photo",
+      "label_en": "Photo file",
+      "label_ar": "ملف الصورة",
+      "type": "image",
+      "default": "portrait.png"
+    },
+    {
+      "key": "focus_x",
+      "label_en": "Photo focus X",
+      "label_ar": "تركيز الصورة أفقياً",
+      "type": "number",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "key": "focus_y",
+      "label_en": "Photo focus Y",
+      "label_ar": "تركيز الصورة رأسياً",
+      "type": "number",
+      "default": 0.42,
+      "min": 0,
+      "max": 1,
+      "step": 0.01
+    },
+    {
+      "key": "zoom",
+      "label_en": "Photo zoom",
+      "label_ar": "تكبير الصورة",
+      "type": "number",
+      "default": 1.0,
+      "min": 0.8,
+      "max": 2.0,
+      "step": 0.02
+    },
+    {
+      "key": "name_ar",
+      "label_en": "Arabic name",
+      "label_ar": "الاسم بالعربي",
+      "type": "text",
+      "default": "اسم البطل"
+    },
+    {
+      "key": "name_en",
+      "label_en": "Latin name",
+      "label_ar": "الاسم باللاتيني",
+      "type": "text",
+      "default": "ATHLETE NAME"
+    },
+    {
+      "key": "title_ar",
+      "label_en": "Title / honour",
+      "label_ar": "اللقب",
+      "type": "text",
+      "default": "بطل الكلاسيك فيزيك"
+    },
+    {
+      "key": "accent",
+      "label_en": "Accent colour",
+      "label_ar": "لون الأكسنت",
+      "type": "color",
+      "default": "#C8A24A"
+    },
+    {
+      "key": "text_color",
+      "label_en": "Name colour",
+      "label_ar": "لون الاسم",
+      "type": "color",
+      "default": "#F5EFE3"
+    },
+    {
+      "key": "muted_color",
+      "label_en": "Title colour",
+      "label_ar": "لون اللقب",
+      "type": "color",
+      "default": "#C9BFAC"
+    },
+    {
+      "key": "panel_color",
+      "label_en": "Panel colour",
+      "label_ar": "لون الكارت",
+      "type": "color",
+      "default": "#100E0B"
+    },
+    {
+      "key": "panel_alpha",
+      "label_en": "Panel opacity",
+      "label_ar": "شفافية الكارت",
+      "type": "number",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "step": 0.02
+    },
+    {
+      "key": "panel_radius",
+      "label_en": "Panel corner radius",
+      "label_ar": "استدارة الكارت",
+      "type": "number",
+      "default": 26,
+      "min": 0,
+      "max": 60,
+      "step": 2
+    },
+    {
+      "key": "card_width",
+      "label_en": "Card width (px)",
+      "label_ar": "عرض الكارت (بكسل)",
+      "type": "number",
+      "default": 860,
+      "min": 500,
+      "max": 1000,
+      "step": 10
+    },
+    {
+      "key": "card_height",
+      "label_en": "Card height (px)",
+      "label_ar": "طول الكارت (بكسل)",
+      "type": "number",
+      "default": 330,
+      "min": 200,
+      "max": 600,
+      "step": 10
+    },
+    {
+      "key": "circle_size",
+      "label_en": "Photo circle (px)",
+      "label_ar": "قطر الدايرة (بكسل)",
+      "type": "number",
+      "default": 230,
+      "min": 120,
+      "max": 360,
+      "step": 5
+    },
+    {
+      "key": "ring_width",
+      "label_en": "Gold ring width",
+      "label_ar": "تخن الإطار الدهبي",
+      "type": "number",
+      "default": 4,
+      "min": 1,
+      "max": 12,
+      "step": 1
+    },
+    {
+      "key": "size_name_ar",
+      "label_en": "Arabic name size",
+      "label_ar": "حجم الاسم العربي",
+      "type": "number",
+      "default": 78,
+      "min": 28,
+      "max": 90,
+      "step": 2
+    },
+    {
+      "key": "size_name_en",
+      "label_en": "Latin name size",
+      "label_ar": "حجم الاسم اللاتيني",
+      "type": "number",
+      "default": 40,
+      "min": 18,
+      "max": 60,
+      "step": 1
+    },
+    {
+      "key": "size_title_ar",
+      "label_en": "Title size",
+      "label_ar": "حجم اللقب",
+      "type": "number",
+      "default": 32,
+      "min": 18,
+      "max": 52,
+      "step": 1
+    },
+    {
+      "key": "font_ar",
+      "label_en": "Arabic font",
+      "label_ar": "الخط العربي",
+      "type": "font",
+      "default": "Almarai"
+    },
+    {
+      "key": "font_en",
+      "label_en": "Latin font",
+      "label_ar": "الخط اللاتيني",
+      "type": "font",
+      "default": "Bebas Neue"
+    },
+    {
+      "key": "divider",
+      "label_en": "Gold divider",
+      "label_ar": "الخط الفاصل",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "pos_y",
+      "label_en": "Vertical position",
+      "label_ar": "الموضع الرأسي",
+      "type": "number",
+      "default": 0.66,
+      "min": 0.2,
+      "max": 0.85,
+      "step": 0.01
+    },
+    {
+      "key": "in_ms",
+      "label_en": "Enter time (ms)",
+      "label_ar": "زمن الدخول (ملي ثانية)",
+      "type": "number",
+      "default": 520,
+      "min": 0,
+      "max": 2000,
+      "step": 20
+    },
+    {
+      "key": "out_ms",
+      "label_en": "Exit time (ms)",
+      "label_ar": "زمن الخروج (ملي ثانية)",
+      "type": "number",
+      "default": 380,
+      "min": 0,
+      "max": 2000,
+      "step": 20
+    },
+    {
+      "key": "ease",
+      "label_en": "Easing",
+      "label_ar": "نوع الحركة",
+      "type": "enum",
+      "default": "outExpo",
+      "values": [
+        "linear",
+        "outCubic",
+        "inOutCubic",
+        "outQuint",
+        "inOutSine",
+        "outExpo"
+      ]
+    },
+    {
+      "key": "panel_border",
+      "label_en": "Gold hairline width",
+      "label_ar": "تخن الهايرلاين الدهبي",
+      "type": "number",
+      "default": 1.5,
+      "min": 0.5,
+      "max": 6,
+      "step": 0.5
+    },
+    {
+      "key": "panel_border_alpha",
+      "label_en": "Gold hairline strength",
+      "label_ar": "قوة الهايرلاين",
+      "type": "number",
+      "default": 0.85,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    }
+  ],
+  "studio_binding": {
+    "module": "Templates screen",
+    "engine": "ffmpeg + Pillow",
+    "entry": "emrender.py render --template pack/character-card",
+    "applies_to": [
+      "champion named on screen",
+      "coach",
+      "organiser",
+      "speaker"
+    ],
+    "replaces": "hand-built pop-up card in the Al-Majed and Daboul films"
+  },
+  "preview": {
+    "before": "preview/before.mp4",
+    "after": "preview/after.mp4",
+    "poster": "preview/after.jpg",
+    "source_note": {
+      "en": "Daboul Classic stage footage; the photo is a placeholder from the client's IFBB photo set and the name is deliberately generic.",
+      "ar": "كادر مسرح دبا كلاسيك؛ الصورة بديل من صور العميل IFBB والاسم متعمد إنه عام."
+    }
+  },
+  "variants": [
+    {
+      "id": "center",
+      "name_ar": "في النص",
+      "name_en": "Centered",
+      "preset": "presets/center.json"
+    },
+    {
+      "id": "lower-third",
+      "name_ar": "في التلت السفلي",
+      "name_en": "Lower third",
+      "preset": "presets/lower-third.json"
+    }
+  ]
+}

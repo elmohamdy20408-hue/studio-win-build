@@ -1,0 +1,157 @@
+{
+  "schema": "elmohamdy.template/1",
+  "version": "1.0.0",
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p"
+  },
+  "timing": {
+    "preview_seconds": 4
+  },
+  "fonts": {
+    "arabic": [
+      "Almarai",
+      "Tajawal",
+      "Cairo"
+    ],
+    "latin": [
+      "Bebas Neue",
+      "Montserrat"
+    ]
+  },
+  "id": "lower-third",
+  "renderer": "lower_third",
+  "category": "title",
+  "name": {
+    "en": "Lower Third",
+    "ar": "اللوثر-ثيرد"
+  },
+  "summary": {
+    "en": "A dark bar with a gold edge slides in from the left with the Arabic name, the role under it and the Latin name on the side — held, then out.",
+    "ar": "بار غامق بحرف دهبي بيزحف من الشمال: الاسم بالعربي، تحته اللقب، والاسم اللاتيني على الجناب — بيثبت وبعدها بيخرج."
+  },
+  "when_to_use": {
+    "en": "Introducing a speaker, a coach or a guest once, without covering the frame with a card.",
+    "ar": "تقديم متحدث أو كوتش أو ضيف مرة واحدة، من غير ما تغطي الكادر بكارت."
+  },
+  "inputs": {
+    "video": {
+      "type": "video",
+      "required": true
+    }
+  },
+  "params": [
+    {
+      "key": "name_ar",
+      "label_en": "Arabic name",
+      "label_ar": "الاسم العربي",
+      "type": "text",
+      "default": "أشرف الحوفي"
+    },
+    {
+      "key": "role_ar",
+      "label_en": "Role",
+      "label_ar": "اللقب",
+      "type": "text",
+      "default": "إعلامي وبطل كمال أجسام"
+    },
+    {
+      "key": "name_en",
+      "label_en": "Latin name",
+      "label_ar": "الاسم اللاتيني",
+      "type": "text",
+      "default": "ASHRAF EL HOFY"
+    },
+    {
+      "key": "accent",
+      "label_en": "Accent colour",
+      "label_ar": "لون الأكسنت",
+      "type": "color",
+      "default": "#C8A24A"
+    },
+    {
+      "key": "panel_color",
+      "label_en": "Bar colour",
+      "label_ar": "لون البار",
+      "type": "color",
+      "default": "#0C0B09"
+    },
+    {
+      "key": "size_name",
+      "label_en": "Name size",
+      "label_ar": "حجم الاسم",
+      "type": "number",
+      "default": 58,
+      "min": 28,
+      "max": 90,
+      "step": 2
+    },
+    {
+      "key": "size_role",
+      "label_en": "Role size",
+      "label_ar": "حجم اللقب",
+      "type": "number",
+      "default": 32,
+      "min": 16,
+      "max": 54,
+      "step": 1
+    },
+    {
+      "key": "size_en",
+      "label_en": "Latin size",
+      "label_ar": "حجم اللاتيني",
+      "type": "number",
+      "default": 26,
+      "min": 12,
+      "max": 44,
+      "step": 1
+    },
+    {
+      "key": "in_ms",
+      "label_en": "Enter time (ms)",
+      "label_ar": "زمن الدخول",
+      "type": "number",
+      "default": 520,
+      "min": 100,
+      "max": 1500,
+      "step": 20
+    },
+    {
+      "key": "out_ms",
+      "label_en": "Exit time (ms)",
+      "label_ar": "زمن الخروج",
+      "type": "number",
+      "default": 380,
+      "min": 0,
+      "max": 1500,
+      "step": 20
+    },
+    {
+      "key": "pos_y",
+      "label_en": "Vertical position",
+      "label_ar": "الموضع الرأسي",
+      "type": "number",
+      "default": 0.78,
+      "min": 0.4,
+      "max": 0.9,
+      "step": 0.01
+    }
+  ],
+  "studio_binding": {
+    "module": "Templates screen",
+    "engine": "ffmpeg + Pillow",
+    "entry": "emrender.py render --template pack/lower-third",
+    "replaces": "hand-built name bars"
+  },
+  "preview": {
+    "before": "preview/before.mp4",
+    "after": "preview/after.mp4",
+    "poster": "preview/after.jpg",
+    "source_note": {
+      "en": "Daboul Classic stage clip.",
+      "ar": "لقطة من مسرح دبا كلاسيك."
+    }
+  }
+}

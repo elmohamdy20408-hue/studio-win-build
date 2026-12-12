@@ -1,0 +1,110 @@
+{
+  "schema": "elmohamdy.template/1",
+  "version": "1.0.0",
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p"
+  },
+  "timing": {
+    "preview_seconds": 4
+  },
+  "fonts": {
+    "arabic": [
+      "Almarai",
+      "Tajawal",
+      "Cairo"
+    ],
+    "latin": [
+      "Bebas Neue",
+      "Montserrat"
+    ]
+  },
+  "id": "split-screen",
+  "renderer": "split_screen",
+  "category": "layout",
+  "name": {
+    "en": "Split Screen (Fouda style)",
+    "ar": "السبليت-سكرين — على طريقة فودة"
+  },
+  "summary": {
+    "en": "The main clip fills the left half, then the second clip slides in from the right with a gold divider between them — each clip keeps its own frame and its own motion.",
+    "ar": "اللقطة الأساسية بتاخد النص الشمال، وبعدها اللقطة التانية بتدخل من اليمين بخط دهبي بينهم — كل لقطة في فريمها وحركتها."
+  },
+  "when_to_use": {
+    "en": "Showing a champion beside the speaker, two angles of the same moment, or a clip answering what the narrator just said.",
+    "ar": "لما تحط بطل جنب المتحدث، أو زاويتين لنفس اللحظة، أو لقطة بترد على اللي الراوي قاله."
+  },
+  "inputs": {
+    "video": {
+      "type": "video",
+      "required": true
+    },
+    "video_b": {
+      "type": "video",
+      "required": true
+    }
+  },
+  "params": [
+    {
+      "key": "video_b",
+      "label_en": "Second clip",
+      "label_ar": "اللقطة التانية",
+      "type": "video",
+      "default": "media/portrait3.mp4"
+    },
+    {
+      "key": "gap",
+      "label_en": "Divider width (px)",
+      "label_ar": "تخن الخط الفاصل",
+      "type": "number",
+      "default": 10,
+      "min": 2,
+      "max": 40,
+      "step": 1
+    },
+    {
+      "key": "divider_color",
+      "label_en": "Divider colour",
+      "label_ar": "لون الخط",
+      "type": "color",
+      "default": "#C8A24A"
+    },
+    {
+      "key": "entry_ms",
+      "label_en": "Second clip enters at (ms)",
+      "label_ar": "دخول اللقطة التانية عند",
+      "type": "number",
+      "default": 400,
+      "min": 0,
+      "max": 3000,
+      "step": 50
+    },
+    {
+      "key": "slide_ms",
+      "label_en": "Slide time (ms)",
+      "label_ar": "زمن الدخول",
+      "type": "number",
+      "default": 450,
+      "min": 100,
+      "max": 1500,
+      "step": 50
+    }
+  ],
+  "studio_binding": {
+    "module": "Templates screen",
+    "engine": "ffmpeg",
+    "entry": "emrender.py render --template pack/split-screen",
+    "replaces": "manual split build"
+  },
+  "preview": {
+    "before": "preview/before.mp4",
+    "after": "preview/after.mp4",
+    "poster": "preview/after.jpg",
+    "source_note": {
+      "en": "Two Daboul Classic stage clips.",
+      "ar": "لقطتين من مسرح دبا كلاسيك."
+    }
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "schema": "elmohamdy.template/1",
+  "version": "1.0.0",
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p"
+  },
+  "timing": {
+    "preview_seconds": 4
+  },
+  "fonts": {
+    "arabic": [
+      "Almarai",
+      "Tajawal",
+      "Cairo"
+    ],
+    "latin": [
+      "Bebas Neue",
+      "Montserrat"
+    ]
+  },
+  "id": "arabic-captions",
+  "renderer": "arabic_captions",
+  "category": "captions",
+  "name": {
+    "en": "Arabic Kinetic Captions",
+    "ar": "الكابشن العربي المتحرك"
+  },
+  "summary": {
+    "en": "Arabic captions that read word by word as the speech goes: the full line sits faint, the spoken words come solid, and a soft plate keeps it legible over any footage.",
+    "ar": "كابشن عربي بيتقرا كلمة كلمة مع الكلام: السطر كامل باهت، والكلمات اللي اتقالت بتنوّر، وبلاطة ناعمة بتخليه مقروء على أي صورة."
+  },
+  "when_to_use": {
+    "en": "Any talking clip that needs Arabic captions in a fixed position, synced to the speech, without the text jumping around the frame.",
+    "ar": "أي كليب فيه كلام محتاج كابشن عربي في مكان ثابت ومتزامن مع الصوت، من غير ما الكلام يتنطط في الكادر."
+  },
+  "inputs": {
+    "video": {
+      "type": "video",
+      "required": true
+    },
+    "lines": {
+      "type": "timed_text",
+      "required": true
+    }
+  },
+  "params": [
+    {
+      "key": "lines",
+      "label_en": "Caption lines",
+      "label_ar": "سطور الكابشن",
+      "type": "timed_text",
+      "default": [
+        {
+          "start": 0.2,
+          "end": 2.0,
+          "text": "أنا بطل العالم في الكلاسيك فيزيك"
+        },
+        {
+          "start": 2.1,
+          "end": 3.8,
+          "text": "ومعايا فريق كامل بيدعمني"
+        }
+      ]
+    },
+    {
+      "key": "font_ar",
+      "label_en": "Arabic font",
+      "label_ar": "الخط",
+      "type": "font",
+      "default": "Almarai"
+    },
+    {
+      "key": "size",
+      "label_en": "Text size",
+      "label_ar": "حجم الخط",
+      "type": "number",
+      "default": 62,
+      "min": 28,
+      "max": 110,
+      "step": 2
+    },
+    {
+      "key": "text_color",
+      "label_en": "Text colour",
+      "label_ar": "لون الكلام",
+      "type": "color",
+      "default": "#FFFFFF"
+    },
+    {
+      "key": "accent",
+      "label_en": "Spoken-word colour",
+      "label_ar": "لون الكلمة المنطوقة",
+      "type": "color",
+      "default": "#F2C14E"
+    },
+    {
+      "key": "backing",
+      "label_en": "Plate strength",
+      "label_ar": "قوة البلاطة",
+      "type": "number",
+      "default": 0.55,
+      "min": 0,
+      "max": 0.9,
+      "step": 0.05
+    },
+    {
+      "key": "max_width",
+      "label_en": "Max line width (% of frame)",
+      "label_ar": "أقصى عرض للسطر",
+      "type": "number",
+      "default": 0.86,
+      "min": 0.4,
+      "max": 1,
+      "step": 0.02
+    },
+    {
+      "key": "pos_y",
+      "label_en": "Vertical position",
+      "label_ar": "الموضع الرأسي",
+      "type": "number",
+      "default": 0.66,
+      "min": 0.3,
+      "max": 0.9,
+      "step": 0.01
+    }
+  ],
+  "studio_binding": {
+    "module": "Templates screen",
+    "engine": "ffmpeg + Pillow",
+    "entry": "emrender.py render --template pack/arabic-captions",
+    "replaces": "burned-in caption pass",
+    "note": "lines come from the transcription (word timings)"
+  },
+  "preview": {
+    "before": "preview/before.mp4",
+    "after": "preview/after.mp4",
+    "poster": "preview/after.jpg",
+    "source_note": {
+      "en": "Timings are written for the preview clip.",
+      "ar": "التوقيتات مكتوبة لكليب المعاينة."
+    }
+  }
+}

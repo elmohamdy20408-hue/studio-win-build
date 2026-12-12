@@ -1,0 +1,175 @@
+{
+  "schema": "elmohamdy.template/1",
+  "version": "1.0.0",
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p"
+  },
+  "timing": {
+    "preview_seconds": 4
+  },
+  "fonts": {
+    "arabic": [
+      "Almarai",
+      "Tajawal",
+      "Cairo"
+    ],
+    "latin": [
+      "Bebas Neue",
+      "Montserrat"
+    ]
+  },
+  "id": "outro-card",
+  "renderer": "outro_card",
+  "category": "outro",
+  "name": {
+    "en": "Outro Card",
+    "ar": "الأوترو"
+  },
+  "summary": {
+    "en": "The closing card: logo, the name in Arabic, the Latin name, a gold rule, then the handles and the next-edition line, each line landing a beat after the one before.",
+    "ar": "كارت النهاية: اللوجو، الاسم بالعربي، الاسم اللاتيني، خط دهبي، وبعده الحسابات وسطر النسخة الجاية، كل سطر بينزل بعد اللي قبله."
+  },
+  "when_to_use": {
+    "en": "Ending a championship film, a promo or an ad — one card with the brand, the name and where to find him.",
+    "ar": "نهاية فيلم بطولة أو برومو أو إعلان — كارت واحد فيه الهوية والاسم وأين يجده المتابع."
+  },
+  "inputs": {
+    "video": {
+      "type": "video",
+      "required": true
+    },
+    "logo": {
+      "type": "image",
+      "required": false
+    }
+  },
+  "params": [
+    {
+      "key": "logo",
+      "label_en": "Logo file",
+      "label_ar": "ملف اللوجو",
+      "type": "image",
+      "default": "assets/logo_placeholder.png"
+    },
+    {
+      "key": "name_ar",
+      "label_en": "Arabic name",
+      "label_ar": "الاسم العربي",
+      "type": "text",
+      "default": "أشرف الحوفي"
+    },
+    {
+      "key": "name_en",
+      "label_en": "Latin name",
+      "label_ar": "الاسم اللاتيني",
+      "type": "text",
+      "default": "ASHRAF EL HOFY"
+    },
+    {
+      "key": "lines",
+      "label_en": "Lines (Arabic)",
+      "label_ar": "السطور",
+      "type": "list",
+      "default": [
+        "@ashraf.elhofy",
+        "www.ashrafelhofy.com",
+        "الماجد كلاسيك ٢٠٢٧"
+      ]
+    },
+    {
+      "key": "accent",
+      "label_en": "Accent colour",
+      "label_ar": "لون الأكسنت",
+      "type": "color",
+      "default": "#C8A24A"
+    },
+    {
+      "key": "veil",
+      "label_en": "Veil darkness",
+      "label_ar": "تغميق الفيل",
+      "type": "number",
+      "default": 0.6,
+      "min": 0,
+      "max": 0.95,
+      "step": 0.05
+    },
+    {
+      "key": "logo_size",
+      "label_en": "Logo size (px)",
+      "label_ar": "حجم اللوجو",
+      "type": "number",
+      "default": 300,
+      "min": 120,
+      "max": 520,
+      "step": 10
+    },
+    {
+      "key": "size_name",
+      "label_en": "Arabic name size",
+      "label_ar": "حجم الاسم",
+      "type": "number",
+      "default": 66,
+      "min": 32,
+      "max": 110,
+      "step": 2
+    },
+    {
+      "key": "size_en",
+      "label_en": "Latin size",
+      "label_ar": "حجم اللاتيني",
+      "type": "number",
+      "default": 34,
+      "min": 16,
+      "max": 60,
+      "step": 2
+    },
+    {
+      "key": "size_line",
+      "label_en": "Lines size",
+      "label_ar": "حجم السطور",
+      "type": "number",
+      "default": 30,
+      "min": 16,
+      "max": 48,
+      "step": 1
+    },
+    {
+      "key": "in_ms",
+      "label_en": "Enter time (ms)",
+      "label_ar": "زمن الدخول",
+      "type": "number",
+      "default": 700,
+      "min": 200,
+      "max": 2000,
+      "step": 50
+    },
+    {
+      "key": "pos_y",
+      "label_en": "Vertical position",
+      "label_ar": "الموضع الرأسي",
+      "type": "number",
+      "default": 0.44,
+      "min": 0.2,
+      "max": 0.75,
+      "step": 0.01
+    }
+  ],
+  "studio_binding": {
+    "module": "Templates screen",
+    "engine": "ffmpeg + Pillow",
+    "entry": "emrender.py render --template pack/outro-card",
+    "replaces": "static end card"
+  },
+  "preview": {
+    "before": "preview/before.mp4",
+    "after": "preview/after.mp4",
+    "poster": "preview/after.jpg",
+    "source_note": {
+      "en": "Lines are placeholders.",
+      "ar": "السطور بديلة."
+    }
+  }
+}

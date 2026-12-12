@@ -1,0 +1,2006 @@
+{
+  "schema": "elmohamdy.templates/1",
+  "engine": "emrender.py",
+  "templates": [
+    {
+      "schema": "elmohamdy.template/1",
+      "version": "1.0.0",
+      "output": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "pixel_format": "yuv420p"
+      },
+      "timing": {
+        "preview_seconds": 4
+      },
+      "fonts": {
+        "arabic": [
+          "Almarai",
+          "Tajawal",
+          "Cairo"
+        ],
+        "latin": [
+          "Bebas Neue",
+          "Montserrat"
+        ]
+      },
+      "id": "arabic-captions",
+      "renderer": "arabic_captions",
+      "category": "captions",
+      "name": {
+        "en": "Arabic Kinetic Captions",
+        "ar": "الكابشن العربي المتحرك"
+      },
+      "summary": {
+        "en": "Arabic captions that read word by word as the speech goes: the full line sits faint, the spoken words come solid, and a soft plate keeps it legible over any footage.",
+        "ar": "كابشن عربي بيتقرا كلمة كلمة مع الكلام: السطر كامل باهت، والكلمات اللي اتقالت بتنوّر، وبلاطة ناعمة بتخليه مقروء على أي صورة."
+      },
+      "when_to_use": {
+        "en": "Any talking clip that needs Arabic captions in a fixed position, synced to the speech, without the text jumping around the frame.",
+        "ar": "أي كليب فيه كلام محتاج كابشن عربي في مكان ثابت ومتزامن مع الصوت، من غير ما الكلام يتنطط في الكادر."
+      },
+      "inputs": {
+        "video": {
+          "type": "video",
+          "required": true
+        },
+        "lines": {
+          "type": "timed_text",
+          "required": true
+        }
+      },
+      "params": [
+        {
+          "key": "lines",
+          "label_en": "Caption lines",
+          "label_ar": "سطور الكابشن",
+          "type": "timed_text",
+          "default": [
+            {
+              "start": 0.2,
+              "end": 2.0,
+              "text": "أنا بطل العالم في الكلاسيك فيزيك"
+            },
+            {
+              "start": 2.1,
+              "end": 3.8,
+              "text": "ومعايا فريق كامل بيدعمني"
+            }
+          ]
+        },
+        {
+          "key": "font_ar",
+          "label_en": "Arabic font",
+          "label_ar": "الخط",
+          "type": "font",
+          "default": "Almarai"
+        },
+        {
+          "key": "size",
+          "label_en": "Text size",
+          "label_ar": "حجم الخط",
+          "type": "number",
+          "default": 62,
+          "min": 28,
+          "max": 110,
+          "step": 2
+        },
+        {
+          "key": "text_color",
+          "label_en": "Text colour",
+          "label_ar": "لون الكلام",
+          "type": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "key": "accent",
+          "label_en": "Spoken-word colour",
+          "label_ar": "لون الكلمة المنطوقة",
+          "type": "color",
+          "default": "#F2C14E"
+        },
+        {
+          "key": "backing",
+          "label_en": "Plate strength",
+          "label_ar": "قوة البلاطة",
+          "type": "number",
+          "default": 0.55,
+          "min": 0,
+          "max": 0.9,
+          "step": 0.05
+        },
+        {
+          "key": "max_width",
+          "label_en": "Max line width (% of frame)",
+          "label_ar": "أقصى عرض للسطر",
+          "type": "number",
+          "default": 0.86,
+          "min": 0.4,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "pos_y",
+          "label_en": "Vertical position",
+          "label_ar": "الموضع الرأسي",
+          "type": "number",
+          "default": 0.66,
+          "min": 0.3,
+          "max": 0.9,
+          "step": 0.01
+        }
+      ],
+      "studio_binding": {
+        "module": "Templates screen",
+        "engine": "ffmpeg + Pillow",
+        "entry": "emrender.py render --template pack/arabic-captions",
+        "replaces": "burned-in caption pass",
+        "note": "lines come from the transcription (word timings)"
+      },
+      "preview": {
+        "before": "preview/before.mp4",
+        "after": "preview/after.mp4",
+        "poster": "preview/after.jpg",
+        "source_note": {
+          "en": "Timings are written for the preview clip.",
+          "ar": "التوقيتات مكتوبة لكليب المعاينة."
+        }
+      }
+    },
+    {
+      "schema": "elmohamdy.template/1",
+      "id": "bilingual-title",
+      "version": "1.0.0",
+      "renderer": "bilingual_title",
+      "category": "title",
+      "name": {
+        "en": "Bilingual Title — Arabic + Latin",
+        "ar": "تايتل عربي/إنجليزي"
+      },
+      "summary": {
+        "en": "The Arabic display line rises out of a soft mask, a gold rule grows from the centre, then the Latin line settles in with its letter spacing closing up. Optional soft plate behind the type so it never merges with the footage.",
+        "ar": "السطر العربي بيطلع من ماسك ناعم، وبعده خط دهبي بيتمد من النص، وبعده السطر اللاتيني بيستقر ومسافة حروفه بتقفل. وفي بلاطة غامقة اختيارية ورا الكلام عشان ما يدوبش في الصورة."
+      },
+      "when_to_use": {
+        "en": "Championship names in official English with the year, the hook line, a chapter card, or any place a statement needs to read in both Arabic and English.",
+        "ar": "أسماء البطولات بالإنجليزي الرسمي مع السنة، أو سطر الهوك، أو كارت فصل، أو أي مكان محتاج الكلام فيه يبان بالعربي والإنجليزي."
+      },
+      "built_from": {
+        "job": "Daboul film + Al-Majed Classic titles",
+        "note": {
+          "en": "One line at a time, one idea per title, never a stack of big titles — the rule Mahmoud set when too much text wrecked a cut.",
+          "ar": "سطر واحد كل مرة، فكرة واحدة في التايتل، وممنوع كذا عنوان كبير فوق بعض — دي القاعدة اللي محمود حددها لما الكلام الكتير بوّظ فيديو."
+        }
+      },
+      "inputs": {
+        "video": {
+          "type": "video",
+          "required": true
+        }
+      },
+      "output": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "pixel_format": "yuv420p"
+      },
+      "timing": {
+        "preview_seconds": 4,
+        "in_ms": 700,
+        "out_ms": 420
+      },
+      "fonts": {
+        "arabic": [
+          "Almarai",
+          "Tajawal",
+          "Cairo"
+        ],
+        "latin": [
+          "Bebas Neue",
+          "Montserrat"
+        ]
+      },
+      "layers": [
+        {
+          "order": 1,
+          "name": "backing",
+          "op": "soft dark plate (optional)"
+        },
+        {
+          "order": 2,
+          "name": "text_ar",
+          "op": "mask-rise reveal, RTL"
+        },
+        {
+          "order": 3,
+          "name": "rule",
+          "op": "gold line growing from centre"
+        },
+        {
+          "order": 4,
+          "name": "text_en",
+          "op": "letterspaced caps, spacing collapses in"
+        }
+      ],
+      "params": [
+        {
+          "key": "text_ar",
+          "label_en": "Arabic line",
+          "label_ar": "السطر العربي",
+          "type": "text",
+          "default": "بطل العالم"
+        },
+        {
+          "key": "text_en",
+          "label_en": "Latin line",
+          "label_ar": "السطر اللاتيني",
+          "type": "text",
+          "default": "WORLD CHAMPION"
+        },
+        {
+          "key": "accent",
+          "label_en": "Accent colour",
+          "label_ar": "لون الأكسنت",
+          "type": "color",
+          "default": "#C8A24A"
+        },
+        {
+          "key": "text_color",
+          "label_en": "Arabic text colour",
+          "label_ar": "لون الكلام العربي",
+          "type": "color",
+          "default": "#F6F0E4"
+        },
+        {
+          "key": "size_ar",
+          "label_en": "Arabic size",
+          "label_ar": "حجم العربي",
+          "type": "number",
+          "default": 104,
+          "min": 40,
+          "max": 180,
+          "step": 2
+        },
+        {
+          "key": "size_en",
+          "label_en": "Latin size",
+          "label_ar": "حجم اللاتيني",
+          "type": "number",
+          "default": 46,
+          "min": 20,
+          "max": 90,
+          "step": 2
+        },
+        {
+          "key": "tracking_en",
+          "label_en": "Latin letter spacing",
+          "label_ar": "مسافة حروف اللاتيني",
+          "type": "number",
+          "default": 10,
+          "min": 0,
+          "max": 30,
+          "step": 1
+        },
+        {
+          "key": "font_ar",
+          "label_en": "Arabic font",
+          "label_ar": "الخط العربي",
+          "type": "font",
+          "default": "Almarai"
+        },
+        {
+          "key": "font_en",
+          "label_en": "Latin font",
+          "label_ar": "الخط اللاتيني",
+          "type": "font",
+          "default": "Bebas Neue"
+        },
+        {
+          "key": "rule",
+          "label_en": "Gold rule",
+          "label_ar": "الخط الدهبي",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "key": "rule_width",
+          "label_en": "Rule width (px)",
+          "label_ar": "عرض الخط (بكسل)",
+          "type": "number",
+          "default": 190,
+          "min": 0,
+          "max": 600,
+          "step": 10
+        },
+        {
+          "key": "backing",
+          "label_en": "Backing plate",
+          "label_ar": "قوة البلاطة (يدوي)",
+          "type": "number",
+          "default": 0.0,
+          "min": 0,
+          "max": 0.9,
+          "step": 0.05
+        },
+        {
+          "key": "backing_color",
+          "label_en": "Backing colour",
+          "label_ar": "لون البلاطة",
+          "type": "color",
+          "default": "#0B0A08"
+        },
+        {
+          "key": "pos_y",
+          "label_en": "Vertical position",
+          "label_ar": "الموضع الرأسي",
+          "type": "number",
+          "default": 0.34,
+          "min": 0.15,
+          "max": 0.85,
+          "step": 0.01
+        },
+        {
+          "key": "in_ms",
+          "label_en": "Enter time (ms)",
+          "label_ar": "زمن الدخول (ملي ثانية)",
+          "type": "number",
+          "default": 700,
+          "min": 100,
+          "max": 2500,
+          "step": 20
+        },
+        {
+          "key": "out_ms",
+          "label_en": "Exit time (ms)",
+          "label_ar": "زمن الخروج (ملي ثانية)",
+          "type": "number",
+          "default": 420,
+          "min": 0,
+          "max": 2000,
+          "step": 20
+        },
+        {
+          "key": "ease",
+          "label_en": "Easing",
+          "label_ar": "نوع الحركة",
+          "type": "enum",
+          "default": "outExpo",
+          "values": [
+            "linear",
+            "outCubic",
+            "inOutCubic",
+            "outQuint",
+            "inOutSine",
+            "outExpo"
+          ]
+        },
+        {
+          "key": "auto_backing",
+          "label_en": "Auto dark plate on busy backgrounds",
+          "label_ar": "بلاطة غامقة تلقائية لما الخلفية مليانة كلام",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "key": "busy_threshold",
+          "label_en": "Busyness threshold",
+          "label_ar": "حد الازدحام",
+          "type": "number",
+          "default": 18,
+          "min": 5,
+          "max": 60,
+          "step": 1
+        },
+        {
+          "key": "auto_backing_max",
+          "label_en": "Max auto plate",
+          "label_ar": "أقصى قوة للبلاطة التلقائية",
+          "type": "number",
+          "default": 0.6,
+          "min": 0.1,
+          "max": 0.9,
+          "step": 0.05
+        }
+      ],
+      "studio_binding": {
+        "module": "Templates screen",
+        "engine": "ffmpeg + Pillow",
+        "entry": "emrender.py render --template pack/bilingual-title",
+        "applies_to": [
+          "championship name",
+          "hook",
+          "chapter card",
+          "next-year teaser"
+        ],
+        "replaces": "static title PNG dropped on the timeline"
+      },
+      "preview": {
+        "before": "preview/before.mp4",
+        "after": "preview/after.mp4",
+        "poster": "preview/after.jpg",
+        "source_note": {
+          "en": "Daboul Classic stage footage, 4 s at 720x1280.",
+          "ar": "كادر مسرح دبا كلاسيك، 4 ثانية على 720×1280."
+        }
+      }
+    },
+    {
+      "schema": "elmohamdy.template/1",
+      "version": "1.0.0",
+      "output": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "pixel_format": "yuv420p"
+      },
+      "timing": {
+        "preview_seconds": 4
+      },
+      "fonts": {
+        "arabic": [
+          "Almarai",
+          "Tajawal",
+          "Cairo"
+        ],
+        "latin": [
+          "Bebas Neue",
+          "Montserrat"
+        ]
+      },
+      "id": "card-3d",
+      "renderer": "card_3d",
+      "category": "card",
+      "name": {
+        "en": "3D Card",
+        "ar": "الكارت 3D"
+      },
+      "summary": {
+        "en": "A card with the photo on top and the name under it, tilted in perspective and settling flat as it lands, with a real drop shadow under it.",
+        "ar": "كارت فوقه الصورة وتحتها الاسم، مايل بمنظور وبيستوي وهو بينزل، وله ظل حقيقي تحته."
+      },
+      "when_to_use": {
+        "en": "A heavier card than the round one: presenting a champion, a sponsor or a product with depth, for the moment the name is spoken.",
+        "ar": "كارت أتقل من الدايرة: تقديم بطل أو راعي أو منتج بعمق، في اللحظة اللي الاسم فيها بيتقال."
+      },
+      "inputs": {
+        "video": {
+          "type": "video",
+          "required": true
+        },
+        "photo": {
+          "type": "image",
+          "required": true
+        }
+      },
+      "params": [
+        {
+          "key": "photo",
+          "label_en": "Photo file",
+          "label_ar": "ملف الصورة",
+          "type": "image",
+          "default": "pack/character-card/portrait.png"
+        },
+        {
+          "key": "text_ar",
+          "label_en": "Arabic name",
+          "label_ar": "الاسم العربي",
+          "type": "text",
+          "default": "اسم البطل"
+        },
+        {
+          "key": "text_en",
+          "label_en": "Latin name",
+          "label_ar": "الاسم اللاتيني",
+          "type": "text",
+          "default": "ATHLETE NAME"
+        },
+        {
+          "key": "accent",
+          "label_en": "Accent colour",
+          "label_ar": "لون الأكسنت",
+          "type": "color",
+          "default": "#C8A24A"
+        },
+        {
+          "key": "panel_color",
+          "label_en": "Card colour",
+          "label_ar": "لون الكارت",
+          "type": "color",
+          "default": "#12100D"
+        },
+        {
+          "key": "panel_alpha",
+          "label_en": "Card opacity",
+          "label_ar": "شفافية الكارت",
+          "type": "number",
+          "default": 0.92,
+          "min": 0.3,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "card_width",
+          "label_en": "Card width (px)",
+          "label_ar": "عرض الكارت",
+          "type": "number",
+          "default": 720,
+          "min": 420,
+          "max": 980,
+          "step": 10
+        },
+        {
+          "key": "card_height",
+          "label_en": "Card height (px)",
+          "label_ar": "طول الكارت",
+          "type": "number",
+          "default": 440,
+          "min": 260,
+          "max": 620,
+          "step": 10
+        },
+        {
+          "key": "size_ar",
+          "label_en": "Arabic size",
+          "label_ar": "حجم العربي",
+          "type": "number",
+          "default": 52,
+          "min": 24,
+          "max": 90,
+          "step": 2
+        },
+        {
+          "key": "size_en",
+          "label_en": "Latin size",
+          "label_ar": "حجم اللاتيني",
+          "type": "number",
+          "default": 30,
+          "min": 14,
+          "max": 60,
+          "step": 1
+        },
+        {
+          "key": "tilt",
+          "label_en": "Tilt on entry (deg)",
+          "label_ar": "ميل الدخول",
+          "type": "number",
+          "default": 16,
+          "min": 0,
+          "max": 40,
+          "step": 1
+        },
+        {
+          "key": "dim",
+          "label_en": "Footage dimming",
+          "label_ar": "تغميق اللقطة",
+          "type": "number",
+          "default": 0.55,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "in_ms",
+          "label_en": "Enter time (ms)",
+          "label_ar": "زمن الدخول",
+          "type": "number",
+          "default": 800,
+          "min": 200,
+          "max": 2000,
+          "step": 50
+        },
+        {
+          "key": "pos_y",
+          "label_en": "Vertical position",
+          "label_ar": "الموضع الرأسي",
+          "type": "number",
+          "default": 0.5,
+          "min": 0.2,
+          "max": 0.8,
+          "step": 0.01
+        }
+      ],
+      "studio_binding": {
+        "module": "Templates screen",
+        "engine": "ffmpeg + Pillow",
+        "entry": "emrender.py render --template pack/card-3d",
+        "replaces": "2.5D depth card prototype"
+      },
+      "preview": {
+        "before": "preview/before.mp4",
+        "after": "preview/after.mp4",
+        "poster": "preview/after.jpg",
+        "source_note": {
+          "en": "Placeholder photo and name.",
+          "ar": "صورة واسم بديلين."
+        }
+      }
+    },
+    {
+      "schema": "elmohamdy.template/1",
+      "id": "character-card",
+      "version": "1.0.0",
+      "renderer": "character_card",
+      "category": "card",
+      "name": {
+        "en": "Character Card — Round Photo",
+        "ar": "كارت الشخصية — صورة دايرة"
+      },
+      "summary": {
+        "en": "A dark card that rises over the footage: the person's photo in a gold-ringed circle, the Arabic name in a display face, the Latin name in caps under it, a gold divider, then the title. Animates in and out on its own.",
+        "ar": "كارت غامق يطلع فوق اللقطة: صورة الشخص في دايرة بإطار دهبي، الاسم بالعربي بخط عريض، وتحته الاسم باللاتيني كابيتال، وخط دهبي فاصل، وبعده اللقب. بيدخل ويخرج بحركته لوحده."
+      },
+      "when_to_use": {
+        "en": "When a champion, coach, organiser or speaker is named on screen — the pop-up card with photo and titles that the Al-Majed and Daboul videos use whenever a name is mentioned.",
+        "ar": "لما يتذكر اسم بطل أو كوتش أو منظم أو متحدث على الشاشة — كارت بوب-أب بالصورة والألقاب زي اللي في فيديوهات الماجد ودبا لما يتقال اسم حد."
+      },
+      "built_from": {
+        "job": "Al-Majed Classic promo (pop-up card) + Daboul film (character card)",
+        "note": {
+          "en": "Placeholder name in the preview on purpose: the client's spellings for the athletes are not confirmed, and a wrong name on a card is a rejected delivery.",
+          "ar": "الاسم في المعاينة بديل بشكل مقصود: تهجئة الأسماء من العميل مش متأكدة، والاسم الغلط على كارت = تسليم مرفوض."
+        }
+      },
+      "inputs": {
+        "video": {
+          "type": "video",
+          "required": true
+        },
+        "photo": {
+          "type": "image",
+          "required": true,
+          "note": "any photo; cropped to the circle by focus_x/focus_y/zoom"
+        }
+      },
+      "output": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "pixel_format": "yuv420p"
+      },
+      "timing": {
+        "preview_seconds": 4,
+        "in_ms": 520,
+        "out_ms": 380
+      },
+      "fonts": {
+        "arabic": [
+          "Almarai",
+          "Tajawal",
+          "Cairo"
+        ],
+        "latin": [
+          "Bebas Neue",
+          "Montserrat"
+        ]
+      },
+      "layers": [
+        {
+          "order": 1,
+          "name": "shadow",
+          "op": "blurred black plate"
+        },
+        {
+          "order": 2,
+          "name": "panel",
+          "op": "rounded dark panel + gold hairline"
+        },
+        {
+          "order": 3,
+          "name": "photo",
+          "op": "cover-crop + circle mask + gold ring"
+        },
+        {
+          "order": 4,
+          "name": "text",
+          "op": "name_ar (RTL) / name_en / divider / title_ar"
+        }
+      ],
+      "params": [
+        {
+          "key": "photo",
+          "label_en": "Photo file",
+          "label_ar": "ملف الصورة",
+          "type": "image",
+          "default": "portrait.png"
+        },
+        {
+          "key": "focus_x",
+          "label_en": "Photo focus X",
+          "label_ar": "تركيز الصورة أفقياً",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "focus_y",
+          "label_en": "Photo focus Y",
+          "label_ar": "تركيز الصورة رأسياً",
+          "type": "number",
+          "default": 0.42,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "zoom",
+          "label_en": "Photo zoom",
+          "label_ar": "تكبير الصورة",
+          "type": "number",
+          "default": 1.0,
+          "min": 0.8,
+          "max": 2.0,
+          "step": 0.02
+        },
+        {
+          "key": "name_ar",
+          "label_en": "Arabic name",
+          "label_ar": "الاسم بالعربي",
+          "type": "text",
+          "default": "اسم البطل"
+        },
+        {
+          "key": "name_en",
+          "label_en": "Latin name",
+          "label_ar": "الاسم باللاتيني",
+          "type": "text",
+          "default": "ATHLETE NAME"
+        },
+        {
+          "key": "title_ar",
+          "label_en": "Title / honour",
+          "label_ar": "اللقب",
+          "type": "text",
+          "default": "بطل الكلاسيك فيزيك"
+        },
+        {
+          "key": "accent",
+          "label_en": "Accent colour",
+          "label_ar": "لون الأكسنت",
+          "type": "color",
+          "default": "#C8A24A"
+        },
+        {
+          "key": "text_color",
+          "label_en": "Name colour",
+          "label_ar": "لون الاسم",
+          "type": "color",
+          "default": "#F5EFE3"
+        },
+        {
+          "key": "muted_color",
+          "label_en": "Title colour",
+          "label_ar": "لون اللقب",
+          "type": "color",
+          "default": "#C9BFAC"
+        },
+        {
+          "key": "panel_color",
+          "label_en": "Panel colour",
+          "label_ar": "لون الكارت",
+          "type": "color",
+          "default": "#100E0B"
+        },
+        {
+          "key": "panel_alpha",
+          "label_en": "Panel opacity",
+          "label_ar": "شفافية الكارت",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "panel_radius",
+          "label_en": "Panel corner radius",
+          "label_ar": "استدارة الكارت",
+          "type": "number",
+          "default": 26,
+          "min": 0,
+          "max": 60,
+          "step": 2
+        },
+        {
+          "key": "card_width",
+          "label_en": "Card width (px)",
+          "label_ar": "عرض الكارت (بكسل)",
+          "type": "number",
+          "default": 860,
+          "min": 500,
+          "max": 1000,
+          "step": 10
+        },
+        {
+          "key": "card_height",
+          "label_en": "Card height (px)",
+          "label_ar": "طول الكارت (بكسل)",
+          "type": "number",
+          "default": 330,
+          "min": 200,
+          "max": 600,
+          "step": 10
+        },
+        {
+          "key": "circle_size",
+          "label_en": "Photo circle (px)",
+          "label_ar": "قطر الدايرة (بكسل)",
+          "type": "number",
+          "default": 230,
+          "min": 120,
+          "max": 360,
+          "step": 5
+        },
+        {
+          "key": "ring_width",
+          "label_en": "Gold ring width",
+          "label_ar": "تخن الإطار الدهبي",
+          "type": "number",
+          "default": 4,
+          "min": 1,
+          "max": 12,
+          "step": 1
+        },
+        {
+          "key": "size_name_ar",
+          "label_en": "Arabic name size",
+          "label_ar": "حجم الاسم العربي",
+          "type": "number",
+          "default": 78,
+          "min": 28,
+          "max": 90,
+          "step": 2
+        },
+        {
+          "key": "size_name_en",
+          "label_en": "Latin name size",
+          "label_ar": "حجم الاسم اللاتيني",
+          "type": "number",
+          "default": 40,
+          "min": 18,
+          "max": 60,
+          "step": 1
+        },
+        {
+          "key": "size_title_ar",
+          "label_en": "Title size",
+          "label_ar": "حجم اللقب",
+          "type": "number",
+          "default": 32,
+          "min": 18,
+          "max": 52,
+          "step": 1
+        },
+        {
+          "key": "font_ar",
+          "label_en": "Arabic font",
+          "label_ar": "الخط العربي",
+          "type": "font",
+          "default": "Almarai"
+        },
+        {
+          "key": "font_en",
+          "label_en": "Latin font",
+          "label_ar": "الخط اللاتيني",
+          "type": "font",
+          "default": "Bebas Neue"
+        },
+        {
+          "key": "divider",
+          "label_en": "Gold divider",
+          "label_ar": "الخط الفاصل",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "key": "pos_y",
+          "label_en": "Vertical position",
+          "label_ar": "الموضع الرأسي",
+          "type": "number",
+          "default": 0.66,
+          "min": 0.2,
+          "max": 0.85,
+          "step": 0.01
+        },
+        {
+          "key": "in_ms",
+          "label_en": "Enter time (ms)",
+          "label_ar": "زمن الدخول (ملي ثانية)",
+          "type": "number",
+          "default": 520,
+          "min": 0,
+          "max": 2000,
+          "step": 20
+        },
+        {
+          "key": "out_ms",
+          "label_en": "Exit time (ms)",
+          "label_ar": "زمن الخروج (ملي ثانية)",
+          "type": "number",
+          "default": 380,
+          "min": 0,
+          "max": 2000,
+          "step": 20
+        },
+        {
+          "key": "ease",
+          "label_en": "Easing",
+          "label_ar": "نوع الحركة",
+          "type": "enum",
+          "default": "outExpo",
+          "values": [
+            "linear",
+            "outCubic",
+            "inOutCubic",
+            "outQuint",
+            "inOutSine",
+            "outExpo"
+          ]
+        },
+        {
+          "key": "panel_border",
+          "label_en": "Gold hairline width",
+          "label_ar": "تخن الهايرلاين الدهبي",
+          "type": "number",
+          "default": 1.5,
+          "min": 0.5,
+          "max": 6,
+          "step": 0.5
+        },
+        {
+          "key": "panel_border_alpha",
+          "label_en": "Gold hairline strength",
+          "label_ar": "قوة الهايرلاين",
+          "type": "number",
+          "default": 0.85,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "studio_binding": {
+        "module": "Templates screen",
+        "engine": "ffmpeg + Pillow",
+        "entry": "emrender.py render --template pack/character-card",
+        "applies_to": [
+          "champion named on screen",
+          "coach",
+          "organiser",
+          "speaker"
+        ],
+        "replaces": "hand-built pop-up card in the Al-Majed and Daboul films"
+      },
+      "preview": {
+        "before": "preview/before.mp4",
+        "after": "preview/after.mp4",
+        "poster": "preview/after.jpg",
+        "source_note": {
+          "en": "Daboul Classic stage footage; the photo is a placeholder from the client's IFBB photo set and the name is deliberately generic.",
+          "ar": "كادر مسرح دبا كلاسيك؛ الصورة بديل من صور العميل IFBB والاسم متعمد إنه عام."
+        }
+      },
+      "variants": [
+        {
+          "id": "center",
+          "name_ar": "في النص",
+          "name_en": "Centered",
+          "preset": "presets/center.json"
+        },
+        {
+          "id": "lower-third",
+          "name_ar": "في التلت السفلي",
+          "name_en": "Lower third",
+          "preset": "presets/lower-third.json"
+        }
+      ]
+    },
+    {
+      "schema": "elmohamdy.template/1",
+      "version": "1.0.0",
+      "output": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "pixel_format": "yuv420p"
+      },
+      "timing": {
+        "preview_seconds": 4
+      },
+      "fonts": {
+        "arabic": [
+          "Almarai",
+          "Tajawal",
+          "Cairo"
+        ],
+        "latin": [
+          "Bebas Neue",
+          "Montserrat"
+        ]
+      },
+      "id": "clone-glitch",
+      "renderer": "clone_glitch",
+      "category": "effect",
+      "name": {
+        "en": "Clone + Glitch Shot",
+        "ar": "الكلون + الجليتش"
+      },
+      "summary": {
+        "en": "The Naruto-style shadow clone: two offset copies of the shot peel off the subject while an RGB split and grain run over the frame, so one athlete becomes three for a beat.",
+        "ar": "كلون ناروتو: نسختين مزاحتين من اللقطة بيطلعوا من جسم اللاعب مع RGB سبليت وجراين على الكادر، فيبقى اللاعب واحد تلاتة للّحظة."
+      },
+      "when_to_use": {
+        "en": "Signature effect on chosen shots only — the posing beat, the impact, the line he repeats. Never on the whole video.",
+        "ar": "إيفكت مميز على لقطات مختارة بس — وقفة البوز، لحظة الانفجار، الجملة اللي بيتكرر. ممنوع على الفيديو كله."
+      },
+      "inputs": {
+        "video": {
+          "type": "video",
+          "required": true
+        }
+      },
+      "params": [
+        {
+          "key": "offset",
+          "label_en": "Clone offset (px)",
+          "label_ar": "إزاحة الكلون",
+          "type": "number",
+          "default": 120,
+          "min": 20,
+          "max": 320,
+          "step": 5
+        },
+        {
+          "key": "opacity",
+          "label_en": "Clone opacity",
+          "label_ar": "شفافية الكلون",
+          "type": "number",
+          "default": 0.55,
+          "min": 0.1,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "rgb_shift",
+          "label_en": "RGB split",
+          "label_ar": "تقسيم الألوان",
+          "type": "number",
+          "default": 6,
+          "min": 0,
+          "max": 30,
+          "step": 1
+        },
+        {
+          "key": "grain",
+          "label_en": "Grain",
+          "label_ar": "الجراين",
+          "type": "number",
+          "default": 6,
+          "min": 0,
+          "max": 30,
+          "step": 1
+        },
+        {
+          "key": "pop_ms",
+          "label_en": "Pop time (ms)",
+          "label_ar": "زمن الظهور",
+          "type": "number",
+          "default": 220,
+          "min": 0,
+          "max": 900,
+          "step": 10
+        }
+      ],
+      "studio_binding": {
+        "module": "Templates screen",
+        "engine": "ffmpeg",
+        "entry": "emrender.py render --template pack/clone-glitch",
+        "replaces": "the v3-v5 clone builds on the Al-Majed reel"
+      },
+      "preview": {
+        "before": "preview/before.mp4",
+        "after": "preview/after.mp4",
+        "poster": "preview/after.jpg",
+        "source_note": {
+          "en": "Daboul Classic stage clip.",
+          "ar": "لقطة من مسرح دبا كلاسيك."
+        }
+      }
+    },
+    {
+      "schema": "elmohamdy.template/1",
+      "id": "daboul-golden-frame",
+      "version": "1.0.0",
+      "renderer": "golden_frame",
+      "category": "frame",
+      "name": {
+        "en": "Golden Frame + Blur Fill",
+        "ar": "الإطار الدهبي + البلور فيل"
+      },
+      "summary": {
+        "en": "Puts a horizontal or off-ratio clip inside a vertical 1080x1920 frame: the clip itself, blurred and darkened, fills the screen behind it, and the sharp clip sits inside a thin gold border. No black bars, no crop of the subject.",
+        "ar": "ياخد أي لقطة أفقية أو مقاسها مش 1080×1920 ويحطها جوه فريم رأسي: نفس اللقطة مبلّرة ومغمّقة تملأ الشاشة من ورا، واللقطة الحادة جوه إطار دهبي رفيع. مفيش بارات سودة، ومفيش قص للشخص. القص بيتوسّط على الشخص لوحده (auto_center) عشان الجسم الكامل ما يتقصش لو واقف على جنب."
+      },
+      "when_to_use": {
+        "en": "Every horizontal interview, TV clip, stage wide or downloaded championship footage that lands in a vertical film. This is the fix for the empty bars above and below landscape shots.",
+        "ar": "أي إنترفيو أفقي، أو لقطة تلفزيون، أو كادر مسرح واسع، أو فيديو محمّل من بطولة بيتحط في فيلم رأسي. ده الحل بتاع البارات الفاضية فوق وتحت اللقطات الأفقية."
+      },
+      "built_from": {
+        "job": "Michael Daboul film (Daboul Classic) — v8b review",
+        "skill": "blur-fill + gold frame",
+        "note": {
+          "en": "The exact treatment Mahmoud asked for on 11 Dec 2026 after the bars were flagged: blurred self behind, sharp clip inside the golden frame.",
+          "ar": "نفس المعالجة اللي محمود طلبها 11 ديسمبر 2026 بعد ما اتقال إن فيه بارات فاضية: اللقطة نفسها مبلّرة ورا، والحادة جوه الإطار الدهبي."
+        }
+      },
+      "inputs": {
+        "video": {
+          "type": "video",
+          "required": true,
+          "note": "any aspect ratio; 16:9 and 4:3 are the normal cases"
+        }
+      },
+      "output": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "pixel_format": "yuv420p"
+      },
+      "timing": {
+        "preview_seconds": 4
+      },
+      "fonts": {
+        "arabic": [
+          "Almarai",
+          "Tajawal",
+          "Cairo"
+        ],
+        "latin": [
+          "Bebas Neue",
+          "Montserrat"
+        ]
+      },
+      "layers": [
+        {
+          "order": 1,
+          "name": "bg",
+          "op": "scale-cover + gblur + dim",
+          "desc_ar": "خلفية مبلّرة من نفس اللقطة"
+        },
+        {
+          "order": 2,
+          "name": "clip",
+          "op": "scale-to-width + rounded mask",
+          "desc_ar": "اللقطة الحادة جوه الفريم"
+        },
+        {
+          "order": 3,
+          "name": "frame",
+          "op": "gold stroke + glow + inner hairline",
+          "desc_ar": "الإطار الدهبي + الهايرلاين"
+        },
+        {
+          "order": 4,
+          "name": "vignette",
+          "op": "radial darkening",
+          "desc_ar": "تغميق الأطراف"
+        }
+      ],
+      "params": [
+        {
+          "key": "frame_color",
+          "label_en": "Frame colour",
+          "label_ar": "لون الإطار",
+          "type": "color",
+          "default": "#C8A24A"
+        },
+        {
+          "key": "clip_aspect",
+          "label_en": "Sharp window aspect (w/h)",
+          "label_ar": "نسبة نافذة اللقطة (عرض/طول)",
+          "type": "number",
+          "default": 0.8,
+          "min": 0.5,
+          "max": 1.78,
+          "step": 0.01
+        },
+        {
+          "key": "auto_center",
+          "label_en": "Auto subject centering",
+          "label_ar": "توسيط القص على الشخص تلقائياً",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "key": "clip_height_ratio",
+          "label_en": "Clip height (% of frame)",
+          "label_ar": "طول اللقطة (٪ من الكادر)",
+          "type": "number",
+          "default": 0.65,
+          "min": 0.3,
+          "max": 0.9,
+          "step": 0.01
+        },
+        {
+          "key": "frame_width",
+          "label_en": "Frame thickness (px)",
+          "label_ar": "تخن الإطار (بكسل)",
+          "type": "number",
+          "default": 6,
+          "min": 1,
+          "max": 30,
+          "step": 1
+        },
+        {
+          "key": "frame_inset",
+          "label_en": "Margin from screen edge (px)",
+          "label_ar": "الهامش من حرف الشاشة (بكسل)",
+          "type": "number",
+          "default": 44,
+          "min": 0,
+          "max": 220,
+          "step": 2
+        },
+        {
+          "key": "corner_radius",
+          "label_en": "Corner radius (px)",
+          "label_ar": "استدارة الأركان (بكسل)",
+          "type": "number",
+          "default": 18,
+          "min": 0,
+          "max": 80,
+          "step": 2
+        },
+        {
+          "key": "glow",
+          "label_en": "Outer glow",
+          "label_ar": "توهج خارجي",
+          "type": "number",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "inner_line",
+          "label_en": "Inner hairline",
+          "label_ar": "خط داخلي رفيع",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "key": "inner_line_color",
+          "label_en": "Hairline colour",
+          "label_ar": "لون الخط الداخلي",
+          "type": "color",
+          "default": "#F6EEDC"
+        },
+        {
+          "key": "inner_line_gap",
+          "label_en": "Hairline gap (px)",
+          "label_ar": "مسافة الخط الداخلي (بكسل)",
+          "type": "number",
+          "default": 12,
+          "min": 2,
+          "max": 40,
+          "step": 1
+        },
+        {
+          "key": "blur_sigma",
+          "label_en": "Background blur",
+          "label_ar": "قوة البلور",
+          "type": "number",
+          "default": 46,
+          "min": 0,
+          "max": 120,
+          "step": 2
+        },
+        {
+          "key": "dim",
+          "label_en": "Background darkening",
+          "label_ar": "تغميق الخلفية",
+          "type": "number",
+          "default": 0.55,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "bg_saturation",
+          "label_en": "Background saturation",
+          "label_ar": "تشبع الخلفية",
+          "type": "number",
+          "default": 1.06,
+          "min": 0.6,
+          "max": 1.6,
+          "step": 0.02
+        },
+        {
+          "key": "pos_y",
+          "label_en": "Vertical position",
+          "label_ar": "الموضع الرأسي",
+          "type": "number",
+          "default": 0.44,
+          "min": 0.2,
+          "max": 0.8,
+          "step": 0.01
+        },
+        {
+          "key": "vignette",
+          "label_en": "Vignette",
+          "label_ar": "تغميق الأطراف",
+          "type": "number",
+          "default": 0.35,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "grain",
+          "label_en": "Film grain on the fill",
+          "label_ar": "جراين على الخلفية",
+          "type": "number",
+          "default": 10,
+          "min": 0,
+          "max": 40,
+          "step": 1
+        }
+      ],
+      "studio_binding": {
+        "module": "Templates screen",
+        "engine": "ffmpeg",
+        "entry": "emrender.py render --template pack/daboul-golden-frame",
+        "applies_to": [
+          "any clip",
+          "interview",
+          "stage wide",
+          "downloaded footage"
+        ],
+        "replaces": "manual blur-fill + gold border build"
+      },
+      "preview": {
+        "before": "preview/before.mp4",
+        "after": "preview/after.mp4",
+        "poster": "preview/after.jpg",
+        "source_note": {
+          "en": "16:9 crop of Daboul Classic stage footage (d2_09_flexers_group_finale.mp4), rendered 4 s at 720x1280.",
+          "ar": "قص 16:9 من كادر مسرح دبا كلاسيك (d2_09_flexers_group_finale.mp4)، 4 ثانية على 720×1280."
+        }
+      }
+    },
+    {
+      "schema": "elmohamdy.template/1",
+      "version": "1.0.0",
+      "output": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "pixel_format": "yuv420p"
+      },
+      "timing": {
+        "preview_seconds": 4
+      },
+      "fonts": {
+        "arabic": [
+          "Almarai",
+          "Tajawal",
+          "Cairo"
+        ],
+        "latin": [
+          "Bebas Neue",
+          "Montserrat"
+        ]
+      },
+      "id": "logo-intro",
+      "renderer": "logo_intro",
+      "category": "intro",
+      "name": {
+        "en": "Quick Logo Intro",
+        "ar": "الإنترو السريع — لوجو"
+      },
+      "summary": {
+        "en": "A 2-3 s opener: the footage dims behind a veil, the logo scales in with a gold glow, the Arabic line and the Latin line come under it, and a light sweep crosses the frame once.",
+        "ar": "افتتاحية ٢-٣ ثواني: اللقطة بتغمق ورا فيل، اللوجو بيكبر بتوهج دهبي، السطر العربي واللاتيني بيطلعوا تحته، ولمعة ضوء بتعدي على الكادر مرة واحدة."
+      },
+      "when_to_use": {
+        "en": "The 4-s logo opener Ashraf's videos start with, or any clip that needs a branded first two seconds.",
+        "ar": "افتتاحية اللوجو اللي فيديوهات أشرف بتبدأ بيها، أو أي لقطة محتاجة أول ثانيتين بهوية."
+      },
+      "inputs": {
+        "video": {
+          "type": "video",
+          "required": true
+        },
+        "logo": {
+          "type": "image",
+          "required": true
+        }
+      },
+      "params": [
+        {
+          "key": "logo",
+          "label_en": "Logo file",
+          "label_ar": "ملف اللوجو",
+          "type": "image",
+          "default": "assets/logo_placeholder.png"
+        },
+        {
+          "key": "text_ar",
+          "label_en": "Arabic line",
+          "label_ar": "السطر العربي",
+          "type": "text",
+          "default": "أشرف الحوفي"
+        },
+        {
+          "key": "text_en",
+          "label_en": "Latin line",
+          "label_ar": "السطر اللاتيني",
+          "type": "text",
+          "default": "ASHRAF EL HOFY"
+        },
+        {
+          "key": "accent",
+          "label_en": "Accent colour",
+          "label_ar": "لون الأكسنت",
+          "type": "color",
+          "default": "#C8A24A"
+        },
+        {
+          "key": "logo_size",
+          "label_en": "Logo size (px)",
+          "label_ar": "حجم اللوجو",
+          "type": "number",
+          "default": 460,
+          "min": 200,
+          "max": 700,
+          "step": 10
+        },
+        {
+          "key": "veil",
+          "label_en": "Veil darkness",
+          "label_ar": "تغميق الفيل",
+          "type": "number",
+          "default": 0.45,
+          "min": 0,
+          "max": 0.95,
+          "step": 0.05
+        },
+        {
+          "key": "veil_color",
+          "label_en": "Veil colour",
+          "label_ar": "لون الفيل",
+          "type": "color",
+          "default": "#0A0908"
+        },
+        {
+          "key": "dim",
+          "label_en": "Footage dimming",
+          "label_ar": "تغميق اللقطة",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "size_ar",
+          "label_en": "Arabic size",
+          "label_ar": "حجم العربي",
+          "type": "number",
+          "default": 54,
+          "min": 24,
+          "max": 90,
+          "step": 2
+        },
+        {
+          "key": "size_en",
+          "label_en": "Latin size",
+          "label_ar": "حجم اللاتيني",
+          "type": "number",
+          "default": 40,
+          "min": 18,
+          "max": 70,
+          "step": 2
+        },
+        {
+          "key": "tracking",
+          "label_en": "Latin letter spacing",
+          "label_ar": "مسافة الحروف",
+          "type": "number",
+          "default": 8,
+          "min": 0,
+          "max": 26,
+          "step": 1
+        },
+        {
+          "key": "in_ms",
+          "label_en": "Enter time (ms)",
+          "label_ar": "زمن الدخول",
+          "type": "number",
+          "default": 900,
+          "min": 200,
+          "max": 2500,
+          "step": 50
+        },
+        {
+          "key": "sweep_at_ms",
+          "label_en": "Light sweep at (ms)",
+          "label_ar": "لمعة الضوء عند",
+          "type": "number",
+          "default": 1100,
+          "min": 0,
+          "max": 4000,
+          "step": 50
+        },
+        {
+          "key": "pos_y",
+          "label_en": "Vertical position",
+          "label_ar": "الموضع الرأسي",
+          "type": "number",
+          "default": 0.42,
+          "min": 0.2,
+          "max": 0.8,
+          "step": 0.01
+        }
+      ],
+      "studio_binding": {
+        "module": "Templates screen",
+        "engine": "ffmpeg + Pillow",
+        "entry": "emrender.py render --template pack/logo-intro",
+        "replaces": "hand-built 4-s opener"
+      },
+      "preview": {
+        "before": "preview/before.mp4",
+        "after": "preview/after.mp4",
+        "poster": "preview/after.jpg",
+        "source_note": {
+          "en": "Placeholder EH monogram stands in for the client's logo.",
+          "ar": "المونوجرام EH بديل عن لوجو العميل."
+        }
+      }
+    },
+    {
+      "schema": "elmohamdy.template/1",
+      "version": "1.0.0",
+      "output": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "pixel_format": "yuv420p"
+      },
+      "timing": {
+        "preview_seconds": 4
+      },
+      "fonts": {
+        "arabic": [
+          "Almarai",
+          "Tajawal",
+          "Cairo"
+        ],
+        "latin": [
+          "Bebas Neue",
+          "Montserrat"
+        ]
+      },
+      "id": "lower-third",
+      "renderer": "lower_third",
+      "category": "title",
+      "name": {
+        "en": "Lower Third",
+        "ar": "اللوثر-ثيرد"
+      },
+      "summary": {
+        "en": "A dark bar with a gold edge slides in from the left with the Arabic name, the role under it and the Latin name on the side — held, then out.",
+        "ar": "بار غامق بحرف دهبي بيزحف من الشمال: الاسم بالعربي، تحته اللقب، والاسم اللاتيني على الجناب — بيثبت وبعدها بيخرج."
+      },
+      "when_to_use": {
+        "en": "Introducing a speaker, a coach or a guest once, without covering the frame with a card.",
+        "ar": "تقديم متحدث أو كوتش أو ضيف مرة واحدة، من غير ما تغطي الكادر بكارت."
+      },
+      "inputs": {
+        "video": {
+          "type": "video",
+          "required": true
+        }
+      },
+      "params": [
+        {
+          "key": "name_ar",
+          "label_en": "Arabic name",
+          "label_ar": "الاسم العربي",
+          "type": "text",
+          "default": "أشرف الحوفي"
+        },
+        {
+          "key": "role_ar",
+          "label_en": "Role",
+          "label_ar": "اللقب",
+          "type": "text",
+          "default": "إعلامي وبطل كمال أجسام"
+        },
+        {
+          "key": "name_en",
+          "label_en": "Latin name",
+          "label_ar": "الاسم اللاتيني",
+          "type": "text",
+          "default": "ASHRAF EL HOFY"
+        },
+        {
+          "key": "accent",
+          "label_en": "Accent colour",
+          "label_ar": "لون الأكسنت",
+          "type": "color",
+          "default": "#C8A24A"
+        },
+        {
+          "key": "panel_color",
+          "label_en": "Bar colour",
+          "label_ar": "لون البار",
+          "type": "color",
+          "default": "#0C0B09"
+        },
+        {
+          "key": "size_name",
+          "label_en": "Name size",
+          "label_ar": "حجم الاسم",
+          "type": "number",
+          "default": 58,
+          "min": 28,
+          "max": 90,
+          "step": 2
+        },
+        {
+          "key": "size_role",
+          "label_en": "Role size",
+          "label_ar": "حجم اللقب",
+          "type": "number",
+          "default": 32,
+          "min": 16,
+          "max": 54,
+          "step": 1
+        },
+        {
+          "key": "size_en",
+          "label_en": "Latin size",
+          "label_ar": "حجم اللاتيني",
+          "type": "number",
+          "default": 26,
+          "min": 12,
+          "max": 44,
+          "step": 1
+        },
+        {
+          "key": "in_ms",
+          "label_en": "Enter time (ms)",
+          "label_ar": "زمن الدخول",
+          "type": "number",
+          "default": 520,
+          "min": 100,
+          "max": 1500,
+          "step": 20
+        },
+        {
+          "key": "out_ms",
+          "label_en": "Exit time (ms)",
+          "label_ar": "زمن الخروج",
+          "type": "number",
+          "default": 380,
+          "min": 0,
+          "max": 1500,
+          "step": 20
+        },
+        {
+          "key": "pos_y",
+          "label_en": "Vertical position",
+          "label_ar": "الموضع الرأسي",
+          "type": "number",
+          "default": 0.78,
+          "min": 0.4,
+          "max": 0.9,
+          "step": 0.01
+        }
+      ],
+      "studio_binding": {
+        "module": "Templates screen",
+        "engine": "ffmpeg + Pillow",
+        "entry": "emrender.py render --template pack/lower-third",
+        "replaces": "hand-built name bars"
+      },
+      "preview": {
+        "before": "preview/before.mp4",
+        "after": "preview/after.mp4",
+        "poster": "preview/after.jpg",
+        "source_note": {
+          "en": "Daboul Classic stage clip.",
+          "ar": "لقطة من مسرح دبا كلاسيك."
+        }
+      }
+    },
+    {
+      "schema": "elmohamdy.template/1",
+      "version": "1.0.0",
+      "output": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "pixel_format": "yuv420p"
+      },
+      "timing": {
+        "preview_seconds": 4
+      },
+      "fonts": {
+        "arabic": [
+          "Almarai",
+          "Tajawal",
+          "Cairo"
+        ],
+        "latin": [
+          "Bebas Neue",
+          "Montserrat"
+        ]
+      },
+      "id": "outro-card",
+      "renderer": "outro_card",
+      "category": "outro",
+      "name": {
+        "en": "Outro Card",
+        "ar": "الأوترو"
+      },
+      "summary": {
+        "en": "The closing card: logo, the name in Arabic, the Latin name, a gold rule, then the handles and the next-edition line, each line landing a beat after the one before.",
+        "ar": "كارت النهاية: اللوجو، الاسم بالعربي، الاسم اللاتيني، خط دهبي، وبعده الحسابات وسطر النسخة الجاية، كل سطر بينزل بعد اللي قبله."
+      },
+      "when_to_use": {
+        "en": "Ending a championship film, a promo or an ad — one card with the brand, the name and where to find him.",
+        "ar": "نهاية فيلم بطولة أو برومو أو إعلان — كارت واحد فيه الهوية والاسم وأين يجده المتابع."
+      },
+      "inputs": {
+        "video": {
+          "type": "video",
+          "required": true
+        },
+        "logo": {
+          "type": "image",
+          "required": false
+        }
+      },
+      "params": [
+        {
+          "key": "logo",
+          "label_en": "Logo file",
+          "label_ar": "ملف اللوجو",
+          "type": "image",
+          "default": "assets/logo_placeholder.png"
+        },
+        {
+          "key": "name_ar",
+          "label_en": "Arabic name",
+          "label_ar": "الاسم العربي",
+          "type": "text",
+          "default": "أشرف الحوفي"
+        },
+        {
+          "key": "name_en",
+          "label_en": "Latin name",
+          "label_ar": "الاسم اللاتيني",
+          "type": "text",
+          "default": "ASHRAF EL HOFY"
+        },
+        {
+          "key": "lines",
+          "label_en": "Lines (Arabic)",
+          "label_ar": "السطور",
+          "type": "list",
+          "default": [
+            "@ashraf.elhofy",
+            "www.ashrafelhofy.com",
+            "الماجد كلاسيك ٢٠٢٧"
+          ]
+        },
+        {
+          "key": "accent",
+          "label_en": "Accent colour",
+          "label_ar": "لون الأكسنت",
+          "type": "color",
+          "default": "#C8A24A"
+        },
+        {
+          "key": "veil",
+          "label_en": "Veil darkness",
+          "label_ar": "تغميق الفيل",
+          "type": "number",
+          "default": 0.6,
+          "min": 0,
+          "max": 0.95,
+          "step": 0.05
+        },
+        {
+          "key": "logo_size",
+          "label_en": "Logo size (px)",
+          "label_ar": "حجم اللوجو",
+          "type": "number",
+          "default": 300,
+          "min": 120,
+          "max": 520,
+          "step": 10
+        },
+        {
+          "key": "size_name",
+          "label_en": "Arabic name size",
+          "label_ar": "حجم الاسم",
+          "type": "number",
+          "default": 66,
+          "min": 32,
+          "max": 110,
+          "step": 2
+        },
+        {
+          "key": "size_en",
+          "label_en": "Latin size",
+          "label_ar": "حجم اللاتيني",
+          "type": "number",
+          "default": 34,
+          "min": 16,
+          "max": 60,
+          "step": 2
+        },
+        {
+          "key": "size_line",
+          "label_en": "Lines size",
+          "label_ar": "حجم السطور",
+          "type": "number",
+          "default": 30,
+          "min": 16,
+          "max": 48,
+          "step": 1
+        },
+        {
+          "key": "in_ms",
+          "label_en": "Enter time (ms)",
+          "label_ar": "زمن الدخول",
+          "type": "number",
+          "default": 700,
+          "min": 200,
+          "max": 2000,
+          "step": 50
+        },
+        {
+          "key": "pos_y",
+          "label_en": "Vertical position",
+          "label_ar": "الموضع الرأسي",
+          "type": "number",
+          "default": 0.44,
+          "min": 0.2,
+          "max": 0.75,
+          "step": 0.01
+        }
+      ],
+      "studio_binding": {
+        "module": "Templates screen",
+        "engine": "ffmpeg + Pillow",
+        "entry": "emrender.py render --template pack/outro-card",
+        "replaces": "static end card"
+      },
+      "preview": {
+        "before": "preview/before.mp4",
+        "after": "preview/after.mp4",
+        "poster": "preview/after.jpg",
+        "source_note": {
+          "en": "Lines are placeholders.",
+          "ar": "السطور بديلة."
+        }
+      }
+    },
+    {
+      "schema": "elmohamdy.template/1",
+      "version": "1.0.0",
+      "output": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "pixel_format": "yuv420p"
+      },
+      "timing": {
+        "preview_seconds": 4
+      },
+      "fonts": {
+        "arabic": [
+          "Almarai",
+          "Tajawal",
+          "Cairo"
+        ],
+        "latin": [
+          "Bebas Neue",
+          "Montserrat"
+        ]
+      },
+      "id": "split-screen",
+      "renderer": "split_screen",
+      "category": "layout",
+      "name": {
+        "en": "Split Screen (Fouda style)",
+        "ar": "السبليت-سكرين — على طريقة فودة"
+      },
+      "summary": {
+        "en": "The main clip fills the left half, then the second clip slides in from the right with a gold divider between them — each clip keeps its own frame and its own motion.",
+        "ar": "اللقطة الأساسية بتاخد النص الشمال، وبعدها اللقطة التانية بتدخل من اليمين بخط دهبي بينهم — كل لقطة في فريمها وحركتها."
+      },
+      "when_to_use": {
+        "en": "Showing a champion beside the speaker, two angles of the same moment, or a clip answering what the narrator just said.",
+        "ar": "لما تحط بطل جنب المتحدث، أو زاويتين لنفس اللحظة، أو لقطة بترد على اللي الراوي قاله."
+      },
+      "inputs": {
+        "video": {
+          "type": "video",
+          "required": true
+        },
+        "video_b": {
+          "type": "video",
+          "required": true
+        }
+      },
+      "params": [
+        {
+          "key": "video_b",
+          "label_en": "Second clip",
+          "label_ar": "اللقطة التانية",
+          "type": "video",
+          "default": "media/portrait3.mp4"
+        },
+        {
+          "key": "gap",
+          "label_en": "Divider width (px)",
+          "label_ar": "تخن الخط الفاصل",
+          "type": "number",
+          "default": 10,
+          "min": 2,
+          "max": 40,
+          "step": 1
+        },
+        {
+          "key": "divider_color",
+          "label_en": "Divider colour",
+          "label_ar": "لون الخط",
+          "type": "color",
+          "default": "#C8A24A"
+        },
+        {
+          "key": "entry_ms",
+          "label_en": "Second clip enters at (ms)",
+          "label_ar": "دخول اللقطة التانية عند",
+          "type": "number",
+          "default": 400,
+          "min": 0,
+          "max": 3000,
+          "step": 50
+        },
+        {
+          "key": "slide_ms",
+          "label_en": "Slide time (ms)",
+          "label_ar": "زمن الدخول",
+          "type": "number",
+          "default": 450,
+          "min": 100,
+          "max": 1500,
+          "step": 50
+        }
+      ],
+      "studio_binding": {
+        "module": "Templates screen",
+        "engine": "ffmpeg",
+        "entry": "emrender.py render --template pack/split-screen",
+        "replaces": "manual split build"
+      },
+      "preview": {
+        "before": "preview/before.mp4",
+        "after": "preview/after.mp4",
+        "poster": "preview/after.jpg",
+        "source_note": {
+          "en": "Two Daboul Classic stage clips.",
+          "ar": "لقطتين من مسرح دبا كلاسيك."
+        }
+      }
+    }
+  ]
+}

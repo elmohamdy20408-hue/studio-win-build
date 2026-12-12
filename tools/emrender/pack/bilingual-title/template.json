@@ -1,0 +1,277 @@
+{
+  "schema": "elmohamdy.template/1",
+  "id": "bilingual-title",
+  "version": "1.0.0",
+  "renderer": "bilingual_title",
+  "category": "title",
+  "name": {
+    "en": "Bilingual Title — Arabic + Latin",
+    "ar": "تايتل عربي/إنجليزي"
+  },
+  "summary": {
+    "en": "The Arabic display line rises out of a soft mask, a gold rule grows from the centre, then the Latin line settles in with its letter spacing closing up. Optional soft plate behind the type so it never merges with the footage.",
+    "ar": "السطر العربي بيطلع من ماسك ناعم، وبعده خط دهبي بيتمد من النص، وبعده السطر اللاتيني بيستقر ومسافة حروفه بتقفل. وفي بلاطة غامقة اختيارية ورا الكلام عشان ما يدوبش في الصورة."
+  },
+  "when_to_use": {
+    "en": "Championship names in official English with the year, the hook line, a chapter card, or any place a statement needs to read in both Arabic and English.",
+    "ar": "أسماء البطولات بالإنجليزي الرسمي مع السنة، أو سطر الهوك، أو كارت فصل، أو أي مكان محتاج الكلام فيه يبان بالعربي والإنجليزي."
+  },
+  "built_from": {
+    "job": "Daboul film + Al-Majed Classic titles",
+    "note": {
+      "en": "One line at a time, one idea per title, never a stack of big titles — the rule Mahmoud set when too much text wrecked a cut.",
+      "ar": "سطر واحد كل مرة، فكرة واحدة في التايتل، وممنوع كذا عنوان كبير فوق بعض — دي القاعدة اللي محمود حددها لما الكلام الكتير بوّظ فيديو."
+    }
+  },
+  "inputs": {
+    "video": {
+      "type": "video",
+      "required": true
+    }
+  },
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p"
+  },
+  "timing": {
+    "preview_seconds": 4,
+    "in_ms": 700,
+    "out_ms": 420
+  },
+  "fonts": {
+    "arabic": [
+      "Almarai",
+      "Tajawal",
+      "Cairo"
+    ],
+    "latin": [
+      "Bebas Neue",
+      "Montserrat"
+    ]
+  },
+  "layers": [
+    {
+      "order": 1,
+      "name": "backing",
+      "op": "soft dark plate (optional)"
+    },
+    {
+      "order": 2,
+      "name": "text_ar",
+      "op": "mask-rise reveal, RTL"
+    },
+    {
+      "order": 3,
+      "name": "rule",
+      "op": "gold line growing from centre"
+    },
+    {
+      "order": 4,
+      "name": "text_en",
+      "op": "letterspaced caps, spacing collapses in"
+    }
+  ],
+  "params": [
+    {
+      "key": "text_ar",
+      "label_en": "Arabic line",
+      "label_ar": "السطر العربي",
+      "type": "text",
+      "default": "بطل العالم"
+    },
+    {
+      "key": "text_en",
+      "label_en": "Latin line",
+      "label_ar": "السطر اللاتيني",
+      "type": "text",
+      "default": "WORLD CHAMPION"
+    },
+    {
+      "key": "accent",
+      "label_en": "Accent colour",
+      "label_ar": "لون الأكسنت",
+      "type": "color",
+      "default": "#C8A24A"
+    },
+    {
+      "key": "text_color",
+      "label_en": "Arabic text colour",
+      "label_ar": "لون الكلام العربي",
+      "type": "color",
+      "default": "#F6F0E4"
+    },
+    {
+      "key": "size_ar",
+      "label_en": "Arabic size",
+      "label_ar": "حجم العربي",
+      "type": "number",
+      "default": 104,
+      "min": 40,
+      "max": 180,
+      "step": 2
+    },
+    {
+      "key": "size_en",
+      "label_en": "Latin size",
+      "label_ar": "حجم اللاتيني",
+      "type": "number",
+      "default": 46,
+      "min": 20,
+      "max": 90,
+      "step": 2
+    },
+    {
+      "key": "tracking_en",
+      "label_en": "Latin letter spacing",
+      "label_ar": "مسافة حروف اللاتيني",
+      "type": "number",
+      "default": 10,
+      "min": 0,
+      "max": 30,
+      "step": 1
+    },
+    {
+      "key": "font_ar",
+      "label_en": "Arabic font",
+      "label_ar": "الخط العربي",
+      "type": "font",
+      "default": "Almarai"
+    },
+    {
+      "key": "font_en",
+      "label_en": "Latin font",
+      "label_ar": "الخط اللاتيني",
+      "type": "font",
+      "default": "Bebas Neue"
+    },
+    {
+      "key": "rule",
+      "label_en": "Gold rule",
+      "label_ar": "الخط الدهبي",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "rule_width",
+      "label_en": "Rule width (px)",
+      "label_ar": "عرض الخط (بكسل)",
+      "type": "number",
+      "default": 190,
+      "min": 0,
+      "max": 600,
+      "step": 10
+    },
+    {
+      "key": "backing",
+      "label_en": "Backing plate",
+      "label_ar": "قوة البلاطة (يدوي)",
+      "type": "number",
+      "default": 0.0,
+      "min": 0,
+      "max": 0.9,
+      "step": 0.05
+    },
+    {
+      "key": "backing_color",
+      "label_en": "Backing colour",
+      "label_ar": "لون البلاطة",
+      "type": "color",
+      "default": "#0B0A08"
+    },
+    {
+      "key": "pos_y",
+      "label_en": "Vertical position",
+      "label_ar": "الموضع الرأسي",
+      "type": "number",
+      "default": 0.34,
+      "min": 0.15,
+      "max": 0.85,
+      "step": 0.01
+    },
+    {
+      "key": "in_ms",
+      "label_en": "Enter time (ms)",
+      "label_ar": "زمن الدخول (ملي ثانية)",
+      "type": "number",
+      "default": 700,
+      "min": 100,
+      "max": 2500,
+      "step": 20
+    },
+    {
+      "key": "out_ms",
+      "label_en": "Exit time (ms)",
+      "label_ar": "زمن الخروج (ملي ثانية)",
+      "type": "number",
+      "default": 420,
+      "min": 0,
+      "max": 2000,
+      "step": 20
+    },
+    {
+      "key": "ease",
+      "label_en": "Easing",
+      "label_ar": "نوع الحركة",
+      "type": "enum",
+      "default": "outExpo",
+      "values": [
+        "linear",
+        "outCubic",
+        "inOutCubic",
+        "outQuint",
+        "inOutSine",
+        "outExpo"
+      ]
+    },
+    {
+      "key": "auto_backing",
+      "label_en": "Auto dark plate on busy backgrounds",
+      "label_ar": "بلاطة غامقة تلقائية لما الخلفية مليانة كلام",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "busy_threshold",
+      "label_en": "Busyness threshold",
+      "label_ar": "حد الازدحام",
+      "type": "number",
+      "default": 18,
+      "min": 5,
+      "max": 60,
+      "step": 1
+    },
+    {
+      "key": "auto_backing_max",
+      "label_en": "Max auto plate",
+      "label_ar": "أقصى قوة للبلاطة التلقائية",
+      "type": "number",
+      "default": 0.6,
+      "min": 0.1,
+      "max": 0.9,
+      "step": 0.05
+    }
+  ],
+  "studio_binding": {
+    "module": "Templates screen",
+    "engine": "ffmpeg + Pillow",
+    "entry": "emrender.py render --template pack/bilingual-title",
+    "applies_to": [
+      "championship name",
+      "hook",
+      "chapter card",
+      "next-year teaser"
+    ],
+    "replaces": "static title PNG dropped on the timeline"
+  },
+  "preview": {
+    "before": "preview/before.mp4",
+    "after": "preview/after.mp4",
+    "poster": "preview/after.jpg",
+    "source_note": {
+      "en": "Daboul Classic stage footage, 4 s at 720x1280.",
+      "ar": "كادر مسرح دبا كلاسيك، 4 ثانية على 720×1280."
+    }
+  }
+}

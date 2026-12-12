@@ -2,7 +2,7 @@ import { Theme } from "../theme/theme.slint";
 import { Modal, Button } from "../primitives/modal.slint";
 import { Glyph } from "../icons.slint";
 export component MotionToolsDialog inherits Modal {
- callback documentary(vox: bool); callback hyperframes(); callback queue(); callback composer(); callback transcript(); callback motion(); callback html(); callback board(); callback stroke(); callback shotcraft();
+ callback documentary(vox: bool); callback hyperframes(); callback templates(); callback queue(); callback composer(); callback transcript(); callback motion(); callback html(); callback board(); callback stroke(); callback shotcraft();
  title: "Elmohamdy Studio | Local tools";
  note: "Private tools, review gates apply";
  glyph: Glyph.settings;
@@ -11,6 +11,7 @@ export component MotionToolsDialog inherits Modal {
  Button { label: "VOX-mode documentary motion: editable native card"; clicked => { root.documentary(true); } }
  Button { label: "Smooth-eased documentary motion: editable native card"; clicked => { root.documentary(false); } }
  Button { label: "HyperFrames private QA: prepared HTML to MP4"; clicked => { root.hyperframes(); } }
+ Button { label: "Templates: ten built-in looks on the selected clip"; clicked => { root.templates(); } }
  Text { text: "Choose a local tool"; color: Theme.fg; font-size: 24px; height: 38px; }
  Button { label: "Production composer: brief, cards and review calendar"; clicked => { root.composer(); } }
  Button { label: "Batch content queue QA: sequential draft videos"; clicked => { root.queue(); } }

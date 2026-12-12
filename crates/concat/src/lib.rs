@@ -64,6 +64,7 @@ mod paper_cut;
 mod first_cut;
 mod prefs;
 mod presets;
+pub mod python;
 mod source;
 mod speed_ramp;
 mod studio;
@@ -2011,7 +2012,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [source.to_string(), destination.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/hyperframes");
-                std::process::Command::new("python3").arg("-I").arg(root.join("render.py")).args(&values).output()
+                std::process::Command::new(crate::python::executable()).arg("-I").arg(root.join("render.py")).args(&values).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
                 let status = match result {
@@ -2021,6 +2022,92 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                 };
                 app.set_motion_status(status.into());
             });
+        });
+    });
+
+    app.on_templates_prepare(move || {
+        Shell::with(|shell, app| {
+            let state = shell.studio.borrow();
+            let clip = state
+                .project()
+                .media
+                .iter()
+                .filter(|m| m.kind == concat_project::model::MediaKind::Video)
+                .find(|m| state.media.selected.contains(&m.id))
+                .or_else(|| {
+                    state
+                        .project()
+                        .media
+                        .iter()
+                        .find(|m| m.kind == concat_project::model::MediaKind::Video)
+                })
+                .map(|m| m.path.clone())
+                .unwrap_or_default();
+            let folder = std::path::Path::new(&clip)
+                .parent()
+                .map(|parent| parent.join("templates").to_string_lossy().to_string())
+                .unwrap_or_default();
+            app.set_templates_clip(clip.into());
+            app.set_templates_folder(folder.into());
+            app.set_motion_status(
+                "Ten built-in templates. Each renders the clip above into an MP4.".into(),
+            );
+        });
+    });
+
+    app.on_templates_render(move |id| {
+        Shell::with(|shell, app| {
+            if app.get_motion_busy() {
+                return;
+            }
+            let clip = app.get_templates_clip().to_string();
+            let folder = app.get_templates_folder().to_string();
+            if clip.is_empty() || !std::path::Path::new(&clip).is_file() {
+                app.set_motion_status("Add a video clip to the project first.".into());
+                return;
+            }
+            if folder.is_empty() {
+                app.set_motion_status("The clip has no folder to write beside.".into());
+                return;
+            }
+            let id = id.to_string();
+            let out = std::path::Path::new(&folder).join(format!("{id}.mp4"));
+            let shown = out.display().to_string();
+            app.set_motion_busy(true);
+            app.set_motion_status(format!("Rendering {id} locally. No publishing.").into());
+            host::spawn(
+                move || {
+                    let root = concat_ui::resources::resource_path("tools/emrender");
+                    let _ = std::fs::create_dir_all(&folder);
+                    std::process::Command::new(crate::python::executable())
+                        .arg("-I")
+                        .arg(root.join("emrender.py"))
+                        .arg("render")
+                        .arg("--template")
+                        .arg(root.join("pack").join(&id))
+                        .arg("--input")
+                        .arg(&clip)
+                        .arg("--output")
+                        .arg(&out)
+                        .current_dir(&root)
+                        .output()
+                },
+                |_, app, _, result| {
+                    app.set_motion_busy(false);
+                    let status = match result {
+                        Ok(output) if output.status.success() => {
+                            format!("Template written: {shown}")
+                        }
+                        Ok(output) => format!(
+                            "Template failed ({}): {}",
+                            output.status,
+                            String::from_utf8_lossy(&output.stderr).trim()
+                        ),
+                        Err(error) => format!("Could not start the template engine: {error}"),
+                    };
+                    app.set_motion_status(status.into());
+                },
+            );
         });
     });
 
@@ -2058,7 +2145,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [source.to_string(), destination.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/content-queue");
-                std::process::Command::new("python3").arg("-I").arg(root.join("render.py"))
+                std::process::Command::new(crate::python::executable()).arg("-I").arg(root.join("render.py"))
                     .args(["--queue", &values[0], "--output", &values[1]]).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
@@ -2080,7 +2167,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [source.to_string(), destination.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/transcription");
-                std::process::Command::new("python3").arg("-I").arg(root.join("render.py"))
+                std::process::Command::new(crate::python::executable()).arg("-I").arg(root.join("render.py"))
                     .args(["--source", &values[0], "--output", &values[1]]).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
@@ -2106,7 +2193,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [source.to_string(), destination.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/shotcraft");
-                std::process::Command::new("python3").arg(root.join("render.py"))
+                std::process::Command::new(crate::python::executable()).arg(root.join("render.py"))
                     .args(["--source", &values[0], "--output", &values[1], "--seconds", &duration.to_string()]).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
@@ -2128,7 +2215,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [source.to_string(), destination.to_string(), annotation.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/nikola");
-                std::process::Command::new("python3").arg(root.join("render.py"))
+                std::process::Command::new(crate::python::executable()).arg(root.join("render.py"))
                     .args(["--image", &values[0], "--output", &values[1], "--annotation", &values[2]]).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);
@@ -2268,7 +2355,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             let values = [title.to_string(), cards.to_string(), video.to_string(), logo.to_string(), destination.to_string()];
             host::spawn(move || {
                 let root = concat_ui::resources::resource_path("tools/remotion");
-                std::process::Command::new("python3").arg(root.join("render.py"))
+                std::process::Command::new(crate::python::executable()).arg(root.join("render.py"))
                     .args(["--title", &values[0], "--subtitle", &values[1], "--video", &values[2], "--logo", &values[3], "--output", &values[4], "--seconds", &duration.to_string(), "--mode", if split { "split" } else { "title" }]).output()
             }, |_, app, _, result| {
                 app.set_motion_busy(false);

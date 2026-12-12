@@ -1,0 +1,191 @@
+{
+  "schema": "elmohamdy.template/1",
+  "version": "1.0.0",
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "pixel_format": "yuv420p"
+  },
+  "timing": {
+    "preview_seconds": 4
+  },
+  "fonts": {
+    "arabic": [
+      "Almarai",
+      "Tajawal",
+      "Cairo"
+    ],
+    "latin": [
+      "Bebas Neue",
+      "Montserrat"
+    ]
+  },
+  "id": "card-3d",
+  "renderer": "card_3d",
+  "category": "card",
+  "name": {
+    "en": "3D Card",
+    "ar": "الكارت 3D"
+  },
+  "summary": {
+    "en": "A card with the photo on top and the name under it, tilted in perspective and settling flat as it lands, with a real drop shadow under it.",
+    "ar": "كارت فوقه الصورة وتحتها الاسم، مايل بمنظور وبيستوي وهو بينزل، وله ظل حقيقي تحته."
+  },
+  "when_to_use": {
+    "en": "A heavier card than the round one: presenting a champion, a sponsor or a product with depth, for the moment the name is spoken.",
+    "ar": "كارت أتقل من الدايرة: تقديم بطل أو راعي أو منتج بعمق، في اللحظة اللي الاسم فيها بيتقال."
+  },
+  "inputs": {
+    "video": {
+      "type": "video",
+      "required": true
+    },
+    "photo": {
+      "type": "image",
+      "required": true
+    }
+  },
+  "params": [
+    {
+      "key": "photo",
+      "label_en": "Photo file",
+      "label_ar": "ملف الصورة",
+      "type": "image",
+      "default": "pack/character-card/portrait.png"
+    },
+    {
+      "key": "text_ar",
+      "label_en": "Arabic name",
+      "label_ar": "الاسم العربي",
+      "type": "text",
+      "default": "اسم البطل"
+    },
+    {
+      "key": "text_en",
+      "label_en": "Latin name",
+      "label_ar": "الاسم اللاتيني",
+      "type": "text",
+      "default": "ATHLETE NAME"
+    },
+    {
+      "key": "accent",
+      "label_en": "Accent colour",
+      "label_ar": "لون الأكسنت",
+      "type": "color",
+      "default": "#C8A24A"
+    },
+    {
+      "key": "panel_color",
+      "label_en": "Card colour",
+      "label_ar": "لون الكارت",
+      "type": "color",
+      "default": "#12100D"
+    },
+    {
+      "key": "panel_alpha",
+      "label_en": "Card opacity",
+      "label_ar": "شفافية الكارت",
+      "type": "number",
+      "default": 0.92,
+      "min": 0.3,
+      "max": 1,
+      "step": 0.02
+    },
+    {
+      "key": "card_width",
+      "label_en": "Card width (px)",
+      "label_ar": "عرض الكارت",
+      "type": "number",
+      "default": 720,
+      "min": 420,
+      "max": 980,
+      "step": 10
+    },
+    {
+      "key": "card_height",
+      "label_en": "Card height (px)",
+      "label_ar": "طول الكارت",
+      "type": "number",
+      "default": 440,
+      "min": 260,
+      "max": 620,
+      "step": 10
+    },
+    {
+      "key": "size_ar",
+      "label_en": "Arabic size",
+      "label_ar": "حجم العربي",
+      "type": "number",
+      "default": 52,
+      "min": 24,
+      "max": 90,
+      "step": 2
+    },
+    {
+      "key": "size_en",
+      "label_en": "Latin size",
+      "label_ar": "حجم اللاتيني",
+      "type": "number",
+      "default": 30,
+      "min": 14,
+      "max": 60,
+      "step": 1
+    },
+    {
+      "key": "tilt",
+      "label_en": "Tilt on entry (deg)",
+      "label_ar": "ميل الدخول",
+      "type": "number",
+      "default": 16,
+      "min": 0,
+      "max": 40,
+      "step": 1
+    },
+    {
+      "key": "dim",
+      "label_en": "Footage dimming",
+      "label_ar": "تغميق اللقطة",
+      "type": "number",
+      "default": 0.55,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "in_ms",
+      "label_en": "Enter time (ms)",
+      "label_ar": "زمن الدخول",
+      "type": "number",
+      "default": 800,
+      "min": 200,
+      "max": 2000,
+      "step": 50
+    },
+    {
+      "key": "pos_y",
+      "label_en": "Vertical position",
+      "label_ar": "الموضع الرأسي",
+      "type": "number",
+      "default": 0.5,
+      "min": 0.2,
+      "max": 0.8,
+      "step": 0.01
+    }
+  ],
+  "studio_binding": {
+    "module": "Templates screen",
+    "engine": "ffmpeg + Pillow",
+    "entry": "emrender.py render --template pack/card-3d",
+    "replaces": "2.5D depth card prototype"
+  },
+  "preview": {
+    "before": "preview/before.mp4",
+    "after": "preview/after.mp4",
+    "poster": "preview/after.jpg",
+    "source_note": {
+      "en": "Placeholder photo and name.",
+      "ar": "صورة واسم بديلين."
+    }
+  }
+}
