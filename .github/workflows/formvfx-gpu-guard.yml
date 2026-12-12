@@ -1,0 +1,95 @@
+name: formvfx-gpu-guard
+# Their GPU path panics the whole engine when D3DCompile refuses the pointwise
+# shader. A validation error scope turns that panic into an error the engine can
+# report, so the app keeps running on the CPU instead of dying.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: nodemode-dev/formVFX
+          ref: main
+          path: src
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/native/fvx-core
+
+      - name: Engine venv and the engine
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          cd src
+          python -m venv backend\venv
+          backend\venv\Scripts\python.exe -m pip install -q --upgrade pip
+          backend\venv\Scripts\python.exe -m pip install -q -r backend\requirements.txt
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          cmd /c "formvfx.bat install-native --dev" 2>&1 | Tee-Object -FilePath ..\out\build-before.log
+          "build before: $([int]$sw.Elapsed.TotalSeconds)s" | Tee-Object -FilePath ..\out\build-before.log -Append
+
+      - name: The GPU probe before the guard
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          cd src
+          backend\venv\Scripts\python.exe -c "import fvx_core; print('probe:', fvx_core.gpu_probe())" 2>&1 | Tee-Object -FilePath ..\out\probe-before.txt
+          "exit: $LASTEXITCODE" | Tee-Object -FilePath ..\out\probe-before.txt -Append
+
+      - name: Put the pipeline behind an error scope
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $f = "src\native\fvx-core\src\render\gpu.rs"
+          $text = Get-Content $f -Raw
+          $old = @'
+    let pipe = |entry: &str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some(entry), layout: None, module: &module, entry_point: Some(entry), compilation_options: wgpu::PipelineCompilationOptions::default(), cache: None });
+    let pipes = Pipes { composite: pipe("composite"), box_h: pipe("box_h"), box_v: pipe("box_v"), half: pipe("half"), pointwise: pipe("pointwise") };
+'@
+          $new = @'
+    device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let pipe = |entry: &str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some(entry), layout: None, module: &module, entry_point: Some(entry), compilation_options: wgpu::PipelineCompilationOptions::default(), cache: None });
+    let pipes = Pipes { composite: pipe("composite"), box_h: pipe("box_h"), box_v: pipe("box_v"), half: pipe("half"), pointwise: pipe("pointwise") };
+    if let Some(err) = block_on(device.pop_error_scope()) {
+        return Err(format!("the GPU could not build its compute pipelines, so this engine renders on the CPU: {err}"));
+    }
+'@
+          if (-not $text.Contains($old.TrimEnd())) { throw "the pipeline block is not where it was; the file changed upstream" }
+          $text = $text.Replace($old.TrimEnd(), $new.TrimEnd())
+          Set-Content -Path $f -Value $text -NoNewline
+          "patched $f" | Tee-Object -FilePath out\guard.txt
+          Select-String -Path $f -Pattern 'push_error_scope|pop_error_scope|could not build its compute' | ForEach-Object { $_.Line.Trim() } | Tee-Object -FilePath out\guard.txt -Append
+          git -C src diff --stat | Tee-Object -FilePath out\guard.txt -Append
+
+      - name: Rebuild and probe again
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Continue"
+          cd src
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          cmd /c "formvfx.bat install-native --dev" 2>&1 | Tee-Object -FilePath ..\out\build-after.log
+          "build after: $([int]$sw.Elapsed.TotalSeconds)s" | Tee-Object -FilePath ..\out\build-after.log -Append
+          backend\venv\Scripts\python.exe -c "import fvx_core; print('probe:', fvx_core.gpu_probe())" 2>&1 | Tee-Object -FilePath ..\out\probe-after.txt
+          "exit: $LASTEXITCODE" | Tee-Object -FilePath ..\out\probe-after.txt -Append
+          git -C . diff > ..\out\guard.patch
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: formvfx-gpu-guard-out
+          path: out/
