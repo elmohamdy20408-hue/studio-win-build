@@ -1,0 +1,116 @@
+name: formvfx-source-frame
+# Build FormVFX from its own source on Windows and get one frame out of it:
+# once on the CPU (FORMVFX_GPU=0) and once on the GPU, which is where the
+# released build dies in the pointwise compute pipeline.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frame:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [cpu, gpu]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: nodemode-dev/formVFX
+          ref: main
+          path: src
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/native/fvx-core
+
+      - name: Engine venv
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          cd src
+          python -m venv backend\venv
+          backend\venv\Scripts\python.exe -m pip install -q --upgrade pip
+          backend\venv\Scripts\python.exe -m pip install -q -r backend\requirements.txt
+          backend\venv\Scripts\python.exe -m pip list | Out-String | Tee-Object -FilePath ..\out\venv.txt
+
+      - name: Build the Rust engine
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cd src
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          cmd /c "formvfx.bat install-native --dev" 2>&1 | Tee-Object -FilePath ..\out\build.log
+          "build took $([int]$sw.Elapsed.TotalSeconds)s" | Tee-Object -FilePath ..\out\build.log -Append
+          if ($LASTEXITCODE -ne 0) { throw "the engine did not build" }
+
+      - name: What the engine is
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          cd src
+          backend\venv\Scripts\python.exe -c "import json, fvx_core; c=json.loads(fvx_core.Engine().capabilities()); print('fvx_core', fvx_core.__version__, c['commands'], 'commands', c['effects']['total'], 'effects')" 2>&1 | Tee-Object -FilePath ..\out\engine.txt
+          backend\venv\Scripts\python.exe -c "import fvx_core; print('gpu_probe:', fvx_core.gpu_probe())" 2>&1 | Tee-Object -FilePath ..\out\engine.txt -Append
+
+      - name: Start the engine, make a comp, render a frame
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Continue"
+          if ("${{ matrix.mode }}" -eq "cpu") { $env:FORMVFX_GPU = "0" } else { $env:FORMVFX_GPU = "1"; $env:FORMVFX_GPU_BACKEND = "dx12" }
+          "FORMVFX_GPU=$env:FORMVFX_GPU backend=$env:FORMVFX_GPU_BACKEND" | Tee-Object -FilePath out\frame.txt
+          $env:FOMVFX_LOG = "1"
+          $py = "$env:GITHUB_WORKSPACE\src\backend\venv\Scripts\python.exe"
+          $p = Start-Process -FilePath $py -ArgumentList "-m","uvicorn","app.main:app","--host","127.0.0.1","--port","8250" -WorkingDirectory "$env:GITHUB_WORKSPACE\src\backend" -PassThru -RedirectStandardOutput "$env:GITHUB_WORKSPACE\out\engine-out.txt" -RedirectStandardError "$env:GITHUB_WORKSPACE\out\engine-err.txt"
+          $h = @{ "x-formvfx-local" = "1" }
+          $up = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep -Seconds 1
+            try { $r = Invoke-RestMethod -Uri "http://127.0.0.1:8250/api/health" -Headers $h -TimeoutSec 3; "health: $($r | ConvertTo-Json -Compress)" | Tee-Object -FilePath out\frame.txt -Append; $up = $true; break } catch { }
+            if ($p.HasExited) { "the engine exited before answering: code $($p.ExitCode)" | Tee-Object -FilePath out\frame.txt -Append; break }
+          }
+          if (-not $up) {
+            "the engine never answered on 8250" | Tee-Object -FilePath out\frame.txt -Append
+            Get-Content out\engine-err.txt -ErrorAction SilentlyContinue | Select-Object -Last 40 | Tee-Object -FilePath out\frame.txt -Append
+            exit 0
+          }
+          $k = (Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8250/api/window/key" -Headers $h).key
+          "window key: $($k.Substring(0,6))..." | Tee-Object -FilePath out\frame.txt -Append
+          $h2 = @{ "x-formvfx-local" = "1"; "x-formvfx-window-key" = $k }
+          function Rpc($id, $method, $params) {
+            $body = @{ jsonrpc = "2.0"; id = $id; method = $method; params = $params } | ConvertTo-Json -Depth 8 -Compress
+            try { return Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8250/api/rpc" -Headers $h2 -ContentType "application/json" -Body $body -TimeoutSec 120 } catch { return @{ error = "$_" } }
+          }
+          $r = Rpc 1 "command.execute" @{ command = "comp.new"; params = @{ name = "Probe" } }
+          "comp.new: $($r | ConvertTo-Json -Depth 6 -Compress)" | Tee-Object -FilePath out\frame.txt -Append
+          Push-Location src
+          $fo = "$env:GITHUB_WORKSPACE\out\frame-${{ matrix.mode }}.png"
+          & $py setup\fx.py frame $fo 2>&1 | Tee-Object -FilePath ..\out\frame.txt -Append
+          "frame exit: $LASTEXITCODE" | Tee-Object -FilePath ..\out\frame.txt -Append
+          Pop-Location
+          if (Test-Path "out\frame-${{ matrix.mode }}.png") {
+            $f = Get-Item "out\frame-${{ matrix.mode }}.png"
+            "frame written: $($f.Length) bytes" | Tee-Object -FilePath out\frame.txt -Append
+            Add-Type -AssemblyName System.Drawing
+            $img = [System.Drawing.Image]::FromFile($f.FullName)
+            "frame size: $($img.Width)x$($img.Height)" | Tee-Object -FilePath out\frame.txt -Append
+            $img.Dispose()
+          } else { "no frame file" | Tee-Object -FilePath out\frame.txt -Append }
+          Get-Content out\engine-err.txt -ErrorAction SilentlyContinue | Select-Object -Last 40 | Tee-Object -FilePath out\frame.txt -Append
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: formvfx-frame-${{ matrix.mode }}
+          path: out/
