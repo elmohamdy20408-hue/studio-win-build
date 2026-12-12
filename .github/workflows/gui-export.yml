@@ -20,7 +20,7 @@ on:
       fixture:
         description: Timeline fixture to open from the installed app
         type: choice
-        options: [landscape, portrait-mix]
+        options: [landscape, portrait-mix, arabic-default]
         default: landscape
       mode:
         type: choice
@@ -233,6 +233,10 @@ jobs:
             foreach ($time in @('0.02','1.2','2.85')) {
               & "$env:STUDIO_INSTALLED\ffmpeg.exe" -hide_banner -ss $time -i $f.FullName -t 0.1 -vn -af volumedetect -f null - 2>&1 | Select-String 'mean_volume' | ForEach-Object { "$time seconds: $_" } | Tee-Object -Append out\audio-fade.txt
             }
+          }
+          if ($env:QA_FIXTURE -eq 'arabic-default') {
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1.5 -i $f.FullName -frames:v 1 -y out\arabic-export-frame.png
+            if ($LASTEXITCODE -ne 0) { throw 'Could not capture the Arabic title in the MP4' }
           }
           exit 0
 

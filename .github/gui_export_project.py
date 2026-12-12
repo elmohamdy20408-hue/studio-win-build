@@ -68,6 +68,9 @@ def main():
             call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': over, 'patch': {'opacity': 0.35, 'muted': True}})
             call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'STUDIO QA 2026', 'fontFamily': 'Arial'}})
             print('Portrait fixture: trimmed footage, two blended video tracks, text overlay and audio fades')
+        if len(sys.argv) > 4 and sys.argv[4] == 'arabic-default':
+            title = call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'دبا كلاسيك ٢٠٢٦'}})['createdId']
+            print(f'Automatic Arabic title {title}: fontFamily omitted')
         if len(sys.argv) > 3 and sys.argv[3] == 'warning':
             title = call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'دبا كلاسيك ٢٠٢٦ DIBBA', 'fontFamily': 'Studio QA intentionally missing font'}})['createdId']
             print(f'Missing-font fixture title {title}')
