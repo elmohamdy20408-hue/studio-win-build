@@ -163,7 +163,24 @@ jobs:
             Shot ("{0:d2}-{1}" -f $n, $p[2].Trim())
           }
           Get-Process concat -ErrorAction SilentlyContinue | ForEach-Object { "title: $($_.MainWindowTitle)" } | Out-File out\window.txt
-          if ($env:QA_MODE -eq 'export') { Start-Sleep -Seconds 35; Shot "99-export-result" }
+          if ($env:QA_MODE -eq 'export') {
+            $until = (Get-Date).AddSeconds(150)
+            do {
+              Start-Sleep -Seconds 3
+              if ($proc.HasExited) { break }
+              $exports = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
+              if ($exports.Count -eq 1) {
+                try {
+                  $stable = [System.IO.File]::Open($exports[0].FullName, 'Open', 'Read', 'None')
+                  $stable.Dispose()
+                  break
+                } catch [System.IO.IOException] { }
+              }
+              $log = Get-Content out\stderr.txt -ErrorAction SilentlyContinue -Tail 30
+              if ($log -match 'export: failed') { break }
+            } while ((Get-Date) -lt $until)
+            Shot "99-export-result"
+          }
 
       - name: Verify the actual MP4
         if: inputs.mode == 'export'
