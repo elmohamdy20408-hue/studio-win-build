@@ -8,12 +8,14 @@ OLD = """    let pipe = |entry: &str| device.create_compute_pipeline(&wgpu::Comp
     let pipes = Pipes { composite: pipe("composite"), box_h: pipe("box_h"), box_v: pipe("box_v"), half: pipe("half"), pointwise: pipe("pointwise") };
 """
 
-NEW = """    device.push_error_scope(wgpu::ErrorFilter::Validation);
-    let pipe = |entry: &str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some(entry), layout: None, module: &module, entry_point: Some(entry), compilation_options: wgpu::PipelineCompilationOptions::default(), cache: None });
-    let pipes = Pipes { composite: pipe("composite"), box_h: pipe("box_h"), box_v: pipe("box_v"), half: pipe("half"), pointwise: pipe("pointwise") };
-    if let Some(err) = block_on(device.pop_error_scope()) {
-        return Err(format!("the GPU could not build its compute pipelines, so this engine renders on the CPU: {err}"));
-    }
+NEW = """    let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let pipe = |entry: &str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some(entry), layout: None, module: &module, entry_point: Some(entry), compilation_options: wgpu::PipelineCompilationOptions::default(), cache: None });
+        Pipes { composite: pipe("composite"), box_h: pipe("box_h"), box_v: pipe("box_v"), half: pipe("half"), pointwise: pipe("pointwise") }
+    }));
+    let pipes = match built {
+        Ok(pipes) => pipes,
+        Err(_) => return Err("the GPU could not build its compute pipelines (D3DCompile refused the pointwise shader), so this engine renders on the CPU".to_string()),
+    };
 """
 
 
@@ -29,7 +31,7 @@ def main() -> int:
     path.write_text(text.replace(OLD, NEW), encoding="utf-8")
     print(f"patched {path}")
     for line in path.read_text(encoding="utf-8").splitlines():
-        if "error_scope" in line or "could not build its compute" in line:
+        if "catch_unwind" in line or "could not build its compute" in line or "Ok(pipes)" in line:
             print("  " + line.strip())
     return 0
 
