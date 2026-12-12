@@ -972,10 +972,6 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           $ErrorActionPreference = "Continue"
-          if (-not (Test-Path "src\scripts\effects-drop.zip")) {
-            "No package drop in src\scripts\effects-drop.zip yet: nothing measured." | Tee-Object -FilePath measure-missing.txt
-            exit 0
-          }
           $name = "Elmohamdy-studio-$env:VERSION-windows-${{ matrix.arch }}"
           $out = "stage\measure-$env:VERSION"
           python src\scripts\measure_in_app.py `
@@ -992,7 +988,6 @@ jobs:
           name: measured-in-app-${{ matrix.arch }}
           path: |
             stage/measure-*
-            measure-missing.txt
           if-no-files-found: warn
 
 

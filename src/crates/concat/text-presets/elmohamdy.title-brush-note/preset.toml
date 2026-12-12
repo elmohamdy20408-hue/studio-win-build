@@ -1,0 +1,15 @@
+id = "elmohamdy.title-brush-note"
+name = "Brush Note"
+language = "Latin"
+order = 204
+offsetY = 0.14
+description = "A handwritten note for behind the scenes and diary cuts."
+
+[style]
+content = "day one"
+fontFamily = "Caveat Brush"
+fontWeight = 400
+fontSize = 0.1
+strokeWidth = 0.0
+strokeColor = "#000000"
+color = "#ffffff"

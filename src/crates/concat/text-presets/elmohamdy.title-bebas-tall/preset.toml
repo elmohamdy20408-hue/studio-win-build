@@ -1,0 +1,15 @@
+id = "elmohamdy.title-bebas-tall"
+name = "Bebas Tall"
+language = "Latin"
+order = 201
+offsetY = 0.1
+description = "Tall narrow caps, quiet and confident under a headline."
+
+[style]
+content = "THE FINAL"
+fontFamily = "Bebas Neue"
+fontWeight = 400
+fontSize = 0.13
+strokeWidth = 0.006
+strokeColor = "#101010"
+color = "#f5f2e8"
