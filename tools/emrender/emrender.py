@@ -22,6 +22,63 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+
+def _find_program(name):
+    """The ffmpeg beside the app first, then PATH.
+
+    The program ships its own FFmpeg libraries and, from this build on, its
+    ffmpeg.exe and ffprobe.exe beside concat.exe; emrender.py sits at
+    <app>/resources/studio/tools/emrender, four folders under the app.
+    """
+    exe = name + (".exe" if os.name == "nt" else "")
+    here = os.path.dirname(os.path.abspath(__file__))
+    for base in (os.environ.get("CONCAT_FFMPEG_DIR", ""),
+                 os.path.dirname(os.path.abspath(sys.executable)),
+                 os.path.abspath(os.path.join(here, *[os.pardir] * 4))):
+        if not base:
+            continue
+        candidate = os.path.join(base, exe)
+        if os.path.isfile(candidate):
+            return candidate
+    found = shutil.which(exe) or shutil.which(name)
+    return found or name
+
+
+FFMPEG = _find_program("ffmpeg")
+FFPROBE = _find_program("ffprobe")
+
+_ENCODER = None
+
+
+def _encodes_with(args):
+    cmd = [FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=0.2",
+           "-frames:v", "1"] + args + ["-f", "null", "-"]
+    try:
+        return subprocess.run(cmd, capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
+def video_encoder():
+    """The best H.264 this FFmpeg has, proved by encoding one frame.
+
+    The app ships an LGPL FFmpeg, which has no libx264; Media Foundation's
+    h264_mf is there on Windows and absent elsewhere. Never assume: encode a
+    frame with each and take the first that works.
+    """
+    global _ENCODER
+    if _ENCODER is not None:
+        return _ENCODER
+    for args in (["-c:v", "libx264", "-preset", "veryfast"],
+                 ["-c:v", "h264_mf", "-b:v", "6M"],
+                 ["-c:v", "libopenh264", "-b:v", "6M"],
+                 ["-c:v", "mpeg4", "-q:v", "2"]):
+        if _encodes_with(args):
+            _ENCODER = args
+            return args
+    _ENCODER = ["-c:v", "mpeg4", "-q:v", "2"]
+    return _ENCODER
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "fonts")
 
@@ -152,7 +209,7 @@ def vignette(size, strength):
 
 def probe(path):
     out = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0",
+        [FFPROBE, "-v", "error", "-select_streams", "v:0",
          "-show_entries", "stream=width,height,r_frame_rate:format=duration",
          "-of", "json", path],
         capture_output=True, text=True, check=True).stdout
@@ -174,8 +231,10 @@ def run(cmd):
 
 
 def encode_args(out_w, out_h, fps, crf=18):
-    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
-            "-pix_fmt", "yuv420p", "-r", str(fps), "-movflags", "+faststart"]
+    enc = list(video_encoder())
+    if enc[1] == "libx264":
+        enc += ["-crf", str(crf)]
+    return enc + ["-pix_fmt", "yuv420p", "-r", str(fps), "-movflags", "+faststart"]
 
 
 # ---------------------------------------------------------------- templates
@@ -208,7 +267,7 @@ def render_golden_frame(tpl, p, src, dst, start, duration, out_w, out_h, fps, cr
     if p.get("auto_center", True) and info["w"] > 1:
         try:
             probe_png = tempfile.mktemp(suffix=".png")
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start + min(0.5, duration / 3)),
+            subprocess.run([FFMPEG, "-v", "error", "-y", "-ss", str(start + min(0.5, duration / 3)),
                             "-i", src, "-frames:v", "1", probe_png], check=True)
             g = Image.open(probe_png).convert("L")
             g = g.resize((240, max(1, int(240 * g.height / g.width))))
@@ -285,7 +344,7 @@ def render_golden_frame(tpl, p, src, dst, start, duration, out_w, out_h, fps, cr
             f"[base][1:v]overlay=0:0:shortest=1[b2];"
             f"[b2][3:v]overlay=0:0:shortest=1,format=yuv420p[v]"
         )
-        cmd = ["ffmpeg", "-v", "error", "-y",
+        cmd = [FFMPEG, "-v", "error", "-y",
                "-ss", str(start), "-t", str(duration), "-i", src,
                "-loop", "1", "-i", ov_path,
                "-loop", "1", "-i", mask_path,
@@ -427,7 +486,7 @@ def render_character_card(tpl, p, src, dst, start, duration, out_w, out_h, fps, 
         fc = (f"[0:v]scale={out_w}:{out_h}:force_original_aspect_ratio=increase,"
               f"crop={out_w}:{out_h},format=rgba[bg];"
               f"[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[v]")
-        cmd = ["ffmpeg", "-v", "error", "-y",
+        cmd = [FFMPEG, "-v", "error", "-y",
                "-ss", str(start), "-t", str(duration), "-i", src,
                "-framerate", str(fps), "-start_number", "0", "-i", os.path.join(tmp, "%05d.png"),
                "-filter_complex", fc, "-map", "[v]", "-an", "-t", str(duration),
@@ -453,7 +512,7 @@ def render_bilingual_title(tpl, p, src, dst, start, duration, out_w, out_h, fps,
     if p.get("auto_backing", True):
         try:
             probe_png = tempfile.mktemp(suffix=".png")
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start + min(0.4, duration / 3)),
+            subprocess.run([FFMPEG, "-v", "error", "-y", "-ss", str(start + min(0.4, duration / 3)),
                             "-i", src, "-frames:v", "1", probe_png], check=True)
             im = Image.open(probe_png).convert("L").resize((out_w, out_h))
             band = im.crop((int(out_w * 0.1), int(cy - out_h * 0.12),
@@ -534,7 +593,7 @@ def render_bilingual_title(tpl, p, src, dst, start, duration, out_w, out_h, fps,
         fc = (f"[0:v]scale={out_w}:{out_h}:force_original_aspect_ratio=increase,"
               f"crop={out_w}:{out_h},format=rgba[bg];"
               f"[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[v]")
-        cmd = ["ffmpeg", "-v", "error", "-y",
+        cmd = [FFMPEG, "-v", "error", "-y",
                "-ss", str(start), "-t", str(duration), "-i", src,
                "-framerate", str(fps), "-start_number", "0", "-i", os.path.join(tmp, "%05d.png"),
                "-filter_complex", fc, "-map", "[v]", "-an", "-t", str(duration),
