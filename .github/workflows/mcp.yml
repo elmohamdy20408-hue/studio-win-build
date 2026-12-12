@@ -66,6 +66,15 @@ jobs:
           python drive\qualify_mcp.py --exe "$env:GITHUB_WORKSPACE\app\concat.exe" --dump *> out\dump.txt
           Get-Content out\dump.txt -TotalCount 60
 
+      - name: MCP probe
+        if: inputs.mode == 'probe'
+        shell: pwsh
+        run: |
+          python drive\qualify_mcp.py --exe "$env:GITHUB_WORKSPACE\app\concat.exe" `
+            --clip "$env:GITHUB_WORKSPACE\drive\clips\1-31-gulf.mp4" `
+            --out "$env:GITHUB_WORKSPACE\out\probe" --probe *> out\probe.txt
+          Get-Content out\probe.txt -Tail 40
+
       - name: MCP sweep
         if: inputs.mode == 'sweep'
         shell: pwsh
