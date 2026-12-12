@@ -4,10 +4,9 @@ import { Glyph } from "../icons.slint";
 export component TemplatesDialog inherits Modal {
     in property <bool> busy;
     in property <string> status;
-    in property <string> clip;
+    in property <string> video-clip;
     in property <string> folder;
     callback render(id: string);
-    callback closed();
     title: "Elmohamdy Studio | Templates";
     note: "Ten built-in templates, rendered locally, source kept";
     glyph: Glyph.settings;
@@ -16,7 +15,7 @@ export component TemplatesDialog inherits Modal {
     VerticalLayout { padding: 20px; spacing: 8px;
         Text { text: "Ten built-in templates"; color: Theme.fg; font-size: 22px; height: 30px; }
         Text { text: "Each one takes the clip below and writes a rendered MP4 into the folder below. The source file is not changed."; color: Theme.fg-muted; wrap: word-wrap; height: 40px; }
-        Text { text: root.clip == "" ? "No video clip in the project." : root.clip; color: Theme.fg-muted; wrap: word-wrap; height: 30px; }
+        Text { text: root.video-clip == "" ? "No video clip in the project." : root.video-clip; color: Theme.fg-muted; wrap: word-wrap; height: 30px; }
         Text { text: root.folder == "" ? "" : "Writes to " + root.folder; color: Theme.fg-muted; wrap: word-wrap; height: 24px; }
         Button { label: "1. الإطار الدهبي + البلور فيل — Golden Frame + Blur Fill"; enabled: !root.busy; clicked => { root.render("daboul-golden-frame"); } }
         Button { label: "2. كارت الشخصية — صورة دايرة — Character Card"; enabled: !root.busy; clicked => { root.render("character-card"); } }

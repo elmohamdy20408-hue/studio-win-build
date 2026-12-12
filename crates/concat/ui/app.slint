@@ -1079,7 +1079,7 @@ export component App inherits Window {
     }
     TemplatesDialog {
         open: root.templates-open; busy: root.motion-busy; status: root.motion-status;
-        clip: root.templates-clip; folder: root.templates-folder;
+        video-clip: root.templates-clip; folder: root.templates-folder;
         closed => { root.templates-open = false; }
         render(id) => { root.templates-render(id); }
     }
