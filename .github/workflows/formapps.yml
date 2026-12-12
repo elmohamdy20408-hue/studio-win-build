@@ -1,0 +1,177 @@
+name: formapps
+# Does a Form family installer actually open on Windows? Download it, check the
+# published SHA256, install it silently, start it, and photograph the window.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "formvfx, formlit, formcut, or all"
+        required: true
+        default: "formvfx"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: formvfx
+            version: 0.65.0
+            repo: formVFX
+            asset: formvfx-0.65.0-windows-x64-setup.exe
+            sums: SHA256SUMS.txt
+          - app: formlit
+            version: 0.58.0
+            repo: formlit
+            asset: formlit-0.58.0-windows-x64-setup.exe
+            sums: SHA256SUMS.txt
+          - app: formcut
+            version: 2.35.0
+            repo: formcut
+            asset: formcut-2.35.0-windows-x64-setup.exe
+            sums: SHA256SUMS.txt
+    steps:
+      - name: Download the installer and the published sums
+        if: inputs.app == 'all' || inputs.app == matrix.app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $base = "https://github.com/nodemode-dev/${{ matrix.repo }}/releases/download/v${{ matrix.version }}"
+          $ErrorActionPreference = "Continue"
+          curl.exe -L --retry 3 --retry-delay 3 -o "out\${{ matrix.asset }}" "$base/${{ matrix.asset }}" 2>&1 | Select-Object -Last 3
+          curl.exe -L --retry 3 --retry-delay 3 -o "out\${{ matrix.sums }}" "$base/${{ matrix.sums }}" 2>&1 | Select-Object -Last 3
+          $ErrorActionPreference = "Stop"
+          Get-ChildItem out | Select-Object Name, Length | Format-Table
+          if (-not (Test-Path "out\${{ matrix.asset }}")) { throw "the installer did not download" }
+          if ((Get-Item "out\${{ matrix.asset }}").Length -lt 1000000) { throw "the installer is too small to be one: $((Get-Item "out\${{ matrix.asset }}").Length) bytes" }
+
+      - name: Check the SHA256 against what was published
+        if: inputs.app == 'all' || inputs.app == matrix.app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $file = "out\${{ matrix.asset }}"
+          $mine = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          "sha256 of the file: $mine" | Tee-Object -FilePath out\sha.txt
+          $sums = Get-Content "out\${{ matrix.sums }}" -Raw
+          "---- published ${{ matrix.sums }}" | Tee-Object -FilePath out\sha.txt -Append
+          $sums | Tee-Object -FilePath out\sha.txt -Append
+          $line = ($sums -split "`n" | Where-Object { $_ -match [regex]::Escape("${{ matrix.asset }}") } | Select-Object -First 1)
+          if (-not $line) { "the sums file does not list ${{ matrix.asset }}" | Tee-Object -FilePath out\sha.txt -Append; throw "no line for the installer in ${{ matrix.sums }}" }
+          $want = ($line -split '\s+')[0].Trim().ToLower()
+          "published sha256: $want" | Tee-Object -FilePath out\sha.txt -Append
+          if ($want -ne $mine) { throw "SHA256 does not match: file $mine, published $want" }
+          "SHA256 matches" | Tee-Object -FilePath out\sha.txt -Append
+          $api = Invoke-RestMethod -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" } "https://api.github.com/repos/nodemode-dev/${{ matrix.repo }}/releases/tags/v${{ matrix.version }}"
+          $a = $api.assets | Where-Object { $_.name -eq "${{ matrix.asset }}" }
+          if ($a -and $a.digest) {
+            "github's own digest: $($a.digest)" | Tee-Object -FilePath out\sha.txt -Append
+            if ($a.digest -ne "sha256:$mine") { throw "SHA256 does not match GitHub's own digest: $($a.digest)" }
+            "GitHub's digest matches too" | Tee-Object -FilePath out\sha.txt -Append
+          }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install it silently
+        if: inputs.app == 'all' || inputs.app == matrix.app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $before = Get-Process | Select-Object -ExpandProperty Id
+          $p = Start-Process -FilePath "out\${{ matrix.asset }}" -ArgumentList "/S" -PassThru -Wait
+          "installer exit: $($p.ExitCode)" | Tee-Object -FilePath out\install.txt
+          Start-Sleep -Seconds 5
+          $roots = @("$env:LOCALAPPDATA\Programs", "$env:LOCALAPPDATA", "$env:ProgramFiles", "${env:ProgramFiles(x86)}")
+          $found = @()
+          foreach ($r in $roots) {
+            if ($r -and (Test-Path $r)) {
+              $found += Get-ChildItem $r -Recurse -Filter *.exe -ErrorAction SilentlyContinue -Depth 3 |
+                Where-Object { $_.Name -match "${{ matrix.app }}" -or $_.Directory.Name -match "${{ matrix.app }}" } |
+                Select-Object -First 6
+            }
+          }
+          "---- exe candidates" | Tee-Object -FilePath out\install.txt -Append
+          $found | ForEach-Object { $_.FullName } | Tee-Object -FilePath out\install.txt -Append
+          if (-not $found) {
+            "nothing installed by name; listing what changed" | Tee-Object -FilePath out\install.txt -Append
+            Get-ChildItem "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Select-Object Name | Tee-Object -FilePath out\install.txt -Append
+            Get-ChildItem "$env:LOCALAPPDATA" -Directory -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 8 Name, LastWriteTime | Tee-Object -FilePath out\install.txt -Append
+          }
+
+      - name: Start it and photograph the window
+        if: inputs.app == 'all' || inputs.app == matrix.app
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class W {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+          }
+          "@
+          function Shot([string]$name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:GITHUB_WORKSPACE\out\$name.png")
+            $g.Dispose(); $bmp.Dispose()
+            "shot $name"
+          }
+          $exe = (Get-Content out\install.txt | Where-Object { $_ -match '\.exe$' } | Select-Object -First 1)
+          if (-not $exe) { throw "no installed exe to start" }
+          "starting: $exe" | Tee-Object -FilePath out\start.txt
+          $proc = Start-Process -FilePath $exe -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          while ($sw.Elapsed.TotalSeconds -lt 180) {
+            Start-Sleep -Milliseconds 700
+            $proc.Refresh()
+            if ($proc.HasExited) {
+              "the app exited on its own after $([int]$sw.Elapsed.TotalSeconds)s, code $($proc.ExitCode)" | Tee-Object -FilePath out\start.txt -Append
+              break
+            }
+            if ($proc.MainWindowHandle -ne 0) { break }
+          }
+          if (-not $proc.HasExited) {
+            "window handle: $($proc.MainWindowHandle) after $([int]$sw.Elapsed.TotalSeconds)s" | Tee-Object -FilePath out\start.txt -Append
+            "title: $($proc.MainWindowTitle)" | Tee-Object -FilePath out\start.txt -Append
+            if ($proc.MainWindowHandle -ne 0) {
+              [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+              [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+            }
+            Start-Sleep -Seconds 10
+            Shot "01-window"
+            Start-Sleep -Seconds 10
+            Shot "02-window-later"
+            Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object ProcessName, MainWindowTitle | Out-File out\windows.txt
+            Get-Process $proc.ProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
+          } else {
+            Shot "01-after-exit"
+          }
+
+      - name: What it left behind
+        if: always() && (inputs.app == 'all' || inputs.app == matrix.app)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          foreach ($f in @("out\stderr.txt","out\stdout.txt")) {
+            if (Test-Path $f) { "---- $f" ; Get-Content $f | Select-Object -Last 40 }
+          }
+          Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match 'form' } | Select-Object FullName, LastWriteTime
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: form-${{ matrix.app }}-out
+          path: out/
