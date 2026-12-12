@@ -44,7 +44,7 @@ jobs:
           Copy-Item "$src\*" app -Recurse -Force
           if (-not (Test-Path app\concat.exe)) { throw "concat.exe is not in the staged app" }
           $clip = Join-Path $env:USERPROFILE "clip.mp4"
-          & "app\ffmpeg.exe" -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3" -f lavfi -i "sine=frequency=440:duration=3" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
+          & "ffmpeg" -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3" -f lavfi -i "sine=frequency=440:duration=3" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
           if (-not (Test-Path $clip)) { throw "no clip" }
           "clip: $((Get-Item $clip).Length) bytes" | Tee-Object -FilePath out\run.txt
           python .github\gui_export_project.py "$env:GITHUB_WORKSPACE\app\concat.exe" $clip 2>&1 | Tee-Object -FilePath out\run.txt -Append
@@ -120,7 +120,7 @@ jobs:
           foreach ($f in $moved) {
             "== $($f.FullName) $($f.Length) bytes" | Tee-Object -FilePath out\run.txt -Append
             Copy-Item $f.FullName out\ -Force
-            & "app\ffprobe.exe" -v error -show_entries format=duration,size:stream=codec_name,width,height,nb_frames -of json $f.FullName 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            & "ffprobe" -v error -show_entries format=duration,size:stream=codec_name,width,height,nb_frames -of json $f.FullName 2>&1 | Tee-Object -FilePath out\run.txt -Append
           }
           Get-Content out\stderr.txt -ErrorAction SilentlyContinue | Select-Object -Last 20
 

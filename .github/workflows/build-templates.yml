@@ -69,6 +69,11 @@ jobs:
           python scripts/package-resources.py --destination stage
           Copy-Item "target\x86_64-pc-windows-msvc\release\concat.exe" stage\
           Copy-Item "$env:FFMPEG_DIR\bin\*.dll" stage\
+          # The pack renders with an ffmpeg program, not the linked libraries:
+          # without these two beside concat.exe the ten templates fail on a
+          # machine that has no ffmpeg of its own.
+          Copy-Item "$env:FFMPEG_DIR\bin\ffmpeg.exe" stage\
+          Copy-Item "$env:FFMPEG_DIR\bin\ffprobe.exe" stage\
           Copy-Item "onnxruntime-win-x64-$env:ORT_VERSION\lib\*.dll" stage\
           Get-ChildItem stage | Select-Object Name, Length | Format-Table
           Get-ChildItem stage\resources -Recurse -File | Measure-Object -Property Length -Sum |
