@@ -1,0 +1,31 @@
+name: ffmpeg-caps
+# What the FFmpeg we ship can actually do: libass (Arabic shaping through
+# harfbuzz/fribidi), libfreetype, and the filters that need them.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  caps:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Fetch the build we ship and ask it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n8.1.3-9-g29e619e767-win64-lgpl-shared-8.1.zip"
+          Expand-Archive ffmpeg.zip -DestinationPath ffdl
+          $dir = (Get-ChildItem ffdl -Directory | Select-Object -First 1).FullName
+          "DIR: $dir"
+          & "$dir\bin\ffmpeg.exe" -version 2>&1 | Select-Object -First 3
+          "--- configuration line:"
+          & "$dir\bin\ffmpeg.exe" -version 2>&1 | Select-String -Pattern "configuration"
+          "--- ass in filters:"
+          & "$dir\bin\ffmpeg.exe" -hide_banner -filters 2>&1 | Select-String -Pattern "\bass\b|subtitles"
+          "--- encoders we may use:"
+          & "$dir\bin\ffmpeg.exe" -hide_banner -encoders 2>&1 | Select-String -Pattern "libx264|h264_mf|libopenh264|mpeg4"
+          "--- libs beside it:"
+          Get-ChildItem "$dir\bin" -Filter *.dll | Select-Object Name | Format-Table
