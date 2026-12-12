@@ -52,7 +52,7 @@
       "label_en": "Second clip",
       "label_ar": "اللقطة التانية",
       "type": "video",
-      "default": "media/portrait3.mp4"
+      "default": ""
     },
     {
       "key": "gap",

@@ -230,6 +230,11 @@ def render_arabic_captions(tpl, p, src, dst, start, duration, out_w, out_h, fps,
 # ---------------------------------------------------------------- 7. split screen
 def render_split_screen(tpl, p, src, dst, start, duration, out_w, out_h, fps, crf):
     k = _k(out_w)
+    # A second clip the person has not chosen yet must not stop the render:
+    # the same clip beside itself is a real split screen.
+    if not os.path.isfile(str(p.get("video_b") or "")):
+        p = dict(p)
+        p["video_b"] = src
     gap = float(p.get("gap", 10)) * k
     half_w = int((out_w - gap) / 2)
     gold = E.rgba(p.get("divider_color", "#C8A24A"))
@@ -307,10 +312,18 @@ def render_card_3d(tpl, p, src, dst, start, duration, out_w, out_h, fps, crf):
             card.paste(ph, (0, 0))
         f1 = E.font(p.get("font_ar", "Almarai"), int(float(p.get("size_ar", 52)) * k))
         f2 = E.font(p.get("font_en", "Bebas Neue"), int(float(p.get("size_en", 30)) * k))
-        d.text((cw - 30 * k, int(chh * 0.62)), p.get("text_ar", "اسم البطل"), font=f1,
-               fill=cream, anchor="ra", direction="rtl", language="ar")
-        d.text((cw - 30 * k, int(chh * 0.62) + f1.size * 1.15), str(p.get("text_en", "")).upper(),
-               font=f2, fill=accent, anchor="ra")
+        # The card is pasted centred at (cx, cy) once it has settled, so the
+        # Arabic burned in afterwards lands on the card and not on the frame.
+        cx = out_w // 2
+        cy = int(out_h * float(p.get("pos_y", 0.5)))
+        E._ASS_OFFSET = (cx - cw / 2.0, cy - chh / 2.0)
+        try:
+            d.text((cw - 30 * k, int(chh * 0.62)), p.get("text_ar", "اسم البطل"), font=f1,
+                   fill=cream, anchor="ra", direction="rtl", language="ar")
+            d.text((cw - 30 * k, int(chh * 0.62) + f1.size * 1.15), str(p.get("text_en", "")).upper(),
+                   font=f2, fill=accent, anchor="ra")
+        finally:
+            E._ASS_OFFSET = (0.0, 0.0)
         total = max(1, int(round(duration * fps)))
         in_s = float(p.get("in_ms", 800)) / 1000.0
         tilt = float(p.get("tilt", 16))
@@ -372,8 +385,13 @@ def render_lower_third(tpl, p, src, dst, start, duration, out_w, out_h, fps, crf
                 x = margin - (1 - a_in) * 60 * k
                 y = out_h * float(p.get("pos_y", 0.78))
                 pad = 26 * k
+                # The Latin name sits on the left of the same row, so the
+                # panel has to be wide enough for it too: it used to run
+                # under the Arabic name.
+                en_w = (f_en.getlength(str(p["name_en"]).upper()) + 26 * k
+                        if p.get("name_en") else 0.0)
                 box_w = max(f_name.getlength(p.get("name_ar", "")),
-                            f_role.getlength(p.get("role_ar", ""))) + pad * 2 + 14 * k
+                            f_role.getlength(p.get("role_ar", ""))) + pad * 2 + 14 * k + en_w
                 box_h = f_name.size + f_role.size + pad * 2.2
                 d.rounded_rectangle([x, y, x + box_w, y + box_h], radius=10 * k,
                                     fill=E.rgba(p.get("panel_color", "#0C0B09"))[:3]

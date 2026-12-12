@@ -102,6 +102,9 @@ _ASS_LINES = []
 _ASS_FPS = 30.0
 _ASS_FRAME = 0
 _ASS_NOW = 0.0
+# Text drawn into a smaller image (a card) is recorded in that image's
+# coordinates; the renderer sets where that image lands in the frame.
+_ASS_OFFSET = (0.0, 0.0)
 _ARABIC = _re.compile("[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
 
 
@@ -135,7 +138,8 @@ def _ass_colour(fill):
 
 def _record(xy, text, font, fill, anchor):
     align = _ass_align(anchor)
-    y = float(xy[1])
+    x = float(xy[0]) + _ASS_OFFSET[0]
+    y = float(xy[1]) + _ASS_OFFSET[1]
     size = float(getattr(font, "size", 48) or 48)
     # Pillow's "a" anchor is the ascender's top; libass's top alignment is the
     # top of a line box that carries leading above it. Lift it by the gap.
@@ -143,7 +147,7 @@ def _record(xy, text, font, fill, anchor):
         y -= 0.12 * size
     _ASS_LINES.append({
         "text": text,
-        "x": float(xy[0]), "y": y,
+        "x": x, "y": y,
         "size": size,
         "colour": _ass_colour(fill),
         "align": align,
@@ -248,7 +252,10 @@ def _burn_arabic(path, w, h, fps, duration):
             tags = "\\an%d\\pos(%.1f,%.1f)\\fs%.1f\\c%s" % (align, x, y, size, colour)
             if face:
                 tags += "\\fn" + face
-            end = min(float(duration), last + 1.0 / (fps or 30))
+            # Drawn on one frame only (a card, a logo) means "for the whole
+            # clip"; drawn per frame means "from its first to its last".
+            end = (min(float(duration), last + 1.0 / (fps or 30))
+                   if last > first else float(duration))
             body.append("Dialogue: 0,%s,%s,Main,,0,0,0,,{%s}%s" % (
                 _ass_time(first), _ass_time(end), tags, text.replace("\n", "\\N")))
         with open(os.path.join(work, "subs.ass"), "w", encoding="utf-8") as f:
