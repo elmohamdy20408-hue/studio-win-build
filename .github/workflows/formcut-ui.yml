@@ -89,4 +89,6 @@ jobs:
         if: always()
         with:
           name: formcut-ui-out
-          path: out/
+          path: |
+            out/*.png
+            out/*.txt
