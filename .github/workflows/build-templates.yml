@@ -122,13 +122,15 @@ jobs:
             $d = [double](ffprobe -v error -show_entries format=duration -of csv=p=0 $out)
             $b = (Get-Item $out).Length
             $size = ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x $out
-            $psnr = (ffmpeg -v info -ss 2 -i $out -ss 2 -i "$work\src.mp4" -filter_complex "[1:v]scale=$($size):force_original_aspect_ratio=decrease,pad=$($size):(ow-iw)/2:(oh-ih)/2,setsar=1[b];[0:v]setsar=1[a];[a][b]psnr" -f null - 2>&1 | Out-String)
-            $avg = ([regex]::Match($psnr, "average:([0-9.]+)")).Groups[1].Value
-            "RESULT $id duration=$d bytes=$b size=$size psnr_vs_source=$avg"
+            "RESULT $id duration=$d bytes=$b size=$size"
             if ($d -gt 0 -and $b -gt 1000) { $ok++ } else { $bad++ }
           }
           "PROOF index=10 rendered=$ok of 3 failures=$bad"
           if ($ok -ne 3 -or $bad -ne 0) { throw "only $ok of 3 rendered, $bad failed" }
+          # The three renders travel with the run, so they can be opened.
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item "$work\*.mp4" out\ -Force
+          exit 0
 
       - name: Does it start
         shell: pwsh
@@ -157,3 +159,4 @@ jobs:
           path: |
             stage/
             build.log
+            out/
