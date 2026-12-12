@@ -1,0 +1,15 @@
+id = "elmohamdy.title-grotesk-clean"
+name = "Grotesk Clean"
+language = "Latin"
+order = 205
+offsetY = -0.1
+description = "A clean grotesk lower third for series numbering."
+
+[style]
+content = "Episode 01"
+fontFamily = "Space Grotesk"
+fontWeight = 700
+fontSize = 0.065
+strokeWidth = 0.0
+strokeColor = "#000000"
+color = "#ffffff"

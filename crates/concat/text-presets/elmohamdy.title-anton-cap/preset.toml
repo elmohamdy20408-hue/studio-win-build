@@ -1,0 +1,15 @@
+id = "elmohamdy.title-anton-cap"
+name = "Anton Cap"
+language = "Latin"
+order = 200
+offsetY = 0.06
+description = "Heavy condensed caps for a name card over action."
+
+[style]
+content = "CHAMPION"
+fontFamily = "Anton"
+fontWeight = 400
+fontSize = 0.115
+strokeWidth = 0.008
+strokeColor = "#000000"
+color = "#ffffff"

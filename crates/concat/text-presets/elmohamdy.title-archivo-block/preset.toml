@@ -1,0 +1,15 @@
+id = "elmohamdy.title-archivo-block"
+name = "Archivo Block"
+language = "Latin"
+order = 202
+offsetY = 0.02
+description = "A solid block of type with a dark keyline, made to sit on busy footage."
+
+[style]
+content = "NO LIMITS"
+fontFamily = "Archivo Black"
+fontWeight = 400
+fontSize = 0.095
+strokeWidth = 0.012
+strokeColor = "#141414"
+color = "#ffe14d"

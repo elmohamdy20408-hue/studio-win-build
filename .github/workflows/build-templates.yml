@@ -112,7 +112,7 @@ jobs:
           ffmpeg -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=4" -f lavfi -i "sine=frequency=440:duration=4" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -y "$work\src.mp4"
           if ($LASTEXITCODE -ne 0) { throw "could not make the test clip" }
           $ok = 0; $bad = 0
-          foreach ($id in @("lower-third", "bilingual-title", "arabic-captions")) {
+          foreach ($id in @("daboul-golden-frame", "character-card", "bilingual-title", "logo-intro", "outro-card", "arabic-captions", "split-screen", "clone-glitch", "card-3d", "lower-third")) {
             $out = "$work\$id.mp4"
             & $py -I "$root\emrender.py" render --template "$root\pack\$id" --input "$work\src.mp4" --output $out 2>&1 | Write-Host
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { $bad++; Write-Host "FAILED $id"; continue }
@@ -124,8 +124,19 @@ jobs:
             "RESULT $id duration=$d bytes=$b size=$size psnr_vs_source=$avg"
             if ($d -gt 0 -and $b -gt 1000) { $ok++ } else { $bad++ }
           }
-          "PROOF index=10 rendered=$ok of 3 failures=$bad"
-          if ($ok -ne 3 -or $bad -ne 0) { throw "only $ok of 3 rendered, $bad failed" }
+          "PROOF index=10 rendered=$ok of 10 failures=$bad"
+          if ($ok -ne 10 -or $bad -ne 0) { throw "only $ok of 10 rendered, $bad failed" }
+
+      - name: The six title presets on a mixed Arabic line
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:CARGO_TARGET_DIR = "$env:GITHUB_WORKSPACE\target"
+          $presets = "$env:GITHUB_WORKSPACE\crates\concat\text-presets"
+          New-Item -ItemType Directory -Force out\presets | Out-Null
+          cargo run -q -p concat-text --example preset_arabic_qa -- "$presets" "out\presets" 2>&1 | Tee-Object -FilePath out\presets.txt
+          if ($LASTEXITCODE -ne 0) { throw "the preset render exited $LASTEXITCODE" }
+          Get-ChildItem out\presets -Filter *.png | Select-Object Name, Length | Format-Table | Out-String | Tee-Object -FilePath out\presets.txt -Append
 
       - name: Does it start
         shell: pwsh
