@@ -1,0 +1,59 @@
+# Probes sample (0.5625,0.5625) in an 8x8 picture at clip_time zero.
+# Default: q=.0625/.25=.25, band=(1-.25^2)^2=.87890625.
+# These are independently calculated scene-linear values, not measured fits.
+[[probe]]
+name = "default quartic band"
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.619453125, 0.619453125, 0.619453125, 1]
+
+[[probe]]
+name = "minimum all controls is identity because light is zero"
+at = "min"
+input = [0.8, 0.4, 0.2, 1]
+expect = [0.8, 0.4, 0.2, 1]
+
+[[probe]]
+name = "maximum all controls is outside band"
+at = "max"
+input = [0.1, 0.05, 0.02, 1]
+expect = [0.1, 0.05, 0.02, 1]
+
+[[probe]]
+name = "stripe centre full light preserves HDR and negative colour"
+input = [4, 0.2, -0.05, 1]
+expect = [5, 1.2, 0.95, 1]
+[probe.params]
+amount = 100
+position = 0.0625
+speed = 0
+
+[[probe]]
+name = "transparent pixel is unchanged"
+input = [0.4, 0.2, 0.1, 0]
+expect = [0.4, 0.2, 0.1, 0]
+
+[[probe]]
+name = "half alpha gets same straight colour, alpha preserved"
+input = [0.18, 0.1, 0.05, 0.5]
+expect = [0.619453125, 0.539453125, 0.489453125, 0.5]
+
+[[probe]]
+name = "outside compact support is identity"
+input = [0.8, 0.4, 0.2, 1]
+expect = [0.8, 0.4, 0.2, 1]
+[probe.params]
+position = -1
+
+[[probe]]
+name = "ninety degree normal has same distance on diagonal probe"
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.619453125, 0.619453125, 0.619453125, 1]
+[probe.params]
+angle = 90
+
+[[probe]]
+name = "quartic support boundary is identity"
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.18, 0.18, 0.18, 1]
+[probe.params]
+position = -0.1875

@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.vhs-damage"
+name = "VHS Damage"
+kind = "transition"
+category = "Glitch"
+order = 111
+description = "Tape tracking errors tear the picture sideways and colour-bleed it through the cut."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 60
+step = 1
+unit = "%"
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

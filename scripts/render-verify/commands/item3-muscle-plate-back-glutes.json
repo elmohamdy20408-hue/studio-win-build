@@ -1,0 +1,16 @@
+{
+  "op": "insertMusclePlate",
+  "spec": {
+    "plate": "back",
+    "active": [
+      "glutes"
+    ],
+    "fadeIn": 0.5,
+    "fadeOut": 0.5,
+    "height": 0.6,
+    "centerY": 0.0,
+    "centerX": 0.0,
+    "start": 0.5,
+    "duration": 4.0
+  }
+}

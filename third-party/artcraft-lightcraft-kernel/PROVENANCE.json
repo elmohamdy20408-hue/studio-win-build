@@ -1,0 +1,15 @@
+{
+  "repository": "https://github.com/storytold/lightcraft",
+  "commit": "7db608d694c61bece72cf416bed93ee0c282f4aa",
+  "source": "crates/pipeline/src/curve.rs",
+  "source_sha256": "3669e7b5e30afe708c4b9d94ddbb64a6fa4113df8112319009a6ce852c89dd9d",
+  "symbols": [
+    "ParametricCurve",
+    "3upstreamtests"
+  ],
+  "modifications": [
+    "TypedlocalnumericToneCurveinputadapter;to_lutreturnsVecnotexternalLut1",
+    "2newadaptertests,noexistingStudioLUT/editorfieldchange"
+  ],
+  "license": "MITselected;fullrootMIT/NOTICEretained;selectedfirstpartycodeonly,nobrands/fonts/assets/models/hosts"
+}

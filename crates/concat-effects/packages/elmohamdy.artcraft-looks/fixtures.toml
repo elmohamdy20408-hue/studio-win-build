@@ -1,0 +1,64 @@
+[[probe]]
+name = "default amount zero is neutral"
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.18, 0.12, 0.08, 0.5]
+
+[[probe]]
+name = "minimum bypass"
+at = "min"
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.18, 0.12, 0.08, 0.5]
+
+[[probe]]
+name = "maximum Night at full amount"
+at = "max"
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.062278820487063284, 0.05461325305530801, 0.06755049068790936, 0.5]
+
+[[probe]]
+name = "SDR look index 1 at full amount"
+params = { look_index = 1, amount = 100 }
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.2147839403322614, 0.1594434565265226, 0.08707635946770122, 0.5]
+
+[[probe]]
+name = "SDR look index 2 at full amount"
+params = { look_index = 2, amount = 100 }
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.21605596594104304, 0.13849562934177914, 0.08393501114411454, 0.5]
+
+[[probe]]
+name = "SDR look index 3 at full amount"
+params = { look_index = 3, amount = 100 }
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.13781736906769618, 0.10754461467154247, 0.10173060680382734, 0.5]
+
+[[probe]]
+name = "SDR look index 4 at full amount"
+params = { look_index = 4, amount = 100 }
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.13399543838590408, 0.10397982489632573, 0.08244520073384808, 0.5]
+
+[[probe]]
+name = "SDR look index 5 at full amount"
+params = { look_index = 5, amount = 100 }
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.17328379528614368, 0.13474927595288386, 0.10651864068860795, 0.5]
+
+[[probe]]
+name = "SDR look index 6 at full amount"
+params = { look_index = 6, amount = 100 }
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.11795559387511959, 0.11795559387511959, 0.11795559387511959, 0.5]
+
+[[probe]]
+name = "SDR look index 7 at full amount"
+params = { look_index = 7, amount = 100 }
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.2532438323649766, 0.12694036267247683, 0.04811361841337878, 0.5]
+
+[[probe]]
+name = "SDR look index 8 at full amount"
+params = { look_index = 8, amount = 100 }
+input = [0.18, 0.12, 0.08, 0.5]
+expect = [0.062278820487063284, 0.05461325305530801, 0.06755049068790936, 0.5]

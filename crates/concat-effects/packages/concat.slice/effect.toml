@@ -1,0 +1,21 @@
+format = 2
+
+[effect]
+id = "concat.slice"
+name = "Slice"
+kind = "transition"
+category = "Slide"
+order = 114
+description = "Vertical strips of the outgoing shot slide away one after another."
+
+[[param]]
+key = "slices"
+label = "Slices"
+min = 2
+max = 24
+default = 8
+step = 1
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

@@ -1,0 +1,35 @@
+{
+  "op": "insertStrengthCurve",
+  "spec": {
+    "points": [
+      {
+        "label": "Bottom",
+        "height": 0.9
+      },
+      {
+        "label": "Halfway",
+        "height": 0.45
+      },
+      {
+        "label": "Almost up",
+        "height": 0.3
+      },
+      {
+        "label": "Lockout",
+        "height": 0.15
+      }
+    ],
+    "title": "Where the lift is hardest",
+    "footnote": "Rough approximation, not measured data",
+    "you": {
+      "from": 0.0,
+      "to": 3.0,
+      "rideStart": 1.5,
+      "rideEnd": 3.5,
+      "label": ""
+    },
+    "centerY": 0.0,
+    "start": 0.5,
+    "duration": 4.0
+  }
+}

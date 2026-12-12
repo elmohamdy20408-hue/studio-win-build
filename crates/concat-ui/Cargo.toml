@@ -1,0 +1,18 @@
+[package]
+name = "concat-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Elmohamdy Studio generated native interface"
+
+[dependencies]
+# Renderer/backend features continue to come from the platform app dependency.
+# Cargo unifies the same Slint version in the target graph.
+slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2"] }
+slint-interpreter = "1.18"
+spin_on = "0.1"
+
+[lints]
+workspace = true

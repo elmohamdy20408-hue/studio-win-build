@@ -1,0 +1,21 @@
+format = 2
+
+[effect]
+id = "concat.mosaic"
+name = "Mosaic"
+kind = "transition"
+category = "Basic"
+order = 106
+description = "The outgoing shot breaks into blocks that grow, then shrink into the incoming shot."
+
+[[param]]
+key = "blocks"
+label = "Block count"
+min = 4
+max = 64
+default = 24
+step = 1
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

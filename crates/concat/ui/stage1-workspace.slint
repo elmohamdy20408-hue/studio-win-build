@@ -1,0 +1,86 @@
+// Diagnostic Stage1 only. Full UI stays in app.slint, unchanged.
+import { Editor } from "editor.slint";
+
+export component Stage1Button inherits Rectangle {
+    in property <string> label;
+    callback activated();
+    min-height: 32px;
+    min-width: 80px;
+    background: hit.pressed ? #445577 : #26364b;
+    border-radius: 4px;
+    Text { text: root.label; color: white; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+    hit := TouchArea { clicked => { root.activated(); } }
+}
+
+export component Stage1Workspace inherits Rectangle {
+    background: #141b25;
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        Text { text: "STAGE1 DIAGNOSTIC UI: native engine, limited controls. Not the full editor."; color: #ffcf70; wrap: word-wrap; }
+        HorizontalLayout {
+            Stage1Button { label: "Import media"; activated => { Editor.import-media(); } }
+            Stage1Button { label: "Play / pause"; activated => { Editor.play-toggled(); } }
+            Stage1Button { label: "Start"; activated => { Editor.seek(0); } }
+            Stage1Button { label: "Back 1s"; activated => { Editor.seek(Math.max(0, Editor.playhead - 1)); } }
+            Stage1Button { label: "Next 1s"; activated => { Editor.seek(Math.min(Editor.duration-seconds, Editor.playhead + 1)); } }
+            Stage1Button { label: "Undo"; activated => { Editor.undo(); } }
+            Stage1Button { label: "Redo"; activated => { Editor.redo(); } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                min-width: 230px;
+                max-width: 300px;
+                Text { text: "Media (click to place at playhead)"; color: white; }
+                Flickable {
+                    viewport-height: Editor.media.length * 35px;
+                    preferred-height: 160px;
+                    vertical-stretch: 1;
+                    for item[index] in Editor.media: Stage1Button {
+                        x: 0px;
+                        y: index * 35px;
+                        width: parent.width;
+                        height: 32px;
+                        max-height: 32px;
+                        label: item.name;
+                        activated => { Editor.media-activate(item.id); }
+                    }
+                }
+                Text { text: "Text cards (click at playhead)"; color: white; }
+                Flickable {
+                    viewport-height: Editor.style-presets.length * 35px;
+                    preferred-height: 160px;
+                    vertical-stretch: 1;
+                    for preset[index] in Editor.style-presets: Stage1Button {
+                        x: 0px;
+                        y: index * 35px;
+                        width: parent.width;
+                        height: 32px;
+                        max-height: 32px;
+                        label: preset.name;
+                        activated => { Editor.library-add-text(preset.id); }
+                    }
+                }
+            }
+            VerticalLayout {
+                Image { min-height: 160px; vertical-stretch: 2; source: Editor.preview-frame; image-fit: contain; }
+                Text { text: "Clips (click to seek to start). Full lanes and inspector are excluded from Stage1."; color: #becada; wrap: word-wrap; }
+                Flickable {
+                    viewport-height: Editor.clips.length * 35px;
+                    preferred-height: 120px;
+                    vertical-stretch: 1;
+                    for clip[index] in Editor.clips: Stage1Button {
+                        x: 0px;
+                        y: index * 35px;
+                        width: parent.width;
+                        height: 32px;
+                        max-height: 32px;
+                        label: clip.name;
+                        activated => { Editor.seek(clip.start); }
+                    }
+                }
+            }
+        }
+    }
+}

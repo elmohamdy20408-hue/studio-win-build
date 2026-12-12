@@ -1,0 +1,15 @@
+{
+  "repository": "https://github.com/storytold/soundcraft",
+  "commit": "56d5c38547fbfd5a9eb1543da9b7558f3a836a8d",
+  "source": "crates/dsp/src/pan.rs",
+  "source_sha256": "1d7b8cdd516b4747c0a5238bfbf017b6ea21ff427e18a5ba3d027f232c9daa6b",
+  "symbols": [
+    "PanLaw",
+    "gains"
+  ],
+  "modifications": [
+    "Onlystereopankernel,nosurround/hosts/plugins",
+    "Explicitmono_to_stereoboundedadapter+4tests;existingStudiopanunmodified"
+  ],
+  "license": "MITselected;fullrootMIT/NOTICEretained;selectedfirstpartycodeonly,nobrands/fonts/assets/models/hosts"
+}

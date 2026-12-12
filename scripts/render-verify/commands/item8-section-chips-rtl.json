@@ -1,0 +1,13 @@
+{
+  "op": "insertSectionChips",
+  "spec": {
+    "titles": [
+      "الإعداد",
+      "النزول"
+    ],
+    "arabicDigits": true,
+    "centerY": -0.1,
+    "start": 0.5,
+    "duration": 4.0
+  }
+}

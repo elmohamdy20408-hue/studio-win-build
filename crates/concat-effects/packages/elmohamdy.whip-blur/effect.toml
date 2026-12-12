@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "elmohamdy.whip-blur"
+name = "Whip Blur"
+kind = "transition"
+category = "Blur"
+order = 2
+description = "The outgoing shot whips out to the right with a motion blur that swells to the middle of the cut, the incoming one whips in from the left; the swap hides in the blur. Elmohamdy Studio package."
+
+[[param]]
+key = "strength"
+label = "Strength"
+unit = "%"
+min = 0
+max = 100
+step = 1
+default = 70
+
+[transition]
+fallback = "cross-fade"
+entry = "effect.wgsl"

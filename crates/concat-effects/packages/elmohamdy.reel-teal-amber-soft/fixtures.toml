@@ -1,0 +1,43 @@
+# Colours in the working space: linear light. Pinned from GPU renders.
+# Vignette is set to 0 in the probes so a flat picture is not darkened at its corners.
+
+[[probe]]
+name = "mid grey"
+params = { vignette = 0 }
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.17810059, 0.15698242, 0.13891602, 1.0]
+
+[[probe]]
+name = "skin"
+params = { vignette = 0 }
+input = [0.45, 0.25, 0.15, 1]
+expect = [0.49682617, 0.21386719, 0.13208008, 1.0]
+
+[[probe]]
+name = "white"
+params = { vignette = 0 }
+input = [1, 1, 1, 1]
+expect = [0.96435547, 0.9453125, 0.92871094, 1.0]
+
+[[probe]]
+name = "deep shadow"
+params = { vignette = 0 }
+input = [0.003, 0.003, 0.006, 1]
+expect = [0.0027656555, 0.003293991, 0.0066070557, 1.0]
+
+[[probe]]
+name = "default"
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.17810059, 0.15698242, 0.13891602, 1.0]
+
+[[probe]]
+name = "minimum, every slider at its lowest"
+at = "min"
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.029693604, 0.029693604, 0.029693604, 1.0]
+
+[[probe]]
+name = "maximum, every slider at its highest"
+at = "max"
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.8051758, 0.70996094, 0.640625, 1.0]

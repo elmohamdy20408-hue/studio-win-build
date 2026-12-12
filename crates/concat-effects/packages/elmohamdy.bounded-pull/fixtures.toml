@@ -1,0 +1,46 @@
+# Flat fields pin the colour/alpha contract, not the spatial warp.
+[[probe]]
+name = "default interior colour"
+input = [0.25, 0.55, 0.85, 1]
+expect = [0.25, 0.55, 0.85, 1]
+
+[[probe]]
+name = "minimum strength identity"
+at = "min"
+input = [2.0, 0.25, 0.4, 0.5]
+expect = [2.0, 0.25, 0.4, 0.5]
+
+[[probe]]
+name = "maximum parameters bounded to interior"
+at = "max"
+input = [0.3, 0.35, 0.8, 1]
+expect = [0.3, 0.35, 0.8, 1]
+
+[[probe]]
+name = "zero offset preserves partial alpha and HDR"
+input = [2.0, 0.5, 0.25, 0.5]
+expect = [2.0, 0.5, 0.25, 0.5]
+[probe.params]
+dx = 0
+dy = 0
+
+[[probe]]
+name = "outside support identity"
+input = [0.3, 0.5, 0.8, 0.5]
+expect = [0.3, 0.5, 0.8, 0.5]
+[probe.params]
+x = 0
+y = 0
+radius = 1
+
+[[probe]]
+name = "transparent border uses premultiplied alpha not clamp"
+input = [0.4, 0.6, 0.8, 0.5]
+expect = [0.4, 0.6, 0.8, 0.421565]
+[probe.params]
+x = 56.25
+y = 56.25
+dx = 200
+dy = 0
+radius = 100
+strength = 100

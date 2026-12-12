@@ -1,0 +1,29 @@
+format = 2
+
+[effect]
+id = "concat.strobe"
+name = "Strobe"
+kind = "effect"
+category = "Light"
+order = 305
+description = "Flashes the picture white at a steady rate, like a strobe light."
+
+[[param]]
+key = "rate"
+label = "Flashes per second"
+min = 1
+max = 20
+default = 4
+step = 1
+
+[[param]]
+key = "power"
+label = "Power"
+min = 0
+max = 100
+default = 70
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

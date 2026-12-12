@@ -1,0 +1,14 @@
+RECTUS ABDOMINIS CAMERA OVERLAY QA
+Source model: https://github.com/kalibismail/hoik-muscle-model
+Retrieved via https://github.com/kalibismail/gymmetry-muscle-model
+Source GLB SHA256 d7ed0fea723cb4d7eef28ab9c1a0f9559ccb81197712f59a4a7c4e57fc070017
+Z-Anatomy, Gauthier Kervyn, based on BodyParts3D, DBCLS Japan, Kousaku Okubo.
+Muscle-focused derivative with bone, skin and tendon context: kalibismail, joined bilateral region geometry, decimated and smoothed. No third-party organs included per distributor.
+Z-Anatomy and this derivative: CC BY-SA 4.0. https://creativecommons.org/licenses/by-sa/4.0/
+Original BodyParts3D: CC BY-SA 2.1 Japan. https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en
+Official source: https://github.com/Z-Anatomy/Models-of-human-anatomy
+Studio changes: selected torso context from muscle-focused model; gray context, red paired rectus; smooth normal shading with baked vertex AO; orthographic anterior projection, crop, labels, transparent camera overlay.
+Rendered images and adapted overlay are offered under CC BY-SA 4.0. Preserve these credits, source links, modification note and license when redistributed.
+This private QA clip is not clinical advice or anatomy certification. Any future client/external adaptation needs ShareAlike review for the derived material before release. No client release authorized by this QA.
+
+Source inspection: GLB includes muscle meshes and small bone/skin/tendon context meshes. The file has no embedded license; provenance depends on this sidecar and the distributor source. Rectus geometry independently verified, not clinical certification.

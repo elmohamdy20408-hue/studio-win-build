@@ -1,0 +1,31 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+component Field inherits Rectangle {
+ in-out property <string> value;
+ height: 38px; background: Theme.well; border-width: 1px; border-color: Theme.line;
+ TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: 24px; text <=> root.value; color: Theme.fg; single-line: true; }
+}
+export component DocumentaryMotionDialog inherits Modal {
+ in property <bool> vox;
+ property <string> headline: "عنوان توضيحي / Original title";
+ property <string> subtitle: "Editable native layers / طبقات قابلة للتعديل";
+ property <string> seconds: "4";
+ in property <string> status;
+ callback autoassemble(title: string, subtitle: string, seconds: string, vox: bool);
+ callback insert(title: string, subtitle: string, seconds: string, vox: bool);
+ title: root.vox ? "Elmohamdy Studio | VOX motion" : "Elmohamdy Studio | Smooth motion";
+ note: "Private QA";
+ glyph: Glyph.settings;
+ surface-width: 760px; surface-height: 620px;
+ VerticalLayout { padding: 20px; spacing: 10px;
+ Text { text: root.vox ? "12 visual states per second, continuous media clock" : "Continuous eased 2D card motion, no overshoot"; color: Theme.fg; wrap: word-wrap; height: 44px; }
+ Text { text: "Title / العنوان"; color: Theme.fg; height: 22px; } Field { value <=> root.headline; }
+ Text { text: "Subtitle / عنوان فرعي"; color: Theme.fg; height: 22px; } Field { value <=> root.subtitle; }
+ Text { text: "Whole seconds, 1 to 10. Active timeline: 24, 25 or 30 fps."; color: Theme.fg; height: 22px; } Field { value <=> root.seconds; }
+ Text { text: "Card-only uses the playhead. Assembly uses selected library order, centered source windows, 2-second cuts with original audio, and opening card at zero. No smart shot choice. Edit titles, shapes and keys in the native inspector. One undo removes the insertion. No copied pack, external fonts, sound, 3D rig or generated media."; color: Theme.fg-muted; wrap: word-wrap; height: 94px; }
+ Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 42px; }
+ Button { label: "Selected sources: 2-second cuts + opening motion"; clicked => { root.autoassemble(root.headline,root.subtitle,root.seconds,root.vox); } }
+ Button { label: "Insert editable card / إدراج بطاقة قابلة للتعديل"; clicked => { root.insert(root.headline,root.subtitle,root.seconds,root.vox); } }
+ }
+}

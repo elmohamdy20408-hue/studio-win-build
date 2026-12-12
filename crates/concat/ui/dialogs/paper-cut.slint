@@ -1,0 +1,38 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+export component PaperCutDialog inherits Modal {
+    in property <string> sources;
+    property <string> plan;
+    property <bool> keep-audio: true;
+    callback assemble(plan: string, keep-audio: bool);
+    callback crop-flash(plan: string);
+    title: "Elmohamdy Studio | Paper cut";
+    note: "Deliberate source ranges";
+    glyph: Glyph.settings;
+    surface-width: 900px;
+    surface-height: 780px;
+    VerticalLayout {
+        padding: 22px; spacing: 10px;
+        Text { text: "Choose sources and optional reasons"; font-size: 22px; font-weight: 700; color: Theme.fg; height: 32px; }
+        Text { text: "Use sources you own or have permission to edit. Each line creates one editable clip on a separate timeline. Original sources and cuts stay unchanged."; wrap: word-wrap; color: Theme.fg-muted; height: 42px; }
+        Text { text: "Video sources (media ID, name, saved duration). Scroll list; actual picture bounds checked on assembly."; color: Theme.fg; height: 22px; }
+        Rectangle { background: Theme.well; border-width: 1px; border-color: Theme.line; height: 95px;
+            Flickable { x: 8px; y: 6px; width: parent.width - 16px; height: parent.height - 12px;
+                viewport-width: self.width;
+                viewport-height: source-list.preferred-height;
+                source-list := TextInput { text: root.sources; width: parent.width; height: self.preferred-height; wrap: word-wrap; color: Theme.fg-muted; font-size: 12px; single-line: false; read-only: true; selection-background-color: Theme.accent; selection-foreground-color: Theme.on-accent; }
+            }
+        }
+        Text { text: "One line: media-id | in seconds | out seconds [| optional reason]"; color: Theme.fg; height: 22px; }
+        Text { text: "In is inclusive, out is exclusive. Points must align to timeline frames. Example at 24fps: m1 | 2 | 4 | Establish the place before the detail"; color: Theme.fg-muted; wrap: word-wrap; height: 38px; }
+        Rectangle { background: Theme.well; border-width: 1px; border-color: Theme.line; vertical-stretch: 1;
+            TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.plan; single-line: false; wrap: word-wrap; color: Theme.fg; font-size: 14px; selection-background-color: Theme.accent; selection-foreground-color: Theme.on-accent; }
+        }
+        Button { label: root.keep-audio ? "Paper cut sound: keep" : "Paper cut sound: mute new clips"; clicked => { root.keep-audio = !root.keep-audio; } }
+        Text { text: "Optional reasons stay with the saved clips. One Undo removes the assembly. No automatic story, beat matching or finished-edit quality claim."; color: Theme.fg-muted; wrap: word-wrap; height: 38px; }
+        Text { text: "Spike below: exactly one range, minimum 18 frames. Duplicated overlay is 6 frames at centre, crop L10/T5/R15/B5%, static rectangle, RGB invert. Spike keeps base sound and mutes duplicate. No tracking."; color: Theme.fg-muted; wrap: word-wrap; height: 40px; }
+        Button { label: "Build static crop-flash spike (separate timeline)"; enabled: root.plan != ""; clicked => { root.crop-flash(root.plan); } }
+        Button { label: "Assemble deliberate ranges on a new timeline"; enabled: root.plan != ""; clicked => { root.assemble(root.plan, root.keep-audio); } }
+    }
+}

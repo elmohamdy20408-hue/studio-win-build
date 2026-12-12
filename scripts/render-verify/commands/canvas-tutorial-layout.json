@@ -1,0 +1,17 @@
+{
+  "op": "insertCanvasTemplate",
+  "spec": {
+    "layout": "yt-tutorial-thumb",
+    "texts": [
+      "Slot one",
+      "Slot two",
+      "Slot three",
+      "Step A",
+      "Step B",
+      "Step C",
+      "Slot seven"
+    ],
+    "start": 0.5,
+    "duration": 4.0
+  }
+}

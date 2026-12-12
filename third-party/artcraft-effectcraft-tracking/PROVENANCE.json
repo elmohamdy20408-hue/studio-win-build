@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/storytold/effectcraft",
+  "commit": "dfcb6d5356d0416717326b3c86e566f04b4f6649",
+  "sources": {
+    "crates/track/src/plane.rs": "df026457256fb4639813eb6e84d393b38d58cc0546d1accffc17175f90d23c49",
+    "crates/track/src/klt.rs": "b3cf31a0335d1d95fd2618d2f2d173da9bbab4c31e7515a53b1119781b3869ef",
+    "crates/track/src/fit.rs": "3471586a58908517af086a3a6eff8e7f1ff76cd6452c596b9336fae77b93423b",
+    "crates/track/src/solve.rs": "5caea54ea02833f351744c30eb42316842b1c19f1a5037f147fc4f789345d304"
+  },
+  "ported": "Selectedstd-onlyPlane/KLT/fit/solvemodules,notwholecrate;nootherEffectCraftfeatures",
+  "changes": [
+    "Planeimage/channel/gaussian/enhancepathsnotneededbyKLTomitted",
+    "KLTImageconstructorsomitted;Frameadapterdirectanalysisluma",
+    "Rayonoperationssequential",
+    "Serdederivesremoved",
+    "Rawinternalmodulesprivate;boundedtrack_framesonlypublicentry",
+    "Upstreamfit/solveunittestsretained;upstreamKLT/PlanetestsomittedbecauserasterAPIdependency",
+    "4newFrameadaptertestsUNRUN"
+  ],
+  "license": "MITselected,rootnoticesretained,nomodels/runtime/brand/assets/dependencycodecopied"
+}

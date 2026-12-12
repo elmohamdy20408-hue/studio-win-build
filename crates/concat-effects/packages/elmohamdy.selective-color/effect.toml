@@ -1,0 +1,386 @@
+format = 2
+
+[effect]
+id = "elmohamdy.selective-color"
+name = "Selective Color - Studio"
+kind = "filter"
+category = "Color"
+version = 1
+description = "Nine weighted color ranges with cyan, magenta, yellow and black offsets. Positive black darkens; hue edits spare gray. Local bounded SDR approximation, not Adobe or print CMYK parity."
+
+[[param]]
+key = "reds_cyan"
+group = "Reds"
+label = "Cyan"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "reds_magenta"
+group = "Reds"
+label = "Magenta"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "reds_yellow"
+group = "Reds"
+label = "Yellow"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "reds_black"
+group = "Reds"
+label = "Black"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "yellows_cyan"
+group = "Yellows"
+label = "Cyan"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "yellows_magenta"
+group = "Yellows"
+label = "Magenta"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "yellows_yellow"
+group = "Yellows"
+label = "Yellow"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "yellows_black"
+group = "Yellows"
+label = "Black"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "greens_cyan"
+group = "Greens"
+label = "Cyan"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "greens_magenta"
+group = "Greens"
+label = "Magenta"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "greens_yellow"
+group = "Greens"
+label = "Yellow"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "greens_black"
+group = "Greens"
+label = "Black"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "cyans_cyan"
+group = "Cyans"
+label = "Cyan"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "cyans_magenta"
+group = "Cyans"
+label = "Magenta"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "cyans_yellow"
+group = "Cyans"
+label = "Yellow"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "cyans_black"
+group = "Cyans"
+label = "Black"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "blues_cyan"
+group = "Blues"
+label = "Cyan"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "blues_magenta"
+group = "Blues"
+label = "Magenta"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "blues_yellow"
+group = "Blues"
+label = "Yellow"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "blues_black"
+group = "Blues"
+label = "Black"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "magentas_cyan"
+group = "Magentas"
+label = "Cyan"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "magentas_magenta"
+group = "Magentas"
+label = "Magenta"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "magentas_yellow"
+group = "Magentas"
+label = "Yellow"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "magentas_black"
+group = "Magentas"
+label = "Black"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "whites_cyan"
+group = "Whites"
+label = "Cyan"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "whites_magenta"
+group = "Whites"
+label = "Magenta"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "whites_yellow"
+group = "Whites"
+label = "Yellow"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "whites_black"
+group = "Whites"
+label = "Black"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "neutrals_cyan"
+group = "Neutrals"
+label = "Cyan"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "neutrals_magenta"
+group = "Neutrals"
+label = "Magenta"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "neutrals_yellow"
+group = "Neutrals"
+label = "Yellow"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "neutrals_black"
+group = "Neutrals"
+label = "Black"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "blacks_cyan"
+group = "Blacks"
+label = "Cyan"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "blacks_magenta"
+group = "Blacks"
+label = "Magenta"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "blacks_yellow"
+group = "Blacks"
+label = "Yellow"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "blacks_black"
+group = "Blacks"
+label = "Black"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "original"
+group = "Mix"
+label = "Blend with Original"
+min = 0
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"
+
+[card]
+params = { reds_cyan = -35, blues_yellow = -30 }

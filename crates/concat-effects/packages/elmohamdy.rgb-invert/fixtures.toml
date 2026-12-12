@@ -1,0 +1,21 @@
+[[probe]]
+name = "full display negative preserves alpha"
+input = [0.2, 0.4, 0.7, 0.8]
+expect = [0.8, 0.6, 0.3, 0.8]
+[[probe]]
+name = "zero identity"
+params = { amount = 0 }
+input = [0.2, 0.4, 0.7, 1]
+expect = [0.2, 0.4, 0.7, 1]
+
+[[probe]]
+name = "minimum is identity"
+at = "min"
+input = [0.2, 0.4, 0.7, 1]
+expect = [0.2, 0.4, 0.7, 1]
+
+[[probe]]
+name = "maximum is the full negative"
+at = "max"
+input = [0.2, 0.4, 0.7, 0.8]
+expect = [0.8, 0.6, 0.3, 0.8]

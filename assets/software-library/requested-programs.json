@@ -1,0 +1,648 @@
+{
+  "title": "Elmohamdy Studio software roadmap",
+  "source_date": "2026-11-15",
+  "source_kind": "Owner-provided requirements list, not a current product survey",
+  "scope": "80 requested entries. Names do not mean installed apps, rebuilt tools, vendor equivalence, or a finished row. Every tool still needs implementation and real-content GUI/export review.",
+  "entries": [
+    {
+      "id": 1,
+      "name": "Adobe Premiere Pro",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 2,
+      "name": "DaVinci Resolve",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 3,
+      "name": "Final Cut Pro",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 4,
+      "name": "Avid Media Composer",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 5,
+      "name": "VEGAS Pro",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 6,
+      "name": "EDIUS",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 7,
+      "name": "Lightworks",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 8,
+      "name": "Filmora",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 9,
+      "name": "CyberLink PowerDirector",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 10,
+      "name": "Pinnacle Studio",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 11,
+      "name": "Kdenlive",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 12,
+      "name": "Shotcut",
+      "category": "Professional Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 13,
+      "name": "CapCut",
+      "category": "Fast Editing & Content Creation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 14,
+      "name": "Descript",
+      "category": "Fast Editing & Content Creation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 15,
+      "name": "Adobe Premiere Elements",
+      "category": "Fast Editing & Content Creation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 16,
+      "name": "Movavi Video Editor",
+      "category": "Fast Editing & Content Creation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 17,
+      "name": "Microsoft Clipchamp",
+      "category": "Fast Editing & Content Creation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 18,
+      "name": "Apple iMovie",
+      "category": "Fast Editing & Content Creation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 19,
+      "name": "Adobe After Effects",
+      "category": "Motion Graphics & Animation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 20,
+      "name": "Apple Motion",
+      "category": "Motion Graphics & Animation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 21,
+      "name": "Cavalry",
+      "category": "Motion Graphics & Animation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 22,
+      "name": "Cinema 4D",
+      "category": "Motion Graphics & Animation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 23,
+      "name": "Rive",
+      "category": "Motion Graphics & Animation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 24,
+      "name": "Toon Boom Harmony",
+      "category": "Motion Graphics & Animation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 25,
+      "name": "Moho Pro",
+      "category": "Motion Graphics & Animation",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 26,
+      "name": "Foundry Nuke",
+      "category": "Visual Effects & Compositing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 27,
+      "name": "Blackmagic Fusion",
+      "category": "Visual Effects & Compositing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 28,
+      "name": "Autodesk Flame",
+      "category": "Visual Effects & Compositing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 29,
+      "name": "Silhouette",
+      "category": "Visual Effects & Compositing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 30,
+      "name": "Mocha Pro",
+      "category": "Visual Effects & Compositing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 31,
+      "name": "DaVinci Resolve Color",
+      "category": "Color Grading",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 32,
+      "name": "FilmLight Baselight",
+      "category": "Color Grading",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 33,
+      "name": "Colourlab AI",
+      "category": "Color Grading",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 34,
+      "name": "FilmConvert Nitrate",
+      "category": "Color Grading",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 35,
+      "name": "Lattice",
+      "category": "Color Grading",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 36,
+      "name": "Adobe SpeedGrade (Discontinued)",
+      "category": "Color Grading",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 37,
+      "name": "Adobe Audition",
+      "category": "Audio Editing & Sound Design",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 38,
+      "name": "Avid Pro Tools",
+      "category": "Audio Editing & Sound Design",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 39,
+      "name": "Steinberg Nuendo",
+      "category": "Audio Editing & Sound Design",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 40,
+      "name": "REAPER",
+      "category": "Audio Editing & Sound Design",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 41,
+      "name": "iZotope RX",
+      "category": "Audio Editing & Sound Design",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 42,
+      "name": "Steinberg WaveLab",
+      "category": "Audio Editing & Sound Design",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 43,
+      "name": "Audacity",
+      "category": "Audio Editing & Sound Design",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 44,
+      "name": "Blender",
+      "category": "3D Modeling, Animation & CGI",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 45,
+      "name": "Autodesk Maya",
+      "category": "3D Modeling, Animation & CGI",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 46,
+      "name": "Autodesk 3ds Max",
+      "category": "3D Modeling, Animation & CGI",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 47,
+      "name": "Cinema 4D",
+      "category": "3D Modeling, Animation & CGI",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 48,
+      "name": "SideFX Houdini",
+      "category": "3D Modeling, Animation & CGI",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 49,
+      "name": "ZBrush",
+      "category": "3D Modeling, Animation & CGI",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 50,
+      "name": "Substance 3D Painter",
+      "category": "3D Modeling, Animation & CGI",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 51,
+      "name": "Runway",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 52,
+      "name": "Kling AI",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 53,
+      "name": "Google Veo",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 54,
+      "name": "OpenAI Sora",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 55,
+      "name": "Adobe Firefly",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 56,
+      "name": "Luma Dream Machine",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 57,
+      "name": "Pika",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 58,
+      "name": "Hailuo AI",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 59,
+      "name": "HeyGen",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 60,
+      "name": "Synthesia",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 61,
+      "name": "Topaz Video AI",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 62,
+      "name": "AutoPod",
+      "category": "AI Video Production",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 63,
+      "name": "VN Video Editor",
+      "category": "Mobile Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 64,
+      "name": "LumaFusion",
+      "category": "Mobile Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 65,
+      "name": "Alight Motion",
+      "category": "Mobile Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 66,
+      "name": "KineMaster",
+      "category": "Mobile Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 67,
+      "name": "InShot",
+      "category": "Mobile Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 68,
+      "name": "PowerDirector Mobile",
+      "category": "Mobile Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 69,
+      "name": "GoPro Quik",
+      "category": "Mobile Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 70,
+      "name": "Adobe Premiere Mobile",
+      "category": "Mobile Video Editing",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 71,
+      "name": "FFmpeg",
+      "category": "Production & Workflow Tools",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 72,
+      "name": "Shutter Encoder",
+      "category": "Production & Workflow Tools",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 73,
+      "name": "HandBrake",
+      "category": "Production & Workflow Tools",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 74,
+      "name": "OBS Studio",
+      "category": "Production & Workflow Tools",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 75,
+      "name": "NVIDIA Broadcast",
+      "category": "Production & Workflow Tools",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 76,
+      "name": "Frame.io",
+      "category": "Production & Workflow Tools",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 77,
+      "name": "PluralEyes (Discontinued)",
+      "category": "Production & Workflow Tools",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 78,
+      "name": "Adobe Media Encoder",
+      "category": "Production & Workflow Tools",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 79,
+      "name": "Apple Compressor",
+      "category": "Production & Workflow Tools",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    },
+    {
+      "id": 80,
+      "name": "AJA System Test",
+      "category": "Production & Workflow Tools",
+      "status": "not_audited",
+      "native_equivalence_verified": false,
+      "gui_export_verified": false
+    }
+  ]
+}

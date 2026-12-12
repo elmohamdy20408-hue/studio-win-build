@@ -1,0 +1,72 @@
+format = 2
+
+[effect]
+id = "elmohamdy.reel-teal-amber"
+name = "Teal Amber Low-key"
+kind = "filter"
+category = "Cinematic"
+version = 1
+aliases = ["teal-amber-lowkey"]
+description = "A low-key teal and amber grade: crushed blacks, highlights capped near 65 percent, teal shadows, amber highlights, skin kept orange. Built as a node chain."
+
+[[param]]
+key = "exposure"
+group = "Node 1 - Light"
+label = "Exposure"
+min = -2.5
+max = 1
+default = -0.8
+step = 0.05
+unit = "EV"
+
+[[param]]
+key = "contrast"
+group = "Node 2 - Contrast"
+label = "Contrast"
+min = 0.5
+max = 2
+default = 2.0
+step = 0.01
+
+[[param]]
+key = "teal"
+group = "Node 5 - Split tone"
+label = "Teal shadows"
+min = 0
+max = 100
+default = 90
+step = 1
+unit = "%"
+
+[[param]]
+key = "amber"
+group = "Node 5 - Split tone"
+label = "Amber highlights"
+min = 0
+max = 100
+default = 55
+step = 1
+unit = "%"
+
+[[param]]
+key = "vignette"
+group = "Node 8 - Vignette"
+label = "Vignette"
+min = 0
+max = 1
+default = 0.35
+step = 0.01
+
+[[param]]
+key = "skin"
+group = "Node 3 - Midtones"
+label = "Midtone and skin hold"
+min = 0
+max = 100
+default = 75
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.radial-blur-transition"
+name = "Radial Blur"
+kind = "transition"
+category = "Blur"
+order = 116
+description = "The cut spins and smears around the centre before the incoming shot settles."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

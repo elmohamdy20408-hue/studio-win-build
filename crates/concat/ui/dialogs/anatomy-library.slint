@@ -1,0 +1,50 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+export component AnatomyLibrary inherits Modal {
+    callback import-item(index: int);
+    title: "Elmohamdy Studio | Anatomy references";
+    note: "16 static references";
+    glyph: Glyph.settings;
+    surface-width: 980px;
+    surface-height: 730px;
+    VerticalLayout {
+        padding: 20px; spacing: 14px;
+        Text { text: "Educational references, not body tracking"; font-size: 22px; font-weight: 700; color: Theme.fg; height: 34px; }
+        Text { text: "Import a transparent reference into Media, then add it to a separate track above your footage. Sources, licence and modification notes are saved beside each imported asset. No clinical accuracy claim."; wrap: word-wrap; color: Theme.fg-muted; height: 66px; }
+        HorizontalLayout { spacing: 12px;
+            Button { label: "Import: Triceps brachii | posterior"; clicked => { root.import-item(0); } }
+            Button { label: "Import: Biceps brachii | anterior"; clicked => { root.import-item(1); } }
+        }
+        HorizontalLayout { spacing: 12px;
+            Button { label: "Import: Deltoid | posterior"; clicked => { root.import-item(2); } }
+            Button { label: "Import: Latissimus dorsi | posterior"; clicked => { root.import-item(3); } }
+        }
+        HorizontalLayout { spacing: 12px;
+            Button { label: "Import: Trapezius | posterior"; clicked => { root.import-item(4); } }
+            Button { label: "Import: Serratus anterior | anterior"; clicked => { root.import-item(5); } }
+        }
+        HorizontalLayout { spacing: 12px;
+            Button { label: "Import: Gastrocnemius | posterior"; clicked => { root.import-item(6); } }
+            Button { label: "Import: Gluteus medius | posterior"; clicked => { root.import-item(7); } }
+        }
+        HorizontalLayout { spacing: 12px;
+            Button { label: "Import: Gluteus minimus | lateral"; clicked => { root.import-item(8); } }
+            Button { label: "Import: Pectoralis minor | anterior"; clicked => { root.import-item(9); } }
+        }
+        HorizontalLayout { spacing: 12px;
+            Button { label: "Import: Pectoralis major | anterior"; clicked => { root.import-item(10); } }
+            Button { label: "Import: Quadriceps | anterior"; clicked => { root.import-item(11); } }
+        }
+        HorizontalLayout { spacing: 12px;
+            Button { label: "Import: Hamstrings | posterior"; clicked => { root.import-item(12); } }
+            Button { label: "Import: Gluteus maximus | posterior"; clicked => { root.import-item(13); } }
+        }
+        HorizontalLayout { spacing: 12px;
+            Button { label: "Import: Brachioradialis | anterior"; clicked => { root.import-item(14); } }
+            Button { label: "Import: Rectus abdominis | anterior"; clicked => { root.import-item(15); } }
+        }
+        Rectangle { vertical-stretch: 1; }
+        Text { text: "Fixed views and partial muscle coverage. Brachioradialis is not a full forearm pack. Some non-target anatomy is cropped. Full source/licence and ShareAlike review is required before external use."; wrap: word-wrap; color: Theme.fg-muted; height: 65px; }
+    }
+}

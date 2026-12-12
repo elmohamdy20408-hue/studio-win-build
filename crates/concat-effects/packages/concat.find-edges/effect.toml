@@ -1,0 +1,29 @@
+format = 2
+
+[effect]
+id = "concat.find-edges"
+name = "Find Edges"
+kind = "effect"
+category = "Stylize"
+order = 303
+description = "Draws the outlines of shapes as dark lines on white, or light lines on black."
+
+[[param]]
+key = "strength"
+label = "Strength"
+min = 0
+max = 100
+default = 60
+step = 1
+unit = "%"
+
+[[param]]
+key = "invert"
+label = "Light on dark (0 or 1)"
+min = 0
+max = 1
+default = 0
+step = 1
+
+[wgsl]
+entry = "effect.wgsl"

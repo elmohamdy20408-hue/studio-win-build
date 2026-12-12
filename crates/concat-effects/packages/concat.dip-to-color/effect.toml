@@ -1,0 +1,40 @@
+format = 2
+
+[effect]
+id = "concat.dip-to-color"
+name = "Dip to Color"
+kind = "transition"
+category = "Dissolve"
+order = 102
+description = "The cut passes through a colour you choose."
+
+[[param]]
+key = "red"
+label = "Red"
+min = 0
+max = 100
+default = 10
+step = 1
+unit = "%"
+
+[[param]]
+key = "green"
+label = "Green"
+min = 0
+max = 100
+default = 30
+step = 1
+unit = "%"
+
+[[param]]
+key = "blue"
+label = "Blue"
+min = 0
+max = 100
+default = 60
+step = 1
+unit = "%"
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

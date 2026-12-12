@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/storytold/filmcraft",
+  "commit": "6aa67684948a585ef3f40d81a63bbf228f9f320a",
+  "source_files": {
+    "crates/render/src/effects.rs": "6eeb1166ffeaec8f035ac0e3a56362583d9d21dfb8983a97e2dd6ae0a57ca5bc",
+    "crates/color/src/lib.rs": "4f587c324be057bbfe45c0b79125ed8348110b2eb9ba2ccc2a7331e9985f8ca7"
+  },
+  "symbols": [
+    "lumetri_advancedHSLpart",
+    "rgb_to_hsl",
+    "hsl_to_rgb",
+    "linear_to_srgb",
+    "srgb_to_linear"
+  ],
+  "license": "MITselected,noticesretained",
+  "modifications": "CPUkernelLUTuniformpacked1024samples;SDRonly,3curves,amountneutral0,alphaunchanged.NoHDRCreativeWheelsothersaturationaxes."
+}

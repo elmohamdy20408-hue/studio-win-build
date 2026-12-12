@@ -1,0 +1,42 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+export component FirstCutDialog inherits Modal {
+    in property <int> selected-count;
+    in property <string> sources;
+    property <int> pacing: 0;
+    property <bool> keep-audio: true;
+    property <bool> center-sources: false;
+    callback assemble(pacing: int, keep-audio: bool, center-sources: bool);
+    title: "Elmohamdy Studio | First cut";
+    note: "Bounded source-window assembly";
+    glyph: Glyph.settings;
+    surface-width: 820px;
+    surface-height: 620px;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 10px;
+        Text { text: "An editable starting cut, not a finished montage"; font-size: 22px; font-weight: 700; color: Theme.fg; height: 34px; }
+        Text { text: "Select 2..200 videos or images in Media before opening this panel. Selection is assembled in bin order. Short videos use only their available full frames. Center mode chooses time only, not scenes or speech."; wrap: word-wrap; color: Theme.fg-muted; height: 46px; }
+        Text { text: "Selected items: " + root.selected-count; color: Theme.fg; height: 24px; }
+        Text { text: "Assembly order (bin order). Scroll to review every selected source."; color: Theme.fg-muted; height: 20px; }
+        Rectangle { height: 110px; background: Theme.well; border-width: 1px; border-color: Theme.line;
+            Flickable { x: 8px; y: 6px; width: parent.width - 16px; height: parent.height - 12px;
+                viewport-width: self.width;
+                viewport-height: source-list.preferred-height;
+                source-list := TextInput { text: root.sources; width: parent.width; height: self.preferred-height; color: Theme.fg-muted; wrap: word-wrap; font-size: 13px; single-line: false; read-only: true; selection-background-color: Theme.accent; selection-foreground-color: Theme.on-accent; }
+            }
+        }
+        Button { label: root.center-sources ? "Source window: center | timing only" : "Source window: beginning | default"; clicked => { root.center-sources = !root.center-sources; } }
+        Text { text: "Maximum shot length"; color: Theme.fg; height: 22px; }
+        HorizontalLayout { spacing: 10px;
+            Button { label: root.pacing == 0 ? "2 seconds | selected" : "2 seconds"; clicked => { root.pacing = 0; } }
+            Button { label: root.pacing == 1 ? "4 seconds | selected" : "4 seconds"; clicked => { root.pacing = 1; } }
+            Button { label: root.pacing == 2 ? "6 seconds | selected" : "6 seconds"; clicked => { root.pacing = 2; } }
+        }
+        Button { label: root.keep-audio ? "Source sound: keep" : "Source sound: mute new clips"; clicked => { root.keep-audio = !root.keep-audio; } }
+        Text { text: "Creates a separate timeline. Existing cuts and source files stay unchanged. One Undo removes the new cut. No scene choice, beat matching, genre detection or creative-quality claim."; wrap: word-wrap; color: Theme.fg-muted; height: 50px; }
+        Rectangle { vertical-stretch: 1; }
+        Button { label: "Assemble on a new timeline"; enabled: root.selected-count >= 2 && root.selected-count <= 200; clicked => { root.assemble(root.pacing, root.keep-audio, root.center-sources); } }
+    }
+}

@@ -1,0 +1,184 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+struct SoftwareItem { index: int, name: string, category: int }
+export component SoftwareRoadmap inherits Modal {
+    property <int> category: 0;
+    property <[SoftwareItem]> entries: [
+        { index: 1, name: "Adobe Premiere Pro", category: 0 },
+        { index: 2, name: "DaVinci Resolve", category: 0 },
+        { index: 3, name: "Final Cut Pro", category: 0 },
+        { index: 4, name: "Avid Media Composer", category: 0 },
+        { index: 5, name: "VEGAS Pro", category: 0 },
+        { index: 6, name: "EDIUS", category: 0 },
+        { index: 7, name: "Lightworks", category: 0 },
+        { index: 8, name: "Filmora", category: 0 },
+        { index: 9, name: "CyberLink PowerDirector", category: 0 },
+        { index: 10, name: "Pinnacle Studio", category: 0 },
+        { index: 11, name: "Kdenlive", category: 0 },
+        { index: 12, name: "Shotcut", category: 0 },
+        { index: 13, name: "CapCut", category: 1 },
+        { index: 14, name: "Descript", category: 1 },
+        { index: 15, name: "Adobe Premiere Elements", category: 1 },
+        { index: 16, name: "Movavi Video Editor", category: 1 },
+        { index: 17, name: "Microsoft Clipchamp", category: 1 },
+        { index: 18, name: "Apple iMovie", category: 1 },
+        { index: 19, name: "Adobe After Effects", category: 2 },
+        { index: 20, name: "Apple Motion", category: 2 },
+        { index: 21, name: "Cavalry", category: 2 },
+        { index: 22, name: "Cinema 4D", category: 2 },
+        { index: 23, name: "Rive", category: 2 },
+        { index: 24, name: "Toon Boom Harmony", category: 2 },
+        { index: 25, name: "Moho Pro", category: 2 },
+        { index: 26, name: "Foundry Nuke", category: 3 },
+        { index: 27, name: "Blackmagic Fusion", category: 3 },
+        { index: 28, name: "Autodesk Flame", category: 3 },
+        { index: 29, name: "Silhouette", category: 3 },
+        { index: 30, name: "Mocha Pro", category: 3 },
+        { index: 31, name: "DaVinci Resolve Color", category: 4 },
+        { index: 32, name: "FilmLight Baselight", category: 4 },
+        { index: 33, name: "Colourlab AI", category: 4 },
+        { index: 34, name: "FilmConvert Nitrate", category: 4 },
+        { index: 35, name: "Lattice", category: 4 },
+        { index: 36, name: "Adobe SpeedGrade (Discontinued)", category: 4 },
+        { index: 37, name: "Adobe Audition", category: 5 },
+        { index: 38, name: "Avid Pro Tools", category: 5 },
+        { index: 39, name: "Steinberg Nuendo", category: 5 },
+        { index: 40, name: "REAPER", category: 5 },
+        { index: 41, name: "iZotope RX", category: 5 },
+        { index: 42, name: "Steinberg WaveLab", category: 5 },
+        { index: 43, name: "Audacity", category: 5 },
+        { index: 44, name: "Blender", category: 6 },
+        { index: 45, name: "Autodesk Maya", category: 6 },
+        { index: 46, name: "Autodesk 3ds Max", category: 6 },
+        { index: 47, name: "Cinema 4D", category: 6 },
+        { index: 48, name: "SideFX Houdini", category: 6 },
+        { index: 49, name: "ZBrush", category: 6 },
+        { index: 50, name: "Substance 3D Painter", category: 6 },
+        { index: 51, name: "Runway", category: 7 },
+        { index: 52, name: "Kling AI", category: 7 },
+        { index: 53, name: "Google Veo", category: 7 },
+        { index: 54, name: "OpenAI Sora", category: 7 },
+        { index: 55, name: "Adobe Firefly", category: 7 },
+        { index: 56, name: "Luma Dream Machine", category: 7 },
+        { index: 57, name: "Pika", category: 7 },
+        { index: 58, name: "Hailuo AI", category: 7 },
+        { index: 59, name: "HeyGen", category: 7 },
+        { index: 60, name: "Synthesia", category: 7 },
+        { index: 61, name: "Topaz Video AI", category: 7 },
+        { index: 62, name: "AutoPod", category: 7 },
+        { index: 63, name: "VN Video Editor", category: 8 },
+        { index: 64, name: "LumaFusion", category: 8 },
+        { index: 65, name: "Alight Motion", category: 8 },
+        { index: 66, name: "KineMaster", category: 8 },
+        { index: 67, name: "InShot", category: 8 },
+        { index: 68, name: "PowerDirector Mobile", category: 8 },
+        { index: 69, name: "GoPro Quik", category: 8 },
+        { index: 70, name: "Adobe Premiere Mobile", category: 8 },
+        { index: 71, name: "FFmpeg", category: 9 },
+        { index: 72, name: "Shutter Encoder", category: 9 },
+        { index: 73, name: "HandBrake", category: 9 },
+        { index: 74, name: "OBS Studio", category: 9 },
+        { index: 75, name: "NVIDIA Broadcast", category: 9 },
+        { index: 76, name: "Frame.io", category: 9 },
+        { index: 77, name: "PluralEyes (Discontinued)", category: 9 },
+        { index: 78, name: "Adobe Media Encoder", category: 9 },
+        { index: 79, name: "Apple Compressor", category: 9 },
+        { index: 80, name: "AJA System Test", category: 9 }
+    ];
+    property <[SoftwareItem]> selected-entries: root.category == 0 ? [{ index: 1, name: "Adobe Premiere Pro", category: 0 }, { index: 2, name: "DaVinci Resolve", category: 0 }, { index: 3, name: "Final Cut Pro", category: 0 }, { index: 4, name: "Avid Media Composer", category: 0 }, { index: 5, name: "VEGAS Pro", category: 0 }, { index: 6, name: "EDIUS", category: 0 }, { index: 7, name: "Lightworks", category: 0 }, { index: 8, name: "Filmora", category: 0 }, { index: 9, name: "CyberLink PowerDirector", category: 0 }, { index: 10, name: "Pinnacle Studio", category: 0 }, { index: 11, name: "Kdenlive", category: 0 }, { index: 12, name: "Shotcut", category: 0 }] :
+        root.category == 1 ? [{ index: 13, name: "CapCut", category: 1 }, { index: 14, name: "Descript", category: 1 }, { index: 15, name: "Adobe Premiere Elements", category: 1 }, { index: 16, name: "Movavi Video Editor", category: 1 }, { index: 17, name: "Microsoft Clipchamp", category: 1 }, { index: 18, name: "Apple iMovie", category: 1 }] :
+        root.category == 2 ? [{ index: 19, name: "Adobe After Effects", category: 2 }, { index: 20, name: "Apple Motion", category: 2 }, { index: 21, name: "Cavalry", category: 2 }, { index: 22, name: "Cinema 4D", category: 2 }, { index: 23, name: "Rive", category: 2 }, { index: 24, name: "Toon Boom Harmony", category: 2 }, { index: 25, name: "Moho Pro", category: 2 }] :
+        root.category == 3 ? [{ index: 26, name: "Foundry Nuke", category: 3 }, { index: 27, name: "Blackmagic Fusion", category: 3 }, { index: 28, name: "Autodesk Flame", category: 3 }, { index: 29, name: "Silhouette", category: 3 }, { index: 30, name: "Mocha Pro", category: 3 }] :
+        root.category == 4 ? [{ index: 31, name: "DaVinci Resolve Color", category: 4 }, { index: 32, name: "FilmLight Baselight", category: 4 }, { index: 33, name: "Colourlab AI", category: 4 }, { index: 34, name: "FilmConvert Nitrate", category: 4 }, { index: 35, name: "Lattice", category: 4 }, { index: 36, name: "Adobe SpeedGrade (Discontinued)", category: 4 }] :
+        root.category == 5 ? [{ index: 37, name: "Adobe Audition", category: 5 }, { index: 38, name: "Avid Pro Tools", category: 5 }, { index: 39, name: "Steinberg Nuendo", category: 5 }, { index: 40, name: "REAPER", category: 5 }, { index: 41, name: "iZotope RX", category: 5 }, { index: 42, name: "Steinberg WaveLab", category: 5 }, { index: 43, name: "Audacity", category: 5 }] :
+        root.category == 6 ? [{ index: 44, name: "Blender", category: 6 }, { index: 45, name: "Autodesk Maya", category: 6 }, { index: 46, name: "Autodesk 3ds Max", category: 6 }, { index: 47, name: "Cinema 4D", category: 6 }, { index: 48, name: "SideFX Houdini", category: 6 }, { index: 49, name: "ZBrush", category: 6 }, { index: 50, name: "Substance 3D Painter", category: 6 }] :
+        root.category == 7 ? [{ index: 51, name: "Runway", category: 7 }, { index: 52, name: "Kling AI", category: 7 }, { index: 53, name: "Google Veo", category: 7 }, { index: 54, name: "OpenAI Sora", category: 7 }, { index: 55, name: "Adobe Firefly", category: 7 }, { index: 56, name: "Luma Dream Machine", category: 7 }, { index: 57, name: "Pika", category: 7 }, { index: 58, name: "Hailuo AI", category: 7 }, { index: 59, name: "HeyGen", category: 7 }, { index: 60, name: "Synthesia", category: 7 }, { index: 61, name: "Topaz Video AI", category: 7 }, { index: 62, name: "AutoPod", category: 7 }] :
+        root.category == 8 ? [{ index: 63, name: "VN Video Editor", category: 8 }, { index: 64, name: "LumaFusion", category: 8 }, { index: 65, name: "Alight Motion", category: 8 }, { index: 66, name: "KineMaster", category: 8 }, { index: 67, name: "InShot", category: 8 }, { index: 68, name: "PowerDirector Mobile", category: 8 }, { index: 69, name: "GoPro Quik", category: 8 }, { index: 70, name: "Adobe Premiere Mobile", category: 8 }] :
+        [{ index: 71, name: "FFmpeg", category: 9 }, { index: 72, name: "Shutter Encoder", category: 9 }, { index: 73, name: "HandBrake", category: 9 }, { index: 74, name: "OBS Studio", category: 9 }, { index: 75, name: "NVIDIA Broadcast", category: 9 }, { index: 76, name: "Frame.io", category: 9 }, { index: 77, name: "PluralEyes (Discontinued)", category: 9 }, { index: 78, name: "Adobe Media Encoder", category: 9 }, { index: 79, name: "Apple Compressor", category: 9 }, { index: 80, name: "AJA System Test", category: 9 }];
+    title: "Elmohamdy Studio | Software roadmap";
+    note: "80 requested entries";
+    glyph: Glyph.settings;
+    surface-width: 1000px;
+    surface-height: 720px;
+    FocusScope {
+        VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            Text { text: "Requested programs, not finished tools"; height: 32px; font-size: 22px; font-weight: 700; color: Theme.fg; }
+            Text { text: "Owner's list from 15 Nov 2026. This is a development roadmap, not an app launcher. No program-wide equivalence has been verified."; height: 44px; color: Theme.fg-muted; wrap: word-wrap; }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 20px;
+                VerticalLayout {
+                    width: 300px;
+                    alignment: start;
+                    spacing: 5px;
+                Button { label: "1. Professional Video Editing"; clicked => { root.category = 0; } }
+                Button { label: "2. Fast Editing & Content Creation"; clicked => { root.category = 1; } }
+                Button { label: "3. Motion Graphics & Animation"; clicked => { root.category = 2; } }
+                Button { label: "4. Visual Effects & Compositing"; clicked => { root.category = 3; } }
+                Button { label: "5. Color Grading"; clicked => { root.category = 4; } }
+                Button { label: "6. Audio Editing & Sound Design"; clicked => { root.category = 5; } }
+                Button { label: "7. 3D Modeling, Animation & CGI"; clicked => { root.category = 6; } }
+                Button { label: "8. AI Video Production"; clicked => { root.category = 7; } }
+                Button { label: "9. Mobile Video Editing"; clicked => { root.category = 8; } }
+                Button { label: "10. Production & Workflow Tools"; clicked => { root.category = 9; } }
+                    Rectangle { vertical-stretch: 1; }
+                }
+                Flickable {
+                    horizontal-stretch: 1;
+                    viewport-width: self.width;
+                    viewport-height: listing.preferred-height;
+                    listing := VerticalLayout {
+                        spacing: 5px;
+                        for item in root.selected-entries: Rectangle {
+                            height: 39px;
+                            background: Theme.field;
+                            border-radius: 5px;
+                            HorizontalLayout {
+                                padding-left: 12px; padding-right: 12px; spacing: 12px;
+                                Text { text: item.index; width: 30px; color: Theme.fg-dim; vertical-alignment: center; }
+                                Text { text: item.name; color: Theme.fg; horizontal-stretch: 1; vertical-alignment: center; }
+                                Text { text: "Not audited"; color: Theme.fg-muted; font-size: 11px; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                }
+            }
+            // BEGIN generated capability map
+            Rectangle {
+                height: 78px;
+                background: Theme.field;
+                border-radius: 6px;
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 4px;
+                    Text { text: "Native capability map, source audit only"; color: Theme.fg; font-weight: 600; }
+                    Text { text: root.category == 0 ? "Code: media placement, cut commands, export." :
+                    root.category == 1 ? "Code: ordered multi-clip placement and speech panel." :
+                    root.category == 2 ? "Code: keyframes, text and preset handling." :
+                    root.category == 3 ? "Code: clip masks, vision and effect chains." :
+                    root.category == 4 ? "Evidence: scoped hue-curve and genre-filter exports." :
+                    root.category == 5 ? "Code: voice-over panel, levels and meters." :
+                    root.category == 6 ? "Evidence: static anatomy references only, not 3D modeling." :
+                    root.category == 7 ? "Code: vision and speech controls, not video generation." :
+                    root.category == 8 ? "Code: Android/mobile project scaffolding only." :
+                    "Code: media handling, project files and export."; color: Theme.fg-muted; wrap: word-wrap; }
+                    Text { text: root.category == 0 ? "Gate: full professional workflows are not qualified." :
+                    root.category == 1 ? "Gap: one-click creative montage and genre detection." :
+                    root.category == 2 ? "Gate: complex animation workflows are not qualified." :
+                    root.category == 3 ? "Gate: object tracking and removal require separate proof." :
+                    root.category == 4 ? "Gate: Zone Saturation residual and target looks remain open." :
+                    root.category == 5 ? "Gate: recording and audio workflows need native export QA." :
+                    root.category == 6 ? "Gap: modeling, rigging and CGI are not qualified." :
+                    root.category == 7 ? "Gap: generative video and smart creative montage." :
+                    root.category == 8 ? "Gap: tested APK and linked mobile workflows." :
+                    "Gate: broad encode, broadcast and review workflows unqualified."; color: Theme.fg-muted; wrap: word-wrap; }
+                }
+            }
+            // END generated capability map
+            Text { text: "Each tool needs code, real-content GUI use, export and independent review. Blank coverage stays unknown. Cinema 4D appears twice in the original 80-entry list."; height: 44px; color: Theme.fg-muted; wrap: word-wrap; }
+        }
+    }
+}

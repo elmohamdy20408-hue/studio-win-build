@@ -1,0 +1,28 @@
+[[probe]]
+name = "default identity"
+input = [0.3, 0.2, 0.1, 1]
+expect = [0.3, 0.2, 0.1, 1]
+
+[[probe]]
+name = "all minima black clamps"
+at = "min"
+input = [0, 0, 0, 1]
+expect = [0, 0, 0, 1]
+
+[[probe]]
+name = "all maxima original mix"
+at = "max"
+input = [0.3, 0.2, 0.1, 1]
+expect = [0.3, 0.2, 0.1, 1]
+
+[[probe]]
+name = "pinning black"
+params = { shadows_red = 100, pinning = 100 }
+input = [0, 0, 0, 1]
+expect = [0, 0, 0, 1]
+
+[[probe]]
+name = "unpin black red"
+params = { shadows_red = 100 }
+input = [0, 0, 0, 1]
+expect = [0.0358968, 0, 0, 1]

@@ -1,0 +1,20 @@
+format = 2
+[effect]
+id = "elmohamdy.rgb-invert"
+name = "RGB Invert - Studio"
+kind = "effect"
+category = "Color"
+order = 14
+description = "Display-referred RGB negative. Static colour operation, not a mask or tracker."
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 100
+step = 1
+unit = "%"
+animate = true
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

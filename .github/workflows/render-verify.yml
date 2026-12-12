@@ -1,0 +1,41 @@
+name: render-verify
+# Renders every overlay card on one real clip through the engine and checks
+# that the preview frame equals the exported frame. Upload holds the PNGs
+# and MP4s for a person to look at.
+on:
+  workflow_dispatch:
+    inputs:
+      clip_url:
+        description: "URL of a real test clip (mp4)"
+        required: true
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config clang libclang-dev ffmpeg \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+            libswresample-dev libavfilter-dev libavdevice-dev \
+            mesa-vulkan-drivers libvulkan1 fonts-noto-core fonts-gentium-plus
+          pip install pillow numpy
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.93.1
+      - uses: Swatinem/rust-cache@v2
+      - name: Unit tests
+        run: cargo test -p concat-project
+      - name: Build CLI
+        run: cargo build --release -p concat-cli
+      - name: Fetch clip
+        run: curl -fsSL "${{ inputs.clip_url }}" -o clip.mp4
+      - name: Render check
+        run: python3 scripts/render-verify/render_verify.py clip.mp4 render-out target/release/concat-cli
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: render-verify
+          path: render-out

@@ -1,0 +1,21 @@
+format = 2
+
+[effect]
+id = "concat.flicker"
+name = "Flicker"
+kind = "transition"
+category = "Glitch"
+order = 109
+description = "The two shots strobe against each other, faster toward the middle."
+
+[[param]]
+key = "rate"
+label = "Speed"
+min = 2
+max = 30
+default = 10
+step = 1
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

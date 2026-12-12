@@ -1,0 +1,59 @@
+format = 2
+[effect]
+id = "elmohamdy.channel-phase"
+name = "Channel Phase - Studio"
+kind = "filter"
+category = "Color"
+version = 1
+description = "Independent720-degree RGB phase cycles with Wrap, Reflect and Smooth remapping. Studio SDR math, not Cycore parity."
+
+[[param]]
+key = "red_phase"
+label = "Red Phase"
+min = -1440
+max = 1440
+default = 0
+step = 1
+unit = "deg"
+
+[[param]]
+key = "green_phase"
+label = "Green Phase"
+min = -1440
+max = 1440
+default = 0
+step = 1
+unit = "deg"
+
+[[param]]
+key = "blue_phase"
+label = "Blue Phase"
+min = -1440
+max = 1440
+default = 0
+step = 1
+unit = "deg"
+
+[[param]]
+key = "mode"
+label = "Remapping"
+type = "enum"
+min = 0
+max = 2
+default = 0
+step = 1
+values = [0, 1, 2]
+labels = ["Wrap", "Reflect", "Smooth"]
+
+[[param]]
+key = "original"
+label = "Blend with Original"
+min = 0
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.film-dissolve"
+name = "Film Dissolve"
+kind = "transition"
+category = "Dissolve"
+order = 104
+description = "A cross dissolve mixed the way film blends light, a little richer in the middle."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

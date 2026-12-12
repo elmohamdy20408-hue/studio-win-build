@@ -1,0 +1,14 @@
+{
+  "op": "insertOptionCards",
+  "spec": {
+    "options": [
+      "Barbell squat",
+      "Goblet squat",
+      "Leg press"
+    ],
+    "marked": 1,
+    "centerY": 0.0,
+    "start": 0.5,
+    "duration": 4.0
+  }
+}

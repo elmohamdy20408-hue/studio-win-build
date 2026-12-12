@@ -1,0 +1,16 @@
+id = "elmohamdy_working_titles.animated"
+name = "Animated whole title"
+order = -10
+language = "Latin"
+sample = "Aa"
+offsetY = 0.0
+
+[style]
+content = "Your animated title"
+fontFamily = "Hanken Grotesk"
+fontSize = 0.06
+fontWeight = 700
+color = "#ffffff"
+strokeColor = "#000000"
+shadow = false
+maxWidth = 0.85

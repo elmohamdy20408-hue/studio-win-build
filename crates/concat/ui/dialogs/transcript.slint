@@ -1,0 +1,28 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+component Field inherits Rectangle {
+ in-out property <string> value;
+ height: 36px; background: Theme.well; border-width: 1px; border-color: Theme.line;
+ TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.value; color: Theme.fg; single-line: true; }
+}
+export component TranscriptDialog inherits Modal {
+ property <string> source;
+ property <string> destination;
+ in property <bool> busy;
+ in property <string> status;
+ callback transcribe(source: string, destination: string);
+ title: "Elmohamdy Studio | Local transcript QA";
+ note: "Private draft, helper review pending";
+ glyph: Glyph.settings;
+ surface-width: 850px; surface-height: 580px;
+ VerticalLayout { padding: 18px; spacing: 12px;
+ Text { text: "Arabic audio to editable text and SRT"; color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
+ Text { text: "Local CPU engine used by OpenWhispr.1-60sec,50MB maximum. No cloud calls, account or paid credits. This is not the full OpenWhispr app. Review Egyptian Arabic, names and timing before use."; color: Theme.fg-muted; wrap: word-wrap; height: 68px; }
+ Text { text: "Local audio/video source path"; color: Theme.fg; height: 20px; } Field { value <=> root.source; }
+ Text { text: "Existing output folder"; color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
+ Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 100px; }
+ Text { text: "Keeps original media copy, raw transcript, draft TXT/SRT, state and logs. No automatic timeline import or accuracy guarantee. Existing pinned engine and model required."; color: Theme.fg-muted; wrap: word-wrap; height: 55px; }
+ Button { label: root.busy ? "Transcribing..." : "Create a new local transcript draft"; enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.transcribe(root.source,root.destination); } }
+ }
+}

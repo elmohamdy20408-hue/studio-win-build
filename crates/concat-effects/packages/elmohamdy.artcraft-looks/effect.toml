@@ -1,0 +1,31 @@
+format = 2
+[effect]
+id = "elmohamdy.artcraft-looks"
+name = "ArtCraft procedural looks (SDR port)"
+kind = "effect"
+category = "Elmohamdy Studio / Source ports"
+order = 904
+version = 1
+description = "FilmCraft source port. Look index: 0 None, 1 Teal & Orange, 2 Warm Film, 3 Cool Blue, 4 Bleach Bypass, 5 Faded Matte, 6 Monochrome, 7 Golden Hour, 8 Night. SDR sRGB grading signal, straight alpha preserved. Not full Color Grading or HDR parity."
+[[param]]
+key = "look_index"
+label = "Look"
+type = "enum"
+values = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+labels = ["None", "Teal & Orange", "Warm Film", "Cool Blue", "Bleach Bypass", "Faded Matte", "Monochrome", "Golden Hour", "Night"]
+min = 0
+max = 8
+default = 1
+step = 1
+animate = false
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 0
+step = 1
+unit = "%"
+animate = true
+[wgsl]
+entry = "effect.wgsl"

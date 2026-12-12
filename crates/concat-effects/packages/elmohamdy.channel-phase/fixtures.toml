@@ -1,0 +1,14 @@
+[[probe]]
+name = "default"
+input = [0.3,0.2,0.1,1]
+expect = [0.3,0.2,0.1,1]
+[[probe]]
+name = "minimum full turns"
+at = "min"
+input = [0.3,0.2,0.1,1]
+expect = [0.3,0.2,0.1,1]
+[[probe]]
+name = "maximum original"
+at = "max"
+input = [0.3,0.2,0.1,1]
+expect = [0.3,0.2,0.1,1]

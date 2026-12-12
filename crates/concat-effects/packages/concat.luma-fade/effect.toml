@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.luma-fade"
+name = "Luma Fade"
+kind = "transition"
+category = "Dissolve"
+order = 105
+description = "The incoming shot appears through its own bright areas first, then its shadows."
+
+[[param]]
+key = "softness"
+label = "Softness"
+min = 1
+max = 100
+default = 30
+step = 1
+unit = "%"
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

@@ -1,0 +1,56 @@
+# Spot Pop probes: float32-reference expectations (GPU uses half-float storage) of the shader at the probe
+# pixel (uv 0.5625, 0.5625). Distances from the default centre are small,
+# so the spotlight weight is 1 there; the off-disc case proves the falloff.
+
+[[probe]]
+name = "default, the spotlight lifts and the vibrance rounds the hue"
+input = [0.25, 0.55, 0.85, 1]
+expect = [0.321117, 0.774717, 1.204924, 1]
+
+[[probe]]
+name = "at its least, a pixel holds"
+at = "min"
+input = [0.55, 0.45, 0.6, 1]
+expect = [0.55, 0.45, 0.6, 1]
+
+[[probe]]
+name = "at its most, the shoulder keeps the blue in range"
+at = "max"
+input = [0.3, 0.35, 0.8, 1]
+expect = [0.547791, 0.647285, 1.426884, 1]
+
+[[probe]]
+name = "no lift, the vibrance alone moves the colour"
+input = [0.7, 0.6, 0.4, 1]
+expect = [0.732613, 0.597613, 0.327613, 1]
+[probe.params]
+lift = 0
+
+[[probe]]
+name = "a flat grey stays grey, only brighter"
+input = [0.6, 0.6, 0.6, 1]
+expect = [0.84, 0.84, 0.84, 1]
+
+[[probe]]
+name = "off the disc, only the vibrance moves the colour"
+input = [0.2, 0.5, 0.7, 1]
+expect = [0.099736, 0.519736, 0.799736, 1]
+[probe.params]
+x = 0
+y = 0
+radius = 20
+lift = 60
+vibrance = 80
+
+[[probe]]
+name = "both controls off preserve extended-range light and alpha"
+input = [2.0, 0.5, 0.25, 0.5]
+expect = [2.0, 0.5, 0.25, 0.5]
+[probe.params]
+lift = 0
+vibrance = 0
+
+[[probe]]
+name = "partial alpha stays unchanged at the default lift"
+input = [0.6, 0.6, 0.6, 0.5]
+expect = [0.84, 0.84, 0.84, 0.5]

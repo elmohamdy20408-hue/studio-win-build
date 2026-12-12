@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.dip-to-black"
+name = "Dip to Black"
+kind = "transition"
+category = "Dissolve"
+order = 100
+description = "The outgoing shot fades to black, then the incoming shot fades up from it."
+
+[[param]]
+key = "hold"
+label = "Hold on black"
+min = 0
+max = 60
+default = 20
+step = 1
+unit = "%"
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

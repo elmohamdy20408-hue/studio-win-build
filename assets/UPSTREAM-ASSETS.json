@@ -1,0 +1,19 @@
+{
+  "repository": "jub0t/Concat",
+  "commit": "cf9e4eeea93ceee029c0f1e9159ff9417a629d7a",
+  "provenance": "Recovered genuine upstream assets, byte-verified by Windows owner against pinned upstream tarball. Not proof of original private-fork bytes. Existing upstream attribution retained.",
+  "files": [
+    {
+      "path": "assets/icons/concat.ico",
+      "sha256": "ffa3ffeeeabc8c55405252b46d1179a26f3e6823b6ffd85d882b1b6143e03747"
+    },
+    {
+      "path": "assets/icons/concat_logo_256.png",
+      "sha256": "60bc3defd6ac19f0968f780841e365389d3810865f7dd909099d5f108074e16c"
+    },
+    {
+      "path": "crates/concat/ui/assets/checker.png",
+      "sha256": "88d67ea87537d27edf00df9f4a799fe673287319249aa9de34ef24ab95cebf49"
+    }
+  ]
+}

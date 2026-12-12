@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.dip-to-white"
+name = "Dip to White"
+kind = "transition"
+category = "Dissolve"
+order = 101
+description = "The outgoing shot burns out to white, then the incoming shot settles from it."
+
+[[param]]
+key = "hold"
+label = "Hold on white"
+min = 0
+max = 60
+default = 10
+step = 1
+unit = "%"
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

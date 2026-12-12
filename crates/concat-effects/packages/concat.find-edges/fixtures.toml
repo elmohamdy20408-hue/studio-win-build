@@ -1,0 +1,30 @@
+# Colours in the working space: linear light. A flat picture has no edges and no
+# detail, so a spatial effect leaves it as it came; what is pinned here is that.
+
+[[probe]]
+name = "default, a grey"
+input = [0.18, 0.18, 0.18, 1]
+expect = [1.0, 1.0, 1.0, 1.0]
+
+[[probe]]
+name = "default, a colour"
+input = [0.8, 0.5, 0.3, 1]
+expect = [1.0, 1.0, 1.0, 1.0]
+
+[[probe]]
+name = "default, half transparent"
+input = [0.5, 0.2, 0.1, 0.5]
+expect = [1.0, 1.0, 1.0, 0.5]
+
+[[probe]]
+name = "minimum, a colour"
+at = "min"
+input = [0.8, 0.5, 0.3, 1]
+expect = [1.0, 1.0, 1.0, 1.0]
+
+[[probe]]
+name = "maximum, a colour"
+at = "max"
+input = [0.8, 0.5, 0.3, 1]
+expect = [0.0, 0.0, 0.0, 1.0]
+

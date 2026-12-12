@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/storytold/photocraft",
+  "commit": "a858d42a5028287662e28e89be0bbce9d0bec6b5",
+  "source": "crates/paint/src/curve.rs",
+  "source_sha256": "edaadc7f766242d1bdbbf8f68255374c9911051c2d45fc27b6e0338956b416d3",
+  "symbols": [
+    "ResponseCurvecore"
+  ],
+  "modifications": [
+    "Removedserdeimplementations,explicitpointlistadapterand4stdtests",
+    "NoStudioexistingbrushpressureordocchanged"
+  ],
+  "license": "MITselected;fullrootMIT/NOTICEretained;selectedfirstpartycodeonly,nobrands/fonts/assets/models/hosts"
+}

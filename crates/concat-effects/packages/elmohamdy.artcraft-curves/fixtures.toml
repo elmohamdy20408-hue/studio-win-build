@@ -1,0 +1,36 @@
+# Expected values are analytical SDR scalar references, not GPU-run results.
+# Empty curves use identity tone and neutral0.5 hue LUTs at all scalar bounds.
+[[probe]]
+name = "default Amount zero preserves source and alpha"
+input = [1.0, 0.0, 0.0, 0.5]
+expect = [1.0, 0.0, 0.0, 0.5]
+
+[[probe]]
+name = "minimum Amount bypass preserves source and alpha"
+at = "min"
+input = [1.0, 0.0, 0.0, 0.5]
+expect = [1.0, 0.0, 0.0, 0.5]
+
+[[probe]]
+name = "maximum Amount with empty curves is neutral"
+at = "max"
+input = [1.0, 0.0, 0.0, 0.5]
+expect = [1.0, 0.0, 0.0, 0.5]
+
+[[probe]]
+name = "Hue vs Hue constant zero rotates red half a wheel to cyan"
+params = { amount = 100, "hue_vs_hue.0.x" = 0.5, "hue_vs_hue.0.y" = 0.0 }
+input = [1.0, 0.0, 0.0, 0.5]
+expect = [0.0, 1.0, 1.0, 0.5]
+
+[[probe]]
+name = "Hue vs Saturation zero turns red to encoded half grey"
+params = { amount = 100, "hue_vs_sat.0.x" = 0.5, "hue_vs_sat.0.y" = 0.0 }
+input = [1.0, 0.0, 0.0, 0.5]
+expect = [0.21404114048223255, 0.21404114048223255, 0.21404114048223255, 0.5]
+
+[[probe]]
+name = "constant component tone zero makes black without changing alpha"
+params = { amount = 100, "tone.0.x" = 0.5, "tone.0.y" = 0.0 }
+input = [1.0, 0.0, 0.0, 0.5]
+expect = [0.0, 0.0, 0.0, 0.5]

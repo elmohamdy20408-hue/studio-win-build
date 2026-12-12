@@ -1,0 +1,43 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+component Field inherits Rectangle {
+    in-out property <string> value;
+    height: 36px; background: Theme.well; border-width: 1px; border-color: Theme.line;
+    TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.value; color: Theme.fg; single-line: true; }
+}
+export component MotionDialog inherits Modal {
+    property <string> heading: "Elmohamdy Studio";
+    property <string> cards: "Motion graphics";
+    property <string> video;
+    property <string> logo;
+    property <string> destination;
+    property <string> seconds: "30";
+    property <bool> split: true;
+    in property <bool> busy;
+    in property <string> status;
+    callback render(title: string, cards: string, video: string, logo: string, destination: string, seconds: string, split: bool);
+    title: "Elmohamdy Studio | Motion graphics";
+    note: "Local Remotion adapter";
+    glyph: Glyph.settings;
+    surface-width: 850px; surface-height: 810px;
+    VerticalLayout { padding: 18px; spacing: 6px;
+        Text { text: "Animated titles and split cards"; color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
+        Text { text: "Local render. Sources stay unchanged. Each export gets its own folder, source copy, props and log. Review the MP4 before client use."; wrap: word-wrap; color: Theme.fg-muted; height: 43px; }
+        Text { text: "Title"; color: Theme.fg; height: 20px; } Field { value <=> root.heading; }
+        Text { text: "Cards, one line per four-second card (not speech-synced captions)"; color: Theme.fg; height: 20px; }
+        Rectangle { height: 65px; background: Theme.well; border-width: 1px; border-color: Theme.line;
+            TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.cards; color: Theme.fg; single-line: false; wrap: word-wrap; }
+        }
+        Text { text: "Video source path (optional, at least the chosen duration)"; color: Theme.fg; height: 20px; } Field { value <=> root.video; }
+        Text { text: "PNG logo path (optional, fixed top-left)"; color: Theme.fg; height: 20px; } Field { value <=> root.logo; }
+        Text { text: "Existing export folder"; color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
+        HorizontalLayout { spacing: 15px;
+            Text { text: "Seconds (1-44)"; color: Theme.fg; vertical-alignment: center; } Field { width: 90px; value <=> root.seconds; }
+            Button { label: root.split ? "Layout: split cards" : "Layout: title overlay"; clicked => { root.split = !root.split; } }
+        }
+        Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 43px; }
+        Text { text: "Requires Node, local Remotion 4.0.409, Chrome and FFmpeg. Free license eligibility applies; no paid services or automatic installs."; color: Theme.fg-muted; wrap: word-wrap; height: 38px; }
+        Button { label: root.busy ? "Rendering..." : "Render a new MP4"; enabled: !root.busy && root.destination != "" && root.heading != ""; clicked => { root.render(root.heading, root.cards, root.video, root.logo, root.destination, root.seconds, root.split); } }
+    }
+}

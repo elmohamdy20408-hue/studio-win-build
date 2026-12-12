@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "elmohamdy.luma-wipe"
+name = "Luma Wipe"
+kind = "transition"
+category = "Wipe"
+order = 1
+description = "The next shot shows first where the outgoing one is brightest, then through the mid-tones, until only it remains - a luminance wipe with a soft edge. Elmohamdy Studio package."
+
+[[param]]
+key = "softness"
+label = "Softness"
+unit = "%"
+min = 0
+max = 100
+step = 1
+default = 15
+
+[transition]
+fallback = "cross-fade"
+entry = "effect.wgsl"

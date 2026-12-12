@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.additive-dissolve"
+name = "Additive Dissolve"
+kind = "transition"
+category = "Dissolve"
+order = 103
+description = "Both shots add their light together at the middle, so the cut blooms bright."
+
+[[param]]
+key = "bloom"
+label = "Bloom"
+min = 0
+max = 100
+default = 60
+step = 1
+unit = "%"
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

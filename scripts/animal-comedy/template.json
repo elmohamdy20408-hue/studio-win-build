@@ -1,0 +1,21 @@
+{
+  "name": "kitchen-toaster-cat",
+  "setting": "kitchen counter",
+  "prop": {"name": "toaster", "job": "pops toast on a timer"},
+  "marker": {"name": "red scarf", "rule": "same scarf, same colour, in every beat"},
+  "loop": true,
+  "beats": [
+    {"id": "setting",  "seconds": 1.5, "what": "wide shot of the kitchen counter, cat and toaster in place"},
+    {"id": "prop",     "seconds": 2.0, "what": "cat sets the toaster going; the toaster does its job"},
+    {"id": "problem",  "seconds": 2.0, "what": "cat leans in to watch; the toaster shakes, the cat does not move"},
+    {"id": "reaction", "seconds": 1.5, "what": "the cat's face held, eyes wide, nothing else moves"},
+    {"id": "payoff",   "seconds": 1.0, "what": "toast pops and lands on the cat's head like a hat, quick cut back to the setting"}
+  ],
+  "sfx": [
+    {"beat": "prop", "at": 0.3, "cue": "click"},
+    {"beat": "problem", "at": 0.2, "cue": "rattle", "seconds": 1.6},
+    {"beat": "reaction", "at": 0.0, "cue": "silence"},
+    {"beat": "payoff", "at": 0.1, "cue": "pop"}
+  ],
+  "rules": {"dialogue": false, "text_on_screen": false, "max_seconds": 12, "min_seconds": 6}
+}

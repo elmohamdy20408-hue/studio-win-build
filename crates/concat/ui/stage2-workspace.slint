@@ -1,0 +1,194 @@
+// Diagnostic Stage1 only. Full UI stays in app.slint, unchanged.
+import { Editor } from "editor.slint";
+import { ConfigPane } from "workspace/config-pane.slint";
+
+export component Stage1Button inherits Rectangle {
+    in property <string> label;
+    callback activated();
+    min-height: 32px;
+    min-width: 80px;
+    background: hit.pressed ? #445577 : #26364b;
+    border-radius: 4px;
+    Text { text: root.label; color: white; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+    hit := TouchArea { clicked => { root.activated(); } }
+}
+
+export component Stage2Workspace inherits Rectangle {
+    background: #141b25;
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        Text { text: "STAGE2 DIAGNOSTIC: real inspector, fixed layout. Pane switcher is inactive; full lanes are not included."; color: #ffcf70; wrap: word-wrap; }
+        HorizontalLayout {
+            Stage1Button { label: "Import media"; activated => { Editor.import-media(); } }
+            Stage1Button { label: "Play / pause"; activated => { Editor.play-toggled(); } }
+            Stage1Button { label: "Start"; activated => { Editor.seek(0); } }
+            Stage1Button { label: "Back 1s"; activated => { Editor.seek(Math.max(0, Editor.playhead - 1)); } }
+            Stage1Button { label: "Next 1s"; activated => { Editor.seek(Math.min(Editor.duration-seconds, Editor.playhead + 1)); } }
+            Stage1Button { label: "Undo"; activated => { Editor.undo(); } }
+            Stage1Button { label: "Redo"; activated => { Editor.redo(); } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                min-width: 230px;
+                max-width: 300px;
+                Text { text: "Media (click to place at playhead)"; color: white; }
+                Flickable {
+                    viewport-height: Editor.media.length * 35px;
+                    preferred-height: 160px;
+                    vertical-stretch: 1;
+                    for item[index] in Editor.media: Stage1Button {
+                        x: 0px;
+                        y: index * 35px;
+                        width: parent.width;
+                        height: 32px;
+                        max-height: 32px;
+                        label: item.name;
+                        activated => { Editor.media-activate(item.id); }
+                    }
+                }
+                Text { text: "Text cards (click at playhead)"; color: white; }
+                Flickable {
+                    viewport-height: Editor.style-presets.length * 35px;
+                    preferred-height: 160px;
+                    vertical-stretch: 1;
+                    for preset[index] in Editor.style-presets: Stage1Button {
+                        x: 0px;
+                        y: index * 35px;
+                        width: parent.width;
+                        height: 32px;
+                        max-height: 32px;
+                        label: preset.name;
+                        activated => { Editor.library-add-text(preset.id); }
+                    }
+                }
+            }
+            VerticalLayout {
+                Image { min-height: 160px; vertical-stretch: 2; source: Editor.preview-frame; image-fit: contain; }
+                Text { text: "Clips (click to select and seek). Inspector on the right. Full lanes are not included."; color: #becada; wrap: word-wrap; }
+                Flickable {
+                    viewport-height: Editor.clips.length * 35px;
+                    preferred-height: 120px;
+                    vertical-stretch: 1;
+                    for clip[index] in Editor.clips: Stage1Button {
+                        x: 0px;
+                        y: index * 35px;
+                        width: parent.width;
+                        height: 32px;
+                        max-height: 32px;
+                        label: clip.name;
+                        activated => {
+                            Editor.clip-pressed(clip.id, false, -1);
+                            Editor.clip-released();
+                            Editor.seek(clip.start);
+                        }
+                    }
+                }
+            }
+        
+            ConfigPane {
+                min-width: 340px;
+                preferred-width: 360px;
+                max-width: 440px;
+                horizontal-stretch: 0;
+                pane-seat: 0;
+                pane-removable: false;
+
+
+
+
+
+
+
+
+
+
+
+            video-effects: Editor.video-effects;
+            audio-effects: Editor.audio-effects;
+            audio-tracks: Editor.audio-tracks;
+            level: Editor.level;
+            peak: Editor.peak;
+            add-effect(audio) => { Editor.add-effect(audio); }
+            remove-effect(id) => { Editor.remove-effect(id); }
+
+            catalogue-effects: Editor.catalogue-effects;
+            catalogue-audio: Editor.catalogue-audio;
+            effect-groups: Editor.effect-groups;
+            audio-groups: Editor.audio-groups;
+            applied-visual: Editor.applied-visual;
+            applied-audio: Editor.applied-audio;
+            visual-params: Editor.visual-params;
+            audio-params: Editor.audio-params;
+            adjust-params: Editor.adjust-params;
+            adjust-set(key, value) => { Editor.adjust-set(key, value); }
+            adjust-wheels: Editor.adjust-wheels;
+            adjust-curves: Editor.adjust-curves;
+            visual-wheels: Editor.visual-wheels;
+            visual-curves: Editor.visual-curves;
+            visual-colours: Editor.visual-colours;
+            visual-choices: Editor.visual-choices;
+            chain-set-colour(index, key, value) => { Editor.chain-set-colour(index, key, value); }
+            chain-pick-colour(index, key) => { Editor.chain-pick-colour(index, key); }
+            chain-auto-colour(index, key) => { Editor.chain-auto-colour(index, key); }
+            curve-point(entry, key, point, x, y) => { Editor.curve-point(entry, key, point, x, y); }
+            curve-remove(entry, key, point) => { Editor.curve-remove(entry, key, point); }
+            jump-token: Editor.inspector-jump-token;
+            jump-tab: Editor.inspector-jump-tab;
+            jump-section: Editor.inspector-jump-section;
+            chain-add(audio, id) => { Editor.chain-add(audio, id); }
+            chain-toggle(audio, index) => { Editor.chain-toggle(audio, index); }
+            chain-move-by(audio, index, delta) => { Editor.chain-move-by(audio, index, delta); }
+            chain-remove(audio, index) => { Editor.chain-remove(audio, index); }
+            chain-set-param(audio, index, key, value) => {
+                Editor.chain-set-param(audio, index, key, value);
+            }
+            brush-tool: Editor.brush-tool;
+            brush-size: Editor.brush-size;
+            painting: Editor.painting;
+            cutout-mode(mode) => { Editor.cutout-mode(mode); }
+            cutout-tool(index) => { Editor.cutout-tool(index); }
+            cutout-size(size) => { Editor.cutout-size(size); }
+            cutout-painting(on) => { Editor.cutout-painting(on); }
+            cutout-subject(index) => { Editor.cutout-subject(index); }
+            cutout-clear => { Editor.cutout-clear(); }
+            clip-enhance-set(on) => { Editor.clip-enhance-set(on); }
+            clip-enhance-size(index) => { Editor.clip-enhance-size(index); }
+            clip-enhance-strength(strength) => { Editor.clip-enhance-strength(strength); }
+            clip-enhance-preview => { Editor.clip-enhance-preview(); }
+            clip-enhance-run => { Editor.clip-enhance-run(); }
+            transition-remove => { Editor.transition-remove(); }
+            transition-duration-set(seconds) => { Editor.transition-duration-set(seconds); }
+            transition-param-set(key, value) => { Editor.transition-param-set(key, value); }
+
+            project-name: Editor.project-name;
+            project-folder: Editor.project-folder;
+            timeline-name: Editor.timeline-name;
+            project-output: Editor.project-output;
+            project-rate: Editor.project-rate;
+            project-duration: Editor.project-duration;
+            count-media: Editor.count-media;
+            count-tracks: Editor.count-tracks;
+            count-clips: Editor.count-clips;
+            modify-project => { Editor.modify-project(); }
+
+            selected: Editor.selected-clip;
+            transition: Editor.selected-transition;
+            transition-knobs: Editor.transition-knobs;
+            transition-choices: Editor.transition-choices;
+            clip-set(field, value) => { Editor.clip-set(field, value); }
+            clip-set-text(field, value) => { Editor.clip-set-text(field, value); }
+            clip-set-words(text, caret) => { Editor.clip-set-words(text, caret); }
+            clip-select-words(anchor, cursor) => { Editor.clip-select-words(anchor, cursor); }
+            clip-reset-words => { Editor.clip-reset-words(); }
+            clip-set-colour(field, value) => { Editor.clip-set-colour(field, value); }
+            clip-commit => { Editor.clip-commit(); }
+            font-families: Editor.font-families;
+            import-font => { Editor.import-font(); }
+            text-style-default => { Editor.text-style-default(); }
+        
+            }
+}
+    }
+}

@@ -1,0 +1,38 @@
+{
+  "op": "insertKineticCaptions",
+  "spec": {
+    "words": [
+      {
+        "text": "Squat",
+        "start": 0.6,
+        "end": 0.95
+      },
+      {
+        "text": "deeper",
+        "start": 1.0,
+        "end": 1.35
+      },
+      {
+        "text": "than",
+        "start": 1.4,
+        "end": 1.75
+      },
+      {
+        "text": "you",
+        "start": 1.8,
+        "end": 2.15
+      },
+      {
+        "text": "think",
+        "start": 2.2,
+        "end": 2.5500000000000003
+      }
+    ],
+    "accent": [
+      1
+    ],
+    "fontSize": 0.0,
+    "centerY": 0.0,
+    "maxLineWidth": 0.0
+  }
+}

@@ -1,0 +1,57 @@
+format = 2
+
+[effect]
+id = "elmohamdy.spot-pop"
+name = "Spot Pop"
+kind = "effect"
+category = "Colour"
+order = 1
+description = "A soft spotlight that lifts the light where you place it, a vibrance that protects the colours already strong, and a gentle shoulder for the highlights the lift pushes past white. Elmohamdy Studio package."
+
+[[param]]
+key = "x"
+label = "Centre X"
+unit = "%"
+min = 0
+max = 100
+step = 1
+default = 50
+
+[[param]]
+key = "y"
+label = "Centre Y"
+unit = "%"
+min = 0
+max = 100
+step = 1
+default = 50
+
+[[param]]
+key = "radius"
+label = "Radius"
+unit = "%"
+min = 1
+max = 100
+step = 1
+default = 50
+
+[[param]]
+key = "lift"
+label = "Lift"
+unit = "%"
+min = 0
+max = 100
+step = 1
+default = 40
+
+[[param]]
+key = "vibrance"
+label = "Vibrance"
+unit = "%"
+min = 0
+max = 100
+step = 1
+default = 50
+
+[wgsl]
+entry = "effect.wgsl"

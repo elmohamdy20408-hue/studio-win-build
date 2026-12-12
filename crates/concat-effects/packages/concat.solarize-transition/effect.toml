@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.solarize-transition"
+name = "Solarize"
+kind = "transition"
+category = "Light"
+order = 117
+description = "The cut inverts its brightest tones and solarizes through the middle."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 70
+step = 1
+unit = "%"
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

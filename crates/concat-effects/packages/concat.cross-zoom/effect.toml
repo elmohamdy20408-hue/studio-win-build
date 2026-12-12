@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.cross-zoom"
+name = "Cross Zoom"
+kind = "transition"
+category = "Zoom"
+order = 108
+description = "Both shots rush toward the camera through a zoom blur, one handing over to the other."
+
+[[param]]
+key = "strength"
+label = "Strength"
+min = 0
+max = 100
+default = 60
+step = 1
+unit = "%"
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

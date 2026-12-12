@@ -1,0 +1,18 @@
+//! Local-only native shape/text input-bar visual metaphor. No functional input,
+//! recording, logos, financial copy, external assets or user messages are used.
+use concat_core::{frame::Frame,timeline::Transform};
+use concat_host::{dirs::AppDirs,titles::Titles};
+use concat_project::{Editor,Command,DocumentSettings,model::{TextStyle,ShapeStyle,ShapeKind}};
+use concat_render::{Compositor,FramePlan,PlannedLayer,WgpuCompositor,detached_clip};
+use std::{path::Path,sync::Arc};
+fn shape(e:&mut Editor,name:&str,s:ShapeStyle,x:f64,y:f64,rotation:f64){let id=e.apply(Command::AddShapeClip{track_id:None,above:true,start:0.,style:Some(s),duration:Some(3.),name:name.into()}).unwrap().created_id.unwrap();e.apply(Command::SetClipTransform{clip_id:id,scale:None,offset_x:Some(x),offset_y:Some(y),rotation:Some(rotation),stretch_x:None,stretch_y:None}).unwrap();}
+fn png(path:impl AsRef<Path>,f:&Frame){let mut e=png::Encoder::new(std::fs::File::create(path).unwrap(),f.width(),f.height());e.set_color(png::ColorType::Rgba);e.set_depth(png::BitDepth::Eight);e.write_header().unwrap().write_image_data(f.pixels()).unwrap();}
+fn main(){let out=std::env::args().nth(1).expect("OUT");let out=Path::new(&out);std::fs::create_dir_all(out).unwrap();let mut e=Editor::new();let settings=DocumentSettings{name:"Original input-bar metaphor".into(),width:360,height:640,rate_num:30,rate_den:1,canvas:[15,23,36,255]};
+ shape(&mut e,"Original plate",ShapeStyle{kind:ShapeKind::Square,width:0.48,height:0.09,corner_radius:0.5,fill:"#163d4dbb".into(),..ShapeStyle::default()},0.,0.,0.);
+ shape(&mut e,"Original status dot",ShapeStyle{kind:ShapeKind::Circle,width:0.032,fill:"#58d2d0".into(),..ShapeStyle::default()},-0.34,0.,0.);
+ for rotation in [0.,90.]{shape(&mut e,"Original plus stroke",ShapeStyle{kind:ShapeKind::Line,width:0.022,stroke_width:0.004,stroke:"#ffffff".into(),fill:String::new(),..ShapeStyle::default()},0.34,0.,rotation);}
+ let label=TextStyle{content:"فكرة للتجربة".into(),font_family:"Noto Sans Arabic UI".into(),font_size:0.025,color:"#ffffff".into(),font_weight:600.,shadow:false,..TextStyle::default()};e.apply(Command::AddTextClip{above:true,track_id:None,start:0.,style:Some(label),duration:Some(3.),offset_y:Some(0.)}).unwrap();
+ let doc=e.to_document(&settings);let bytes=serde_json::to_vec_pretty(&doc).unwrap();std::fs::write(out.join("original-input-plate-project.json"),&bytes).unwrap();let json:serde_json::Value=serde_json::from_slice(&bytes).unwrap();let reopened=Editor::from_document(&json).unwrap();assert_eq!(reopened.to_document(&settings),doc);
+ let dirs=AppDirs{config:out.join("scratch-config"),data:out.join("scratch-data")};let painter=Titles::new(&dirs);let clips=painter.clips_live(reopened.project(),360,640);assert_eq!(clips.len(),5);
+ let mut plan=FramePlan::empty(360,640);plan.canvas=[15,23,36,255];let mut partial=0;for t in &clips{let frame=t.frame.as_ref().unwrap();partial+=frame.pixels().chunks_exact(4).filter(|p|p[3]>0&&p[3]<255).count();let mut layer=PlannedLayer::picture(detached_clip(),Arc::clone(frame));layer.transform=Transform{scale:t.clip.scale,offset_x:t.clip.offset_x,offset_y:t.clip.offset_y,rotation:t.clip.rotation,stretch_x:t.clip.stretch_x,stretch_y:t.clip.stretch_y};plan.layers.push(layer);}assert!(partial>1000);let mut gpu=WgpuCompositor::software().unwrap();assert!(gpu.on_software_adapter());let got=gpu.render(&plan);assert!(!gpu.lost());png(out.join("native-input-plate.png"),&got);
+ println!("PASS5native text/shapeclips;byteJSONreopen;Titleslivepaint;nativeconstanttransforms/softwareVulkancomposite;{partial}partialalphapixels;visualmetaphoronly,nofunctionalinput/GUI/exportqualification");}

@@ -1,0 +1,33 @@
+{
+  "op": "insertKineticCaptions",
+  "spec": {
+    "words": [
+      {
+        "text": "مرحبا",
+        "start": 0.6,
+        "end": 0.95
+      },
+      {
+        "text": "بكم",
+        "start": 1.0,
+        "end": 1.35
+      },
+      {
+        "text": "في",
+        "start": 1.4,
+        "end": 1.75
+      },
+      {
+        "text": "القناة",
+        "start": 1.8,
+        "end": 2.15
+      }
+    ],
+    "accent": [
+      3
+    ],
+    "fontSize": 0.045,
+    "centerY": 0.0,
+    "maxLineWidth": 0.0
+  }
+}

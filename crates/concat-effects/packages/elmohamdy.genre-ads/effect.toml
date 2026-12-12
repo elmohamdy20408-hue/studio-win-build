@@ -1,0 +1,65 @@
+format = 2
+
+[effect]
+id = "elmohamdy.genre-ads"
+name = "Ad Polish"
+kind = "filter"
+category = "Ads"
+version = 2
+intensity = "amount"
+description = "Clean commercial ad look: crisp mids, punchy but controlled colour, slight lift for product clarity."
+
+[[param]]
+key = "amount"
+group = "Look"
+label = "Amount"
+min = 0
+max = 100
+default = 100
+step = 1
+unit = "%"
+
+[[param]]
+key = "warmth"
+group = "Grade"
+label = "Warmth"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "contrast"
+group = "Grade"
+label = "Contrast"
+min = -100
+max = 100
+default = 12
+step = 1
+unit = "%"
+
+[[param]]
+key = "saturation"
+group = "Grade"
+label = "Saturation"
+min = -100
+max = 100
+default = 14
+step = 1
+unit = "%"
+
+[[param]]
+key = "lift"
+group = "Grade"
+label = "Shadow Lift"
+min = -100
+max = 100
+default = 4
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+# The .45 video pivot and artist controls are display-referred, not linear light.
+space = "display"

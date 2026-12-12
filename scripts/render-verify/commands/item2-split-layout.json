@@ -1,0 +1,10 @@
+{
+  "op": "insertSplitLayout",
+  "spec": {
+    "direction": "stacked",
+    "backdrop": "chalkGreen",
+    "gap": 0.03,
+    "start": 0.5,
+    "duration": 4.0
+  }
+}

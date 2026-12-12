@@ -1,0 +1,21 @@
+format = 2
+
+[effect]
+id = "concat.split"
+name = "Split"
+kind = "transition"
+category = "Slide"
+order = 112
+description = "The outgoing shot splits down the middle and its halves slide apart to show the incoming shot."
+
+[[param]]
+key = "direction"
+label = "Direction"
+min = 0
+max = 1
+default = 0
+step = 1
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

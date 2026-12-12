@@ -1,0 +1,29 @@
+format = 2
+
+[effect]
+id = "concat.camera-shake"
+name = "Camera Shake"
+kind = "effect"
+category = "Distort"
+order = 307
+description = "Jolts the frame as if the camera were handheld."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 30
+step = 1
+unit = "%"
+
+[[param]]
+key = "speed"
+label = "Speed"
+min = 1
+max = 30
+default = 8
+step = 1
+
+[wgsl]
+entry = "effect.wgsl"

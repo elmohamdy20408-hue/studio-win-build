@@ -1,0 +1,28 @@
+format = 2
+
+[effect]
+id = "concat.motion-tile"
+name = "Motion Tile"
+kind = "effect"
+category = "Distort"
+order = 306
+description = "Repeats the picture in a grid, each tile a smaller copy of the whole."
+
+[[param]]
+key = "tiles"
+label = "Tiles across"
+min = 1
+max = 8
+default = 2
+step = 1
+
+[[param]]
+key = "mirror"
+label = "Mirror edges (0 or 1)"
+min = 0
+max = 1
+default = 0
+step = 1
+
+[wgsl]
+entry = "effect.wgsl"

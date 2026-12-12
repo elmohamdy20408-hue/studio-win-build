@@ -1,0 +1,24 @@
+# Analytical f32 scalar references, not claimed GPU execution.
+[[probe]]
+name = "default neutral controls"
+input = [0.18, 0.18, 0.18, 0.5]
+expect = [0.18, 0.18, 0.18, 0.5]
+
+[[probe]]
+name = "minimum seven controls"
+at = "min"
+input = [0.18, 0.18, 0.18, 0.5]
+expect = [0.043037249161420384, 0.043037249161420384, 0.043037249161420384, 0.5]
+
+[[probe]]
+name = "maximum seven controls"
+at = "max"
+input = [0.18, 0.18, 0.18, 0.5]
+expect = [0.43843942476220676, 0.43843942476220676, 0.43843942476220676, 0.5]
+
+[[probe]]
+name = "Darks60 component mapping"
+params = { darks = 60 }
+input = [0.18, 0.18, 0.18, 0.5]
+expect = [0.24780126741609462, 0.24780126741609462, 0.24780126741609462, 0.5]
+

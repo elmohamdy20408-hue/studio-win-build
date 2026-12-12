@@ -1,0 +1,11 @@
+//! Local-only native decoder/animation/compositor original graphic-motion probe.
+//! Input is an original generated still, not reference/client footage.
+use concat_core::{frame::Frame,animate::{Animation,Track,Key,Ease},timeline::Transform};
+use concat_media::{Decoder,DecodeOptions,FrameSource,HwPolicy};
+use concat_render::{Compositor,FramePlan,PlannedLayer,WgpuCompositor,detached_clip};
+use std::{path::Path,sync::Arc};
+fn track(a:f64,b:f64)->Track{Track::new(vec![Key{at:0.,value:a,ease:Ease::LINEAR},Key{at:1.,value:b,ease:Ease::LINEAR}])}
+fn png(p:impl AsRef<Path>,f:&Frame){let mut e=png::Encoder::new(std::fs::File::create(p).unwrap(),f.width(),f.height());e.set_color(png::ColorType::Rgba);e.set_depth(png::BitDepth::Eight);e.write_header().unwrap().write_image_data(f.pixels()).unwrap();}
+fn main(){let args=std::env::args().skip(1).collect::<Vec<_>>();assert_eq!(args.len(),2,"ORIGINAL_STILL OUT");let out=Path::new(&args[1]);std::fs::create_dir_all(out).unwrap();let mut d=Decoder::open(&args[0],&DecodeOptions{hardware:HwPolicy::Software,..DecodeOptions::default()}).unwrap();let frame=d.next_frame().unwrap().unwrap();assert_eq!((frame.width(),frame.height()),(360,640));assert!(d.next_frame().unwrap().is_none());let frame=Arc::new(frame);
+ let a=Animation{scale:track(1.,1.08),offset_x:track(0.,-0.01),offset_y:track(0.,0.04),..Animation::default()};let mut gpu=WgpuCompositor::software().unwrap();assert!(gpu.on_software_adapter());let mut last=None;let mut distinct=0;for i in 0..=30{let t=i as f64/30.;let tr=a.transform_at(Transform::IDENTITY,t);assert!((tr.scale-(1.+0.08*t)).abs()<1e-9);assert!((tr.offset_x+0.01*t).abs()<1e-9);assert!((tr.offset_y-0.04*t).abs()<1e-9);let mut layer=PlannedLayer::picture(detached_clip(),Arc::clone(&frame));layer.transform=tr;let mut plan=FramePlan::empty(360,640);plan.canvas=[15,23,36,255];plan.layers.push(layer);let got=gpu.render(&plan);assert!(!gpu.lost());if let Some(old)=&last{if old!=got.pixels(){distinct+=1;}}last=Some(got.pixels().to_vec());if i%5==0{png(out.join(format!("frame-{i:02}.png")),&got);}}
+ assert_eq!(distinct,30);println!("PASSoriginalstillnativeFFmpegdecode,31coreAnimationtransformscheckedagainstlinearequations,31softwareVulkanframes,30distinctadjacentimages;7PNGcaptures;notrecoveredreferenceeasing/camerafootage/GUI/fullplayback/exportqualification");}

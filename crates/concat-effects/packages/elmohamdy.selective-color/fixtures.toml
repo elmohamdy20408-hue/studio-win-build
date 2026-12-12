@@ -1,0 +1,29 @@
+# Inputs and expected outputs are linear-light Rec.709, as the native probe contract requires.
+[[probe]]
+name = "neutral identity"
+input = [0.3, 0.2, 0.12, 1]
+expect = [0.3, 0.2, 0.12, 1]
+
+[[probe]]
+name = "all minima dark source clamps high"
+at = "min"
+input = [0, 0, 0, 1]
+expect = [0.0804928, 0.0804928, 0.0804928, 1]
+
+[[probe]]
+name = "all maxima original blend"
+at = "max"
+input = [0.3, 0.2, 0.12, 1]
+expect = [0.3, 0.2, 0.12, 1]
+
+[[probe]]
+name = "hue controls spare gray"
+params = { reds_cyan = 100, reds_magenta = -100, reds_black = 100 }
+input = [0.3, 0.3, 0.3, 1]
+expect = [0.3, 0.3, 0.3, 1]
+
+[[probe]]
+name = "red cyan control"
+params = { reds_cyan = 100 }
+input = [1, 0, 0, 1]
+expect = [0.5013569, 0, 0, 1]

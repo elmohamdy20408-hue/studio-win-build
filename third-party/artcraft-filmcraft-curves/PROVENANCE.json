@@ -1,0 +1,20 @@
+{
+  "repo": "https://github.com/storytold/filmcraft",
+  "commit": "6aa67684948a585ef3f40d81a63bbf228f9f320a",
+  "source": "crates/render/src/effects.rs",
+  "source_sha256": "6eeb1166ffeaec8f035ac0e3a56362583d9d21dfb8983a97e2dd6ae0a57ca5bc",
+  "symbols": [
+    "curve_lut",
+    "hue_lut",
+    "vs_sat_lut"
+  ],
+  "license_choice": "MIT",
+  "modifications": [
+    "Renameupstreamkernelstouncheckedprivatefunctions",
+    "PublicResultwrappersrefusen<2/n>65536,points>1024,nonfiniteorxoutside0..1",
+    "ReadonlyStudioBTreeMapadapterexplicitmaxpoints/missing-coordinatevalidation",
+    "11newunittests;notexecutedhere",
+    "NoexistingStudioeval,serialization,UI,shader,savefieldsubstitution"
+  ],
+  "file_header_review": "Selectedupstreamfunctionblockhasnothirdpartyfilelicenseoverride;rootMITandNOTICEretained,nofonts/brandassets/dependencycodecopied"
+}

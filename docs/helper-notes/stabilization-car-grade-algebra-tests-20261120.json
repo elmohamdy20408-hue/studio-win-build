@@ -1,0 +1,18 @@
+{
+  "correction_identity_error": 0.0,
+  "composed_translation": [
+    6.123233995736766e-16,
+    10.0
+  ],
+  "naive_summed_translation": [
+    10,
+    0
+  ],
+  "hue_359_vs_1": 2,
+  "hue_1_vs_359": 2,
+  "hue_equal": 0,
+  "hue_opposite": 180,
+  "soft_mask_inner": 1.0,
+  "soft_mask_outer": 0.0,
+  "scope": "algebraic unit checks only; no app or real-footage qualification"
+}

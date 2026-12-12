@@ -1,0 +1,21 @@
+format = 2
+
+[effect]
+id = "concat.threshold"
+name = "Threshold"
+kind = "effect"
+category = "Stylize"
+order = 304
+description = "Turns every pixel black or white around a brightness level."
+
+[[param]]
+key = "level"
+label = "Level"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"

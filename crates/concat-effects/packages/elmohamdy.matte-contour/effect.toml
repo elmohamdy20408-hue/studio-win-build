@@ -1,0 +1,53 @@
+format = 2
+[effect]
+id = "elmohamdy.matte-contour"
+name = "Matte Contour"
+kind = "effect"
+category = "Light"
+order = 91
+version = 1
+intensity = "amount"
+description = "A discrete circular alpha-matte expansion behind the source, 0-8 source pixels. Requires an existing cutout; never detects a person."
+[[param]]
+key = "amount"
+label = "Contour opacity"
+min = 0
+max = 100
+default = 100
+step = 1
+unit = "%"
+animate = true
+[[param]]
+key = "radius"
+label = "Radius (source px)"
+min = 0
+max = 8
+default = 4
+step = 1
+animate = false
+[[param]]
+key = "red"
+label = "Red"
+min = 0
+max = 100
+default = 100
+step = 1
+animate = true
+[[param]]
+key = "green"
+label = "Green"
+min = 0
+max = 100
+default = 80
+step = 1
+animate = true
+[[param]]
+key = "blue"
+label = "Blue"
+min = 0
+max = 100
+default = 10
+step = 1
+animate = true
+[wgsl]
+entry = "effect.wgsl"

@@ -1,0 +1,30 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+component Field inherits Rectangle {
+ in-out property <string> value;
+ height: 36px; background: Theme.well; border-width: 1px; border-color: Theme.line;
+ TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.value; color: Theme.fg; single-line: true; }
+}
+export component StrokeDialog inherits Modal {
+ property <string> source;
+ property <string> destination;
+ property <string> annotation;
+ in property <bool> busy;
+ in property <string> status;
+ callback render(source: string, destination: string, annotation: string);
+ title: "Elmohamdy Studio | Stroke QA";
+ note: "Private preview, helper review pending";
+ glyph: Glyph.settings;
+ surface-width: 850px; surface-height: 620px;
+ VerticalLayout { padding: 18px; spacing: 10px;
+ Text { text: "Annotated image to silent stroke MP4"; color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
+ Text { text: "Reviewed image plus region annotation only.1-10sec annotation,24fps, up to640px long edge. Upstream may add an end hold. No narration, automatic image analysis or timeline import."; color: Theme.fg-muted; wrap: word-wrap; height: 65px; }
+ Text { text: "Local image source path"; color: Theme.fg; height: 20px; } Field { value <=> root.source; }
+ Text { text: "Existing export folder"; color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
+ Text { text: "Annotation JSON path (sceneDurationMs1000-10000)"; color: Theme.fg; height: 20px; } Field { value <=> root.annotation; }
+ Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 70px; }
+ Text { text: "Requires existing reviewed Nikola runtime and Python environment. No installs or paid TTS. Each run retains sources, raw output, state and logs."; color: Theme.fg-muted; wrap: word-wrap; height: 45px; }
+ Button { label: root.busy ? "Rendering..." : "Render a new silent MP4"; enabled: !root.busy && root.source != "" && root.destination != "" && root.annotation != ""; clicked => { root.render(root.source,root.destination,root.annotation); } }
+ }
+}

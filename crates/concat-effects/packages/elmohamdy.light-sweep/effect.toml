@@ -1,0 +1,61 @@
+format = 2
+
+[effect]
+id = "elmohamdy.light-sweep"
+name = "Light Sweep"
+kind = "effect"
+category = "Light"
+order = 90
+version = 1
+intensity = "amount"
+description = "An aspect-correct soft stripe of white light, moved along its normal. Own compact-band effect, not Adobe parity."
+
+[[param]]
+key = "amount"
+label = "Light"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+animate = true
+
+[[param]]
+key = "position"
+label = "Position"
+min = -2
+max = 2
+default = 0
+step = 0.01
+animate = true
+
+[[param]]
+key = "width"
+label = "Half width"
+min = 0.02
+max = 1
+default = 0.25
+step = 0.01
+animate = true
+
+[[param]]
+key = "angle"
+label = "Normal angle"
+min = -180
+max = 180
+default = 0
+step = 1
+unit = "degrees"
+animate = true
+
+[[param]]
+key = "speed"
+label = "Travel per second"
+min = -1
+max = 1
+default = 0.5
+step = 0.01
+animate = true
+
+[wgsl]
+entry = "effect.wgsl"

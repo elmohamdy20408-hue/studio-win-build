@@ -1,0 +1,39 @@
+{
+  "op": "insertTopViewCard",
+  "spec": {
+    "title": "Bar path from above",
+    "labels": [
+      {
+        "text": "Start",
+        "at": {
+          "x": -0.7,
+          "y": 0.6
+        }
+      },
+      {
+        "text": "Finish",
+        "at": {
+          "x": 0.7,
+          "y": -0.6
+        }
+      }
+    ],
+    "path": [
+      {
+        "x": -0.6,
+        "y": 0.4
+      },
+      {
+        "x": -0.1,
+        "y": 0.1
+      },
+      {
+        "x": 0.6,
+        "y": -0.4
+      }
+    ],
+    "centerY": 0.0,
+    "start": 0.5,
+    "duration": 4.0
+  }
+}

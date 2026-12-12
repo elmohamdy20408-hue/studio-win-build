@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.tv-power"
+name = "TV Power"
+kind = "transition"
+category = "Glitch"
+order = 110
+description = "The outgoing picture collapses to a bright line, then the incoming picture opens from it."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

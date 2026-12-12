@@ -1,0 +1,207 @@
+// Diagnostic Stage1 only. Full UI stays in app.slint, unchanged.
+import { Editor } from "editor.slint";
+import { TimelinePane } from "workspace/timeline-pane.slint";
+
+export component Stage1Button inherits Rectangle {
+    in property <string> label;
+    callback activated();
+    min-height: 32px;
+    min-width: 80px;
+    background: hit.pressed ? #445577 : #26364b;
+    border-radius: 4px;
+    Text { text: root.label; color: white; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+    hit := TouchArea { clicked => { root.activated(); } }
+}
+
+export component Stage3TimelineWorkspace inherits Rectangle {
+    background: #141b25;
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        Text { text: "STAGE3 TIMELINE DIAGNOSTIC: real timeline, no inspector; fixed layout, pane switchers inactive."; color: #ffcf70; wrap: word-wrap; }
+        HorizontalLayout {
+            Stage1Button { label: "Import media"; activated => { Editor.import-media(); } }
+            Stage1Button { label: "Play / pause"; activated => { Editor.play-toggled(); } }
+            Stage1Button { label: "Start"; activated => { Editor.seek(0); } }
+            Stage1Button { label: "Back 1s"; activated => { Editor.seek(Math.max(0, Editor.playhead - 1)); } }
+            Stage1Button { label: "Next 1s"; activated => { Editor.seek(Math.min(Editor.duration-seconds, Editor.playhead + 1)); } }
+            Stage1Button { label: "Undo"; activated => { Editor.undo(); } }
+            Stage1Button { label: "Redo"; activated => { Editor.redo(); } }
+        }
+        HorizontalLayout {
+            min-height: 220px;
+            vertical-stretch: 2;
+            spacing: 8px;
+            VerticalLayout {
+                min-width: 230px;
+                max-width: 300px;
+                Text { text: "Media (click to place at playhead)"; color: white; }
+                Flickable {
+                    viewport-height: Editor.media.length * 35px;
+                    preferred-height: 160px;
+                    vertical-stretch: 1;
+                    for item[index] in Editor.media: Stage1Button {
+                        x: 0px;
+                        y: index * 35px;
+                        width: parent.width;
+                        height: 32px;
+                        max-height: 32px;
+                        label: item.name;
+                        activated => { Editor.media-activate(item.id); }
+                    }
+                }
+                Text { text: "Text cards (click at playhead)"; color: white; }
+                Flickable {
+                    viewport-height: Editor.style-presets.length * 35px;
+                    preferred-height: 160px;
+                    vertical-stretch: 1;
+                    for preset[index] in Editor.style-presets: Stage1Button {
+                        x: 0px;
+                        y: index * 35px;
+                        width: parent.width;
+                        height: 32px;
+                        max-height: 32px;
+                        label: preset.name;
+                        activated => { Editor.library-add-text(preset.id); }
+                    }
+                }
+            }
+            VerticalLayout {
+                Image { min-height: 160px; vertical-stretch: 2; source: Editor.preview-frame; image-fit: contain; }
+                Text { text: "Clips (click to seek to start). Real timeline below; inspector excluded."; color: #becada; wrap: word-wrap; }
+                Flickable {
+                    viewport-height: Editor.clips.length * 35px;
+                    preferred-height: 120px;
+                    vertical-stretch: 1;
+                    for clip[index] in Editor.clips: Stage1Button {
+                        x: 0px;
+                        y: index * 35px;
+                        width: parent.width;
+                        height: 32px;
+                        max-height: 32px;
+                        label: clip.name;
+                        activated => { Editor.seek(clip.start); }
+                    }
+                }
+            }
+        }
+    
+        TimelinePane {
+            min-height: 240px;
+            preferred-height: 280px;
+            max-height: 380px;
+            vertical-stretch: 1;
+            pane-seat: 0;
+            pane-removable: false;
+
+
+
+
+
+
+
+
+
+
+
+            tabs: Editor.timeline-tabs;
+            current-tab: Editor.timeline-current-tab;
+            tracks: Editor.tracks;
+            clips: Editor.clips;
+            key-marks: Editor.key-marks;
+            tool: Editor.tool;
+            snap: Editor.snap;
+            magnetic: Editor.magnetic;
+            linkage: Editor.linkage;
+            pan-mode: Editor.pan-mode;
+            trim-follow: Editor.trim-follow;
+            meters-shown: Editor.meters-shown;
+            preview-axis: Editor.preview-axis;
+            preview-axis-audio: Editor.preview-axis-audio;
+            selected-count: Editor.selected-count;
+            transition-selected: Editor.selected-transition.present;
+            can-undo: Editor.can-undo;
+            can-redo: Editor.can-redo;
+            merge-blocked-because: Editor.merge-blocked-because;
+            merge-label: Editor.merge-label;
+            sound-selected: Editor.sound-selected;
+            title-selected: Editor.title-selected;
+            picture-selected: Editor.picture-selected;
+            freezable: Editor.freezable;
+            recording: Editor.recording;
+            record-level: Editor.record-level;
+            reversible: Editor.reversible;
+            playhead: Editor.playhead;
+            frame-rate: Editor.frame-rate;
+            scroll-left: Editor.scroll-left;
+            seconds-per-pixel: Editor.seconds-per-pixel;
+            duration-seconds: Editor.duration-seconds;
+
+            tab-selected(index) => { Editor.tab-selected(index); }
+            tab-renamed(index, name) => { Editor.tab-renamed(index, name); }
+            tab-close-requested(index) => { Editor.tab-close-requested(index); }
+            tab-added => { Editor.tab-added(); }
+            tab-moved(from, to) => { Editor.tab-moved(from, to); }
+            tool-changed(tool) => { Editor.tool-changed(tool); }
+            snap-changed(snap) => { Editor.snap-changed(snap); }
+            magnetic-changed(on) => { Editor.magnetic-changed(on); }
+            linkage-changed(on) => { Editor.linkage-changed(on); }
+            pan-changed(on) => { Editor.pan-changed(on); }
+            trim-follow-changed(on) => { Editor.trim-follow-changed(on); }
+            meters-shown-changed(on) => { Editor.meters-shown-changed(on); }
+            preview-axis-changed(on) => { Editor.preview-axis-changed(on); }
+            preview-axis-audio-changed(on) => { Editor.preview-axis-audio-changed(on); }
+            clip-verb(action) => { Editor.shortcut(action); }
+            hovered(seconds) => { Editor.hovered(seconds); }
+            hover-ended => { Editor.hover-ended(); }
+            undo => { Editor.undo(); }
+            redo => { Editor.redo(); }
+            split => { Editor.split(); }
+            merge => { Editor.merge(); }
+            delete-selected => { Editor.delete-selected(); }
+            captions => { Editor.captions(); }
+            speak => { Editor.speak(); }
+            record-voiceover => { Editor.record-voiceover(); }
+            add-track(bottom) => { Editor.add-track(bottom); }
+            zoom-to-fit(width) => { Editor.zoom-to-fit(width); }
+            zoom(factor, anchor) => { Editor.zoom(factor, anchor); }
+            lanes-resized(width) => { Editor.lanes-resized(width); }
+            floor-pressed => { Editor.blur(); }
+            key-mark-moved(from, to) => { Editor.key-mark-moved(from, to); }
+            key-mark-opened => { Editor.key-mark-opened(); }
+            scrubbed(seconds) => {
+                Editor.blur();
+                Editor.scrubbed(seconds);
+            }
+            clip-pressed(id, additive, edge) => {
+                Editor.blur();
+                Editor.clip-pressed(id, additive, edge);
+            }
+            clip-split(id, seconds) => { Editor.clip-split(id, seconds); }
+            clip-volume(id, gain) => { Editor.clip-volume(id, gain); }
+            clip-fade(id, out, seconds) => { Editor.clip-fade(id, out, seconds); }
+            clip-dragged(seconds, pixels) => { Editor.clip-dragged(seconds, pixels); }
+            clip-released => { Editor.clip-released(); }
+            menu-items: Editor.menu-items;
+            menu-height: Editor.menu-height;
+            menu-token: Editor.menu-token;
+            clip-context(id) => { Editor.clip-context(id); }
+            menu-selected(id) => { Editor.menu-selected(id); }
+            band-selected(a, b, c, d, additive) => { Editor.band-selected(a, b, c, d, additive); }
+            scrolled(seconds) => { Editor.scrolled(seconds); }
+            drop: Editor.drop;
+            drag-hovered(payload, seconds, row) => {
+                Editor.drag-hovered(payload, seconds, row);
+            }
+            dropped(payload, seconds, row) => { Editor.dropped(payload, seconds, row); }
+            track-flag-changed(index, visible, muted, locked) => {
+                Editor.track-flag-changed(index, visible, muted, locked);
+            }
+            track-sized(index, size) => { Editor.track-sized(index, size); }
+            track-removed(index) => { Editor.track-removed(index); }
+            track-role-changed(track-id, label, clear) => { Editor.track-role-changed(track-id, label, clear); }
+            track-role-validate(label) => { Editor.track-role-validate(label) }
+        
+        }
+}
+}

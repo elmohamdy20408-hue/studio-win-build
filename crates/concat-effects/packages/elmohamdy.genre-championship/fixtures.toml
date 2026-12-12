@@ -1,0 +1,34 @@
+# v2 probes in linear working RGB. Kernel is evaluated in BT.1886 display RGB.
+
+[[probe]]
+name = "middle-gray"
+input = [0.18, 0.18, 0.18, 1]
+expect = [0.1820372, 0.1766220, 0.1668172, 1]
+
+[[probe]]
+name = "colored-midtones"
+input = [0.12, 0.25, 0.08, 1]
+expect = [0.0945321, 0.2756988, 0.0403973, 1]
+
+[[probe]]
+name = "near-black"
+input = [0.01, 0.01, 0.01, 1]
+expect = [0.0019137, 0.0015526, 0.0009955, 1]
+
+[[probe]]
+name = "amount-zero-is-neutral"
+input = [0.18, 0.25, 0.08, 1]
+expect = [0.18, 0.25, 0.08, 1]
+params = { amount = 0 }
+
+[[probe]]
+name = "min-all-sliders"
+at = "min"
+input = [0.18, 0.25, 0.08, 1]
+expect = [0.1800000, 0.2500000, 0.0800000, 1]
+
+[[probe]]
+name = "max-all-sliders"
+at = "max"
+input = [0.18, 0.25, 0.08, 1]
+expect = [2.0184478, 1.5711277, 0.0000000, 1]

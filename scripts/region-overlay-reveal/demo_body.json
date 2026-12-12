@@ -1,0 +1,5 @@
+{"fade_frames": 10, "label_fade_frames": 6, "bottom_margin": 0.09, "beats": [
+ {"start": 1.0, "end": 3.0, "region": "chest", "label_main": "العضلة الصدرية الكبرى", "label_sub": "(Pectoralis major)"},
+ {"start": 3.4, "end": 5.4, "region": "biceps_R", "label_main": "العضلة ذات الرأسين", "label_sub": "(Biceps brachii)"},
+ {"start": 5.8, "end": 7.8, "region": "deltoid_L", "label_main": "العضلة الدالية", "label_sub": "(Deltoid)"},
+ {"start": 8.0, "end": 9.9, "region": "forearm_R", "label_main": "عضلات الساعد", "label_sub": "(Forearm flexors)"}]}

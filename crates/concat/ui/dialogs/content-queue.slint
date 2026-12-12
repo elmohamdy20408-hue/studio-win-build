@@ -1,0 +1,28 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+component Field inherits Rectangle {
+ in-out property <string> value;
+ height: 36px; background: Theme.well; border-width: 1px; border-color: Theme.line;
+ TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.value; color: Theme.fg; single-line: true; }
+}
+export component ContentQueueDialog inherits Modal {
+ property <string> source;
+ property <string> destination;
+ in property <bool> busy;
+ in property <string> status;
+ callback render(source: string, destination: string);
+ title: "Elmohamdy Studio | Batch content queue QA";
+ note: "Private draft, helper review pending";
+ glyph: Glyph.settings;
+ surface-width: 850px; surface-height: 580px;
+ VerticalLayout { padding: 18px; spacing: 12px;
+ Text { text: "Saved queue to sequential draft videos"; color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
+ Text { text: "Reviewed local queue JSON only.1-3 variants,1-10sec each. Supplied script cards, no AI writing or automatic publishing. Existing motion runtime required."; color: Theme.fg-muted; wrap: word-wrap; height: 68px; }
+ Text { text: "Saved production queue JSON path"; color: Theme.fg; height: 20px; } Field { value <=> root.source; }
+ Text { text: "Existing output folder"; color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
+ Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 100px; }
+ Text { text: "Keeps queue, per-job sources, videos, logs and state. Stops on a failed job. No automatic timeline import, posting, client send or approval."; color: Theme.fg-muted; wrap: word-wrap; height: 55px; }
+ Button { label: root.busy ? "Rendering..." : "Render queue as new private drafts"; enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination); } }
+ }
+}

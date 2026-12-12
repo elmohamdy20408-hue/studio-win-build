@@ -1,0 +1,703 @@
+{
+  "title": "Native capability map",
+  "audit_date": "2026-11-21",
+  "scope": "Internal source audit by requested category. Not a survey of vendor features or program-wide equivalence. Code leads are not qualification evidence. The 80 original entries remain unaudited.",
+  "categories": [
+    {
+      "id": 0,
+      "category": "Professional Video Editing",
+      "native_goal": "Editable timeline",
+      "source_files": [
+        "crates/concat/src/studio/placing.rs",
+        "crates/concat-project/src/commands/clips.rs",
+        "crates/concat-export/src/lib.rs"
+      ],
+      "code_or_evidence": "Code: media placement, cut commands, export.",
+      "remaining_gate": "Gate: full professional workflows are not qualified.",
+      "source_audit_only": true,
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 1,
+      "category": "Fast Editing & Content Creation",
+      "native_goal": "Fast first cut",
+      "source_files": [
+        "crates/concat/src/studio/placing.rs",
+        "crates/concat/src/panes/captions.rs"
+      ],
+      "code_or_evidence": "Code: ordered multi-clip placement and speech panel.",
+      "remaining_gate": "Gap: one-click creative montage and genre detection.",
+      "source_audit_only": true,
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 2,
+      "category": "Motion Graphics & Animation",
+      "native_goal": "Motion and reusable graphics",
+      "source_files": [
+        "crates/concat/src/studio/keyframes.rs",
+        "crates/concat/src/studio/text.rs",
+        "crates/concat/src/presets.rs"
+      ],
+      "code_or_evidence": "Code: keyframes, text and preset handling.",
+      "remaining_gate": "Gate: complex animation workflows are not qualified.",
+      "source_audit_only": true,
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 3,
+      "category": "Visual Effects & Compositing",
+      "native_goal": "Layer and mask controls",
+      "source_files": [
+        "crates/concat/src/studio/masking.rs",
+        "crates/concat/src/studio/vision.rs",
+        "crates/concat/src/studio/chains.rs"
+      ],
+      "code_or_evidence": "Code: clip masks, vision and effect chains.",
+      "remaining_gate": "Gate: object tracking and removal require separate proof.",
+      "source_audit_only": true,
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 4,
+      "category": "Color Grading",
+      "native_goal": "Colour tools",
+      "source_files": [
+        "crates/concat/src/grading.rs",
+        "crates/concat-effects/src/manifest.rs"
+      ],
+      "code_or_evidence": "Evidence: scoped hue-curve and genre-filter exports.",
+      "remaining_gate": "Gate: Zone Saturation residual and target looks remain open.",
+      "source_audit_only": true,
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 5,
+      "category": "Audio Editing & Sound Design",
+      "native_goal": "Audio editing and recording",
+      "source_files": [
+        "crates/concat/src/panes/voiceover.rs",
+        "crates/concat/src/batch_volume.rs",
+        "crates/concat/src/meters.rs"
+      ],
+      "code_or_evidence": "Code: voice-over panel, levels and meters.",
+      "remaining_gate": "Gate: recording and audio workflows need native export QA.",
+      "source_audit_only": true,
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 6,
+      "category": "3D Modeling, Animation & CGI",
+      "native_goal": "3D requirements",
+      "source_files": [
+        "crates/concat/src/anatomy.rs"
+      ],
+      "code_or_evidence": "Evidence: static anatomy references only, not 3D modeling.",
+      "remaining_gate": "Gap: modeling, rigging and CGI are not qualified.",
+      "source_audit_only": true,
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 7,
+      "category": "AI Video Production",
+      "native_goal": "Assisted editing requirements",
+      "source_files": [
+        "crates/concat/src/studio/vision.rs",
+        "crates/concat/src/panes/captions.rs"
+      ],
+      "code_or_evidence": "Code: vision and speech controls, not video generation.",
+      "remaining_gate": "Gap: generative video and smart creative montage.",
+      "source_audit_only": true,
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 8,
+      "category": "Mobile Video Editing",
+      "native_goal": "Mobile requirements",
+      "source_files": [
+        "crates/concat-android/Cargo.toml",
+        "crates/concat-mobile/Cargo.toml"
+      ],
+      "code_or_evidence": "Code: Android/mobile project scaffolding only.",
+      "remaining_gate": "Gap: tested APK and linked mobile workflows.",
+      "source_audit_only": true,
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 9,
+      "category": "Production & Workflow Tools",
+      "native_goal": "Media and delivery workflow",
+      "source_files": [
+        "crates/concat-media/src/lib.rs",
+        "crates/concat-export/src/lib.rs",
+        "crates/concat/src/studio/project_files.rs"
+      ],
+      "code_or_evidence": "Code: media handling, project files and export.",
+      "remaining_gate": "Gate: broad encode, broadcast and review workflows unqualified.",
+      "source_audit_only": true,
+      "program_equivalence_verified": false
+    }
+  ],
+  "entries": [
+    {
+      "id": 1,
+      "name": "Adobe Premiere Pro",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 2,
+      "name": "DaVinci Resolve",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 3,
+      "name": "Final Cut Pro",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 4,
+      "name": "Avid Media Composer",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 5,
+      "name": "VEGAS Pro",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 6,
+      "name": "EDIUS",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 7,
+      "name": "Lightworks",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 8,
+      "name": "Filmora",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 9,
+      "name": "CyberLink PowerDirector",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 10,
+      "name": "Pinnacle Studio",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 11,
+      "name": "Kdenlive",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 12,
+      "name": "Shotcut",
+      "category_id": 0,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 13,
+      "name": "CapCut",
+      "category_id": 1,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 14,
+      "name": "Descript",
+      "category_id": 1,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 15,
+      "name": "Adobe Premiere Elements",
+      "category_id": 1,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 16,
+      "name": "Movavi Video Editor",
+      "category_id": 1,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 17,
+      "name": "Microsoft Clipchamp",
+      "category_id": 1,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 18,
+      "name": "Apple iMovie",
+      "category_id": 1,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 19,
+      "name": "Adobe After Effects",
+      "category_id": 2,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 20,
+      "name": "Apple Motion",
+      "category_id": 2,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 21,
+      "name": "Cavalry",
+      "category_id": 2,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 22,
+      "name": "Cinema 4D",
+      "category_id": 2,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 23,
+      "name": "Rive",
+      "category_id": 2,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 24,
+      "name": "Toon Boom Harmony",
+      "category_id": 2,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 25,
+      "name": "Moho Pro",
+      "category_id": 2,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 26,
+      "name": "Foundry Nuke",
+      "category_id": 3,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 27,
+      "name": "Blackmagic Fusion",
+      "category_id": 3,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 28,
+      "name": "Autodesk Flame",
+      "category_id": 3,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 29,
+      "name": "Silhouette",
+      "category_id": 3,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 30,
+      "name": "Mocha Pro",
+      "category_id": 3,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 31,
+      "name": "DaVinci Resolve Color",
+      "category_id": 4,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 32,
+      "name": "FilmLight Baselight",
+      "category_id": 4,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 33,
+      "name": "Colourlab AI",
+      "category_id": 4,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 34,
+      "name": "FilmConvert Nitrate",
+      "category_id": 4,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 35,
+      "name": "Lattice",
+      "category_id": 4,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 36,
+      "name": "Adobe SpeedGrade (Discontinued)",
+      "category_id": 4,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 37,
+      "name": "Adobe Audition",
+      "category_id": 5,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 38,
+      "name": "Avid Pro Tools",
+      "category_id": 5,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 39,
+      "name": "Steinberg Nuendo",
+      "category_id": 5,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 40,
+      "name": "REAPER",
+      "category_id": 5,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 41,
+      "name": "iZotope RX",
+      "category_id": 5,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 42,
+      "name": "Steinberg WaveLab",
+      "category_id": 5,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 43,
+      "name": "Audacity",
+      "category_id": 5,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 44,
+      "name": "Blender",
+      "category_id": 6,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 45,
+      "name": "Autodesk Maya",
+      "category_id": 6,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 46,
+      "name": "Autodesk 3ds Max",
+      "category_id": 6,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 47,
+      "name": "Cinema 4D",
+      "category_id": 6,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 48,
+      "name": "SideFX Houdini",
+      "category_id": 6,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 49,
+      "name": "ZBrush",
+      "category_id": 6,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 50,
+      "name": "Substance 3D Painter",
+      "category_id": 6,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 51,
+      "name": "Runway",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 52,
+      "name": "Kling AI",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 53,
+      "name": "Google Veo",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 54,
+      "name": "OpenAI Sora",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 55,
+      "name": "Adobe Firefly",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 56,
+      "name": "Luma Dream Machine",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 57,
+      "name": "Pika",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 58,
+      "name": "Hailuo AI",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 59,
+      "name": "HeyGen",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 60,
+      "name": "Synthesia",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 61,
+      "name": "Topaz Video AI",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 62,
+      "name": "AutoPod",
+      "category_id": 7,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 63,
+      "name": "VN Video Editor",
+      "category_id": 8,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 64,
+      "name": "LumaFusion",
+      "category_id": 8,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 65,
+      "name": "Alight Motion",
+      "category_id": 8,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 66,
+      "name": "KineMaster",
+      "category_id": 8,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 67,
+      "name": "InShot",
+      "category_id": 8,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 68,
+      "name": "PowerDirector Mobile",
+      "category_id": 8,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 69,
+      "name": "GoPro Quik",
+      "category_id": 8,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 70,
+      "name": "Adobe Premiere Mobile",
+      "category_id": 8,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 71,
+      "name": "FFmpeg",
+      "category_id": 9,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 72,
+      "name": "Shutter Encoder",
+      "category_id": 9,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 73,
+      "name": "HandBrake",
+      "category_id": 9,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 74,
+      "name": "OBS Studio",
+      "category_id": 9,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 75,
+      "name": "NVIDIA Broadcast",
+      "category_id": 9,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 76,
+      "name": "Frame.io",
+      "category_id": 9,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 77,
+      "name": "PluralEyes (Discontinued)",
+      "category_id": 9,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 78,
+      "name": "Adobe Media Encoder",
+      "category_id": 9,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 79,
+      "name": "Apple Compressor",
+      "category_id": 9,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    },
+    {
+      "id": 80,
+      "name": "AJA System Test",
+      "category_id": 9,
+      "status": "not_audited",
+      "program_equivalence_verified": false
+    }
+  ]
+}

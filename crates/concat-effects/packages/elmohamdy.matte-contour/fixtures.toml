@@ -1,0 +1,29 @@
+# Uniform inputs have no larger neighbouring alpha and must be unchanged.
+[[probe]]
+name = "opaque unchanged"
+input = [0.2,0.4,0.6,1]
+expect = [0.2,0.4,0.6,1]
+[[probe]]
+name = "transparent hidden rgb unchanged"
+input = [0.8,0.1,0.2,0]
+expect = [0.8,0.1,0.2,0]
+[[probe]]
+name = "uniform feather no double alpha"
+input = [0.18,0.1,0.05,0.5]
+expect = [0.18,0.1,0.05,0.5]
+[[probe]]
+name = "zero controls identity"
+at = "min"
+input = [0.2,0.3,0.4,0.4]
+expect = [0.2,0.3,0.4,0.4]
+[[probe]]
+name = "max controls uniform identity"
+at = "max"
+input = [2,-0.1,0.5,0.75]
+expect = [2,-0.1,0.5,0.75]
+[[probe]]
+name = "zero radius identity"
+input = [0.9,0.3,0.1,0.25]
+expect = [0.9,0.3,0.1,0.25]
+[probe.params]
+radius = 0

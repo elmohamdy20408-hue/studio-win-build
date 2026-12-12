@@ -1,0 +1,16 @@
+{
+  "op": "insertCountUp",
+  "spec": {
+    "label": "Cost so far",
+    "prefix": "$",
+    "suffix": "",
+    "from": 0.0,
+    "to": 4.5,
+    "decimals": 2,
+    "steps": 12,
+    "tone": "#e8442f",
+    "centerY": -0.2,
+    "start": 0.5,
+    "duration": 6.0
+  }
+}

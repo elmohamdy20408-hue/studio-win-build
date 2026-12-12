@@ -1,0 +1,17 @@
+# Working-space probes. These pin shader math only, not camera qualification.
+[[probe]]
+name = "neutral-default"
+input = [0.2, 0.4, 0.1, 1]
+expect = [0.2, 0.4, 0.1, 1]
+
+[[probe]]
+name = "all-zones-minimum"
+at = "min"
+input = [0.2, 0.4, 0.1, 1]
+expect = [0.33582, 0.33582, 0.33582, 1]
+
+[[probe]]
+name = "all-zones-maximum"
+at = "max"
+input = [0.2, 0.4, 0.1, 1]
+expect = [0.06418000000000001, 0.46418000000000004, 0, 1]

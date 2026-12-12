@@ -1,0 +1,92 @@
+[
+  {
+    "slug": "triceps",
+    "label": "Triceps brachii | posterior",
+    "source": "triceps-brachii-posterior-alpha.png",
+    "overlay": "triceps.png"
+  },
+  {
+    "slug": "biceps",
+    "label": "Biceps brachii | anterior",
+    "source": "Biceps_brachii_muscle06.png",
+    "overlay": "biceps.png"
+  },
+  {
+    "slug": "deltoid",
+    "label": "Deltoid | posterior",
+    "source": "Deltoid_muscle_back2.png",
+    "overlay": "deltoid.png"
+  },
+  {
+    "slug": "lats",
+    "label": "Latissimus dorsi | posterior",
+    "source": "Latissimus_dorsi_muscle_back.png",
+    "overlay": "lats.png"
+  },
+  {
+    "slug": "traps",
+    "label": "Trapezius | posterior",
+    "source": "Trapezius_back2.png",
+    "overlay": "traps.png"
+  },
+  {
+    "slug": "serratus",
+    "label": "Serratus anterior | anterior",
+    "source": "Serratus_anterior_muscles_frontal.png",
+    "overlay": "serratus.png"
+  },
+  {
+    "slug": "calf",
+    "label": "Gastrocnemius | posterior",
+    "source": "Gastrocnemius_muscle_-_posterior_view.png",
+    "overlay": "calf.png"
+  },
+  {
+    "slug": "glute-med",
+    "label": "Gluteus medius | posterior",
+    "source": "Gluteus_medius_muscle03.png",
+    "overlay": "glute-med.png"
+  },
+  {
+    "slug": "glute-min",
+    "label": "Gluteus minimus | lateral",
+    "source": "Gluteus_minimus_muscle02.png",
+    "overlay": "glute-min.png"
+  },
+  {
+    "slug": "pec-min",
+    "label": "Pectoralis minor | anterior",
+    "source": "Pectoralis_minor_muscle_frontal.png",
+    "overlay": "pec-min.png"
+  },
+  {
+    "slug": "pec-major",
+    "label": "Pectoralis major | anterior",
+    "source": "pectoralis-major-anterior.png",
+    "overlay": "pec-major.png"
+  },
+  {
+    "slug": "quads",
+    "label": "Quadriceps | anterior",
+    "source": "quadriceps-anterior.png",
+    "overlay": "quads.png"
+  },
+  {
+    "slug": "hams",
+    "label": "Hamstrings | posterior",
+    "source": "hamstrings-posterior.png",
+    "overlay": "hams.png"
+  },
+  {
+    "slug": "glute-max",
+    "label": "Gluteus maximus | posterior",
+    "source": "gluteus-maximus-posterior.png",
+    "overlay": "glute-max.png"
+  },
+  {
+    "slug": "forearm",
+    "label": "Brachioradialis | anterior",
+    "source": "brachioradialis-anterior.png",
+    "overlay": "forearm.png"
+  }
+]

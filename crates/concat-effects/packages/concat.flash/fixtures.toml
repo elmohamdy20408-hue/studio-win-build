@@ -1,0 +1,41 @@
+# Colours in the working space: linear light. A cut from one colour to
+# another, and its middle pixel. The two ends of the cut are exact by
+# construction: nothing of the incoming picture at 0, all of it at 1.
+
+[[probe]]
+name = "default"
+input = [0.8, 0.5, 0.3, 1]
+to = [0.05, 0.15, 0.4, 1]
+progress = 0.37
+expect = [1.49805, 1.19824, 0.99902, 1.0]
+
+[[probe]]
+name = "minimum"
+at = "min"
+input = [0.8, 0.5, 0.3, 1]
+to = [0.05, 0.15, 0.4, 1]
+progress = 0.37
+expect = [0.88672, 0.58691, 0.38721, 1.0]
+
+[[probe]]
+name = "maximum"
+at = "max"
+input = [0.8, 0.5, 0.3, 1]
+to = [0.05, 0.15, 0.4, 1]
+progress = 0.37
+expect = [1.67285, 1.37305, 1.17285, 1.0]
+
+[[probe]]
+name = "start of the cut is the outgoing picture"
+input = [0.8, 0.5, 0.3, 1]
+to = [0.05, 0.15, 0.4, 1]
+progress = 0.0
+expect = [0.8, 0.5, 0.3, 1]
+
+[[probe]]
+name = "end of the cut is the incoming picture"
+input = [0.8, 0.5, 0.3, 1]
+to = [0.05, 0.15, 0.4, 1]
+progress = 1.0
+expect = [0.05, 0.15, 0.4, 1]
+

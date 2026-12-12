@@ -1,0 +1,125 @@
+format = 2
+[effect]
+id = "elmohamdy.tonal-neutralizer"
+name = "Tonal Neutralizer - Studio"
+kind = "filter"
+category = "Color"
+version = 1
+description = "Independent shadow, midtone and highlight RGB balance with pinning and original blend. Studio SDR curve approximation, not CC parity. No black/white-point remap, automatic picker or correction-view controls."
+
+[[param]]
+key = "shadows_red"
+group = "Shadows"
+label = "Red"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "shadows_green"
+group = "Shadows"
+label = "Green"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "shadows_blue"
+group = "Shadows"
+label = "Blue"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "midtones_red"
+group = "Midtones"
+label = "Red"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "midtones_green"
+group = "Midtones"
+label = "Green"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "midtones_blue"
+group = "Midtones"
+label = "Blue"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "highlights_red"
+group = "Highlights"
+label = "Red"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "highlights_green"
+group = "Highlights"
+label = "Green"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "highlights_blue"
+group = "Highlights"
+label = "Blue"
+min = -100
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "pinning"
+group = "Mix"
+label = "Pin Black and White"
+min = 0
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[[param]]
+key = "original"
+group = "Mix"
+label = "Blend with Original"
+min = 0
+max = 100
+default = 0
+step = 1
+unit = "%"
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"
+
+[card]
+params = { shadows_blue = 20, highlights_red = 20 }

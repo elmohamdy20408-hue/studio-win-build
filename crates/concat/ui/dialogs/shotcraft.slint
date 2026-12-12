@@ -1,0 +1,30 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+component Field inherits Rectangle {
+ in-out property <string> value;
+ height: 36px; background: Theme.well; border-width: 1px; border-color: Theme.line;
+ TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.value; color: Theme.fg; single-line: true; }
+}
+export component ShotcraftDialog inherits Modal {
+ property <string> source;
+ property <string> destination;
+ property <string> seconds: "2";
+ in property <bool> busy;
+ in property <string> status;
+ callback render(source: string, destination: string, seconds: string);
+ title: "Elmohamdy Studio | Shotcraft template QA";
+ note: "Private preview, helper review pending";
+ glyph: Glyph.settings;
+ surface-width: 850px; surface-height: 620px;
+ VerticalLayout { padding: 18px; spacing: 10px;
+ Text { text: "Shotcraft template to silent MP4"; color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
+ Text { text: "Reviewed Shotcraft template only. Fixed960x540 at30fps, muted. Template text stays placeholder. Not a custom finished film. No narration or automatic timeline import."; color: Theme.fg-muted; wrap: word-wrap; height: 65px; }
+ Text { text: "Existing reviewed Shotcraft template folder"; color: Theme.fg; height: 20px; } Field { value <=> root.source; }
+ Text { text: "Existing export folder"; color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
+ Text { text: "Whole seconds (1-4)"; color: Theme.fg; height: 20px; } Field { value <=> root.seconds; }
+ Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 70px; }
+ Text { text: "Requires existing Remotion4.0.484 runtime, Chrome and FFmpeg. License eligibility applies. No installs or paid calls. Each run retains source archive, state and logs."; color: Theme.fg-muted; wrap: word-wrap; height: 45px; }
+ Button { label: root.busy ? "Rendering..." : "Render a new silent MP4"; enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination,root.seconds); } }
+ }
+}

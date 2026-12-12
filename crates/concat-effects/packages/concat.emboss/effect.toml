@@ -1,0 +1,30 @@
+format = 2
+
+[effect]
+id = "concat.emboss"
+name = "Emboss"
+kind = "effect"
+category = "Stylize"
+order = 302
+description = "Raises edges into a grey relief lit from one side."
+
+[[param]]
+key = "depth"
+label = "Depth"
+min = 0
+max = 100
+default = 50
+step = 1
+unit = "%"
+
+[[param]]
+key = "angle"
+label = "Light angle"
+min = 0
+max = 360
+default = 135
+step = 1
+unit = "°"
+
+[wgsl]
+entry = "effect.wgsl"

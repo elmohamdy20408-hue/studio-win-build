@@ -1,0 +1,29 @@
+format = 2
+
+[effect]
+id = "concat.radial-blur"
+name = "Radial Blur"
+kind = "effect"
+category = "Blur"
+order = 300
+description = "Smears the picture around its centre, spinning or zooming."
+
+[[param]]
+key = "amount"
+label = "Amount"
+min = 0
+max = 100
+default = 30
+step = 1
+unit = "%"
+
+[[param]]
+key = "mode"
+label = "Mode (0 spin, 1 zoom)"
+min = 0
+max = 1
+default = 0
+step = 1
+
+[wgsl]
+entry = "effect.wgsl"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "concat.mirror"
+name = "Mirror"
+kind = "transition"
+category = "Spin"
+order = 113
+description = "The outgoing shot folds over a vertical mirror line into the incoming shot."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

@@ -1,0 +1,28 @@
+{
+  "repository": "https://github.com/storytold/filmcraft",
+  "commit": "6aa67684948a585ef3f40d81a63bbf228f9f320a",
+  "license": "MITselected;rootMITandNOTICEretained",
+  "source_files": {
+    "crates/render/src/mask.rs": "9c0260041d93e4d533b836a2545d858a41d7c06739a6c8a0210505b5e26e3a43",
+    "crates/project/src/mask.rs": "fee80e7ab0c640ebd2123dd3f1354e99b981acff1426aacdc34572c3350440a5"
+  },
+  "ported": [
+    "FlatMask",
+    "falloff",
+    "band",
+    "seg_dist2",
+    "mask_row",
+    "coverage",
+    "coverage_at",
+    "MaskModeenumandcombine/start"
+  ],
+  "adapter_changes": [
+    "NoImage,rayon,time,project,serde,geomdependencies",
+    "Sequentialrowiteration",
+    "Validationbeforeallocation+dimensions/work/numericbounds",
+    "CallerprovidedpremultipliedRGBAarraysformix/scale,strictlengthchecking",
+    "NoMaskPath,flattening,keyframes,trackmethods,effectdispatch,UIorprojectwirefields"
+  ],
+  "tests": "10newRusttests,UNRUNbecausecompilerunavailable",
+  "source_review": "Selectedsourcecontainsnofileexceptionorcopieddependencyattribution;brand/fonts/assetsnotcopied"
+}

@@ -1,0 +1,9 @@
+{"fade_frames": 10, "label_fade_frames": 6, "bottom_margin": 0.09,
+ "beats": [
+  {"start": 1.0, "end": 3.6, "overlay": "pec-major", "tint": "red", "box": [0.30, 0.43, 0.38, 0.13],
+   "feather": 6, "opacity": 0.92, "label_main": "العضلة الصدرية الكبرى", "label_sub": "(Pectoralis major)"},
+  {"start": 4.2, "end": 6.8, "overlay": "forearm", "tint": "red", "crop": [0, 0, 0.5, 1],
+   "keys": [{"t": 0, "box": [0.14, 0.60, 0.15, 0.22]}, {"t": 2.6, "box": [0.15, 0.61, 0.15, 0.22]}],
+   "feather": 5, "opacity": 0.92, "label_main": "العضلة العضدية الكعبرية", "label_sub": "(Brachioradialis)"},
+  {"start": 7.3, "end": 9.5, "overlay": "deltoid", "tint": "red", "box": [0.64, 0.45, 0.14, 0.12],
+   "feather": 5, "opacity": 0.9, "label_main": "العضلة الدالية", "label_sub": "(Deltoid)"}]}

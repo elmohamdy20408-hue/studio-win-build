@@ -1,0 +1,3 @@
+# Elmohamdy Studio Character Board
+
+Local manual board composer, not an automatic face-analysis or image-generation model. Open index.html in Chrome. Choose reference portrait and12 supplied variant images, add observed features and visual direction, set color palette, save/open embedded project JSON, and print/PDF. Escape exits board-only view. No uploads or external dependencies. No objective best/worst claims. A generated variant must be labeled as a concept and checked for identity continuity. This first version is a standalone Studio tool source, not yet connected to the native menu. Local project JSON can contain private portraits, keep it private.

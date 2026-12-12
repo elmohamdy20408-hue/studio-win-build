@@ -1,0 +1,22 @@
+format = 2
+
+[effect]
+id = "concat.flash"
+name = "Flash"
+kind = "transition"
+category = "Light"
+order = 107
+description = "A camera flash whites out the cut and falls away."
+
+[[param]]
+key = "power"
+label = "Power"
+min = 10
+max = 100
+default = 80
+step = 1
+unit = "%"
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

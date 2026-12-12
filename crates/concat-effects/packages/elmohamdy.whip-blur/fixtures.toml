@@ -1,0 +1,33 @@
+# Colours in the working space: linear light, 1.0 the white of an SDR
+# picture. Flat fields: the shifts and the smear read the same colour at
+# every tap, so the probes pin the crossfade curve exactly.
+
+[[probe]]
+name = "default"
+input = [0.8, 0.5, 0.3, 1]
+to = [0.05, 0.15, 0.4, 1]
+progress = 0.37
+expect = [0.79044, 0.49554, 0.30127, 1]
+
+[[probe]]
+name = "minimum"
+at = "min"
+input = [0.8, 0.5, 0.3, 1]
+to = [0.05, 0.15, 0.4, 1]
+progress = 0.37
+expect = [0.79044, 0.49554, 0.30127, 1]
+
+[[probe]]
+name = "maximum"
+at = "max"
+input = [0.8, 0.5, 0.3, 1]
+to = [0.05, 0.15, 0.4, 1]
+progress = 0.37
+expect = [0.79044, 0.49554, 0.30127, 1]
+
+[[probe]]
+name = "halfway"
+input = [0.8, 0.5, 0.3, 1]
+to = [0.05, 0.15, 0.4, 1]
+progress = 0.5
+expect = [0.425, 0.325, 0.35, 1]

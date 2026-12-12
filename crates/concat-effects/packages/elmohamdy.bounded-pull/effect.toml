@@ -1,0 +1,65 @@
+format = 2
+[effect]
+id = "elmohamdy.bounded-pull"
+name = "Bounded Pull"
+kind = "effect"
+category = "Distort"
+order = 2
+description = "Local quartic inverse pull with an automatic conservative strength cap. Transparent outside the source; premultiplied linear-light interpolation. Not a readability or image-quality guarantee."
+
+[[param]]
+key = "x"
+label = "Centre X"
+unit = "%"
+min = 0
+max = 100
+step = 1
+default = 50
+
+[[param]]
+key = "y"
+label = "Centre Y"
+unit = "%"
+min = 0
+max = 100
+step = 1
+default = 50
+
+[[param]]
+key = "dx"
+label = "Pull X (short side)"
+unit = "%"
+min = -200
+max = 200
+step = 1
+default = 12
+
+[[param]]
+key = "dy"
+label = "Pull Y (short side)"
+unit = "%"
+min = -200
+max = 200
+step = 1
+default = 0
+
+[[param]]
+key = "radius"
+label = "Radius (short side)"
+unit = "%"
+min = 1
+max = 100
+step = 1
+default = 40
+
+[[param]]
+key = "strength"
+label = "Requested Strength"
+unit = "%"
+min = 0
+max = 100
+step = 1
+default = 50
+
+[wgsl]
+entry = "effect.wgsl"

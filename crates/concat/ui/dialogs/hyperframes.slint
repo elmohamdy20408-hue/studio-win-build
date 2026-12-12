@@ -1,0 +1,30 @@
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Glyph } from "../icons.slint";
+component Field inherits Rectangle {
+ in-out property <string> value;
+ height: 36px; background: Theme.well; border-width: 1px; border-color: Theme.line;
+ TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.value; color: Theme.fg; single-line: true; }
+}
+export component HyperFramesDialog inherits Modal {
+ property <string> source;
+ property <string> destination;
+ 
+ in property <bool> busy;
+ in property <string> status;
+ callback render(source: string, destination: string);
+ title: "Elmohamdy Studio | HyperFrames private QA";
+ note: "Private preview, helper review pending";
+ glyph: Glyph.settings;
+ surface-width: 850px; surface-height: 620px;
+ VerticalLayout { padding: 18px; spacing: 10px;
+ Text { text: "HyperFrames | prepared HTML to MP4"; color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
+ Text { text: "Reviewed project folder with index.html only. Executes authored HTML/JavaScript. Not for unknown downloads. No network isolation claim. Local export, no publishing or automatic timeline import."; color: Theme.fg-muted; wrap: word-wrap; height: 65px; }
+ Text { text: "Reviewed project folder (contains index.html)"; color: Theme.fg; height: 20px; } Field { value <=> root.source; }
+ Text { text: "Existing export folder"; color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
+
+ Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 70px; }
+ Text { text: "Pinned HyperFrames 0.9.85 runtime, Chrome, FFmpeg and psutil required. Renderer deadline: 45 seconds, then validation and cleanup. New folder per export, logs retained. Private Linux test, not a released tool."; color: Theme.fg-muted; wrap: word-wrap; height: 55px; }
+ Button { label: root.busy ? "Rendering..." : "Export a new private MP4"; enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination); } }
+ }
+}
