@@ -1,0 +1,2 @@
+# x,y,label - clicked in order, one screenshot after each.
+# Nothing yet: the first run only places the window and photographs it.

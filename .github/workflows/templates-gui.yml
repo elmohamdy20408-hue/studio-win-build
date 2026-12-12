@@ -1,0 +1,126 @@
+name: templates-gui
+# The window itself: lay out the staged app the build produced, start it,
+# put the window at a known place and size, then click the points listed in
+# .github/clicks.txt and photograph the result after each one.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "Run id that holds the staged app"
+        required: true
+        default: "48958265540"
+      artifact_name:
+        description: "Artifact name exactly as the build uploaded it"
+        required: true
+        default: "templates-stage"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  gui:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: built
+
+      - name: Lay the staged app out
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $src = (Get-ChildItem built -Recurse -Directory -Filter stage | Select-Object -First 1).FullName
+          if (-not $src) { throw "no stage folder in the artifact" }
+          "stage: $src" | Tee-Object -FilePath out\stage.txt
+          Get-ChildItem $src | Select-Object Name, Length | Format-Table
+          New-Item -ItemType Directory -Force app | Out-Null
+          Copy-Item "$src\*" app -Recurse -Force
+          if (-not (Test-Path app\concat.exe)) { throw "concat.exe is not in the staged app" }
+          if (-not (Test-Path app\python\python.exe)) { throw "the embedded python is not beside it" }
+          if (-not (Test-Path app\resources\studio\tools\emrender\emrender.py)) { throw "the pack is not in the staged resources" }
+
+      - name: Start it, place the window, click the points
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class W {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+          }
+          "@
+          function Shot([string]$name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:GITHUB_WORKSPACE\out\$name.png")
+            $g.Dispose(); $bmp.Dispose()
+            "shot $name"
+          }
+          function Click([int]$x, [int]$y) {
+            [W]::SetCursorPos($x, $y) | Out-Null
+            Start-Sleep -Milliseconds 200
+            [W]::mouse_event(0x02, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 80
+            [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
+          }
+          $exe = "$env:GITHUB_WORKSPACE\app\concat.exe"
+          $proc = Start-Process -FilePath $exe -PassThru
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          while ($sw.Elapsed.TotalSeconds -lt 150) {
+            Start-Sleep -Milliseconds 500
+            $proc.Refresh()
+            if ($proc.HasExited) { throw "the app exited before showing a window" }
+            if ($proc.MainWindowHandle -ne 0) { break }
+          }
+          "window handle: $($proc.MainWindowHandle)" | Tee-Object -FilePath out\window.txt
+          [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+          [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 5
+          Shot "00-start"
+          $n = 0
+          foreach ($line in Get-Content .github/clicks.txt) {
+            $t = $line.Trim()
+            if ($t -eq "" -or $t.StartsWith("#")) { continue }
+            $p = $t -split ","
+            $n++
+            Click ([int]$p[0].Trim()) ([int]$p[1].Trim())
+            Start-Sleep -Milliseconds 1500
+            Shot ("{0:d2}-{1}" -f $n, $p[2].Trim())
+          }
+          Get-Process concat -ErrorAction SilentlyContinue | ForEach-Object { "title: $($_.MainWindowTitle)" } | Out-File out\window.txt -Append
+          Get-Process concat -ErrorAction SilentlyContinue | Stop-Process -Force
+
+      - name: What the app logged
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $logs = Join-Path $env:LOCALAPPDATA "studio.elmohamdy.app\logs"
+          if (Test-Path $logs) {
+            Get-ChildItem $logs -Filter *.log | Sort-Object LastWriteTime -Descending |
+              Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName out\app.log; Get-Content $_.FullName -TotalCount 30 }
+          } else { "no log folder at $logs" | Out-File out\app.log }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: templates-gui-out
+          path: out/
