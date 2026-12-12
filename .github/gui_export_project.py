@@ -24,7 +24,15 @@ class Mcp:
         while True:
             line = self.proc.stdout.readline()
             if not line:
-                raise RuntimeError("the MCP server closed its end: " + (self.proc.stderr.read() or "")[-1500:])
+                detail = ""
+                logs = os.path.join(os.environ.get("LOCALAPPDATA", ""), "app.concat.editor", "logs")
+                try:
+                    newest = max((os.path.join(logs, n) for n in os.listdir(logs)), key=os.path.getmtime)
+                    with open(newest, "r", encoding="utf-8", errors="replace") as handle:
+                        detail = "".join(handle.readlines()[-25:])
+                except Exception as exc:  # noqa: BLE001
+                    detail = f"(no app log: {exc})"
+                raise RuntimeError("the MCP server closed its end. App log:\n" + detail)
             line = line.strip()
             if not line:
                 continue
