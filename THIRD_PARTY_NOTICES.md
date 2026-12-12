@@ -277,3 +277,12 @@ https://unsplash.com/photos/2v921tlqdXE), used under the Unsplash License. The s
 and is embedded in the app; each card is the effect's own shader run over
 it on the GPU when the app first needs the card (`concat-host`'s
 `cards.rs`).
+
+## Windows CPU timeline renderer
+
+The x64 Windows installer includes a private Khronos Vulkan loader built from
+https://github.com/KhronosGroup/Vulkan-Loader/tree/vulkan-sdk-1.4.363.0, plus
+Mesa lavapipe 26.3.2 built by https://github.com/mmozeiko/build-mesa/tree/26.3.2.
+Mesa source is at https://archive.mesa3d.org/mesa-26.3.2.tar.xz. Lavapipe uses
+LLVM 23.1.7, from https://github.com/llvm/llvm-project/tree/llvmorg-23.1.7.
+The applicable notices are installed in `cpu-vulkan`.

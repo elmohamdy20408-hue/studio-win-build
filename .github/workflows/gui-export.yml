@@ -56,7 +56,7 @@ jobs:
           New-Item -ItemType Directory -Force out | Out-Null
           $src = (Resolve-Path built\stage).Path
           if (-not (Test-Path "$src\concat.exe")) { throw "Missing staged app" }
-          Copy-Item README-INSTALL-AR-EN.md $src
+          Copy-Item README-INSTALL-AR-EN.md,THIRD_PARTY_NOTICES.md $src
           if ($env:QA_LAVAPIPE -eq "true") { & .github\stage_lavapipe.ps1 -Stage $src }
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" } }

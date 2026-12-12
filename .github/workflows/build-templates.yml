@@ -79,6 +79,16 @@ jobs:
           Get-ChildItem stage\resources -Recurse -File | Measure-Object -Property Length -Sum |
             ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
 
+      - name: Package the Windows CPU Vulkan backend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git fetch --no-tags origin "${{ github.sha }}"
+          if ($LASTEXITCODE -ne 0) { throw "Could not retrieve packaging script revision" }
+          git show FETCH_HEAD:.github/stage_lavapipe.ps1 | Set-Content -Encoding utf8 "$env:RUNNER_TEMP\stage_lavapipe.ps1"
+          if ($LASTEXITCODE -ne 0) { throw "CPU Vulkan packaging script was not found" }
+          & "$env:RUNNER_TEMP\stage_lavapipe.ps1" -Stage stage
+
       - name: Python beside the app
         shell: pwsh
         run: |
