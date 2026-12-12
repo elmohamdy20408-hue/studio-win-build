@@ -13,14 +13,11 @@ on:
         description: "x,y,label points to click in the window, semicolon separated"
         required: false
         default: ""
-      warp_budget_control:
-        description: "Diagnostic only: leave WARP memory limits to the OS driver"
-        type: boolean
-        default: false
-      lavapipe_probe:
-        description: "Diagnostic only: stage the CPU Vulkan driver and add its manifest for the app"
-        type: boolean
-        default: false
+      fixture:
+        description: Timeline fixture to open from the installed app
+        type: choice
+        options: [landscape, portrait-mix]
+        default: landscape
       mode:
         type: choice
         options: [survey, export, warning]
@@ -49,7 +46,7 @@ jobs:
       - name: Build setup.exe from the Windows-verified stage and install it
         env:
           QA_MODE: ${{ inputs.mode }}
-          QA_LAVAPIPE: ${{ inputs.lavapipe_probe }}
+          QA_FIXTURE: ${{ inputs.fixture }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -57,7 +54,6 @@ jobs:
           $src = (Resolve-Path built\stage).Path
           if (-not (Test-Path "$src\concat.exe")) { throw "Missing staged app" }
           Copy-Item README-INSTALL-AR-EN.md,THIRD_PARTY_NOTICES.md $src
-          if ($env:QA_LAVAPIPE -eq "true") { & .github\stage_lavapipe.ps1 -Stage $src }
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" } }
           $output = "$env:GITHUB_WORKSPACE\out"
@@ -75,13 +71,19 @@ jobs:
           "Installed executable: $app" | Set-Content out\run.txt
           "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
           $clip = Join-Path $env:USERPROFILE "clip.mp4"
-          & "$installed\ffmpeg.exe" -v error -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=3" -f lavfi -i "sine=frequency=440:duration=3" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
+          $sourceDuration = if ($env:QA_FIXTURE -eq "portrait-mix") { "3.5" } else { "3" }
+          & "$installed\ffmpeg.exe" -v error -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=$sourceDuration" -f lavfi -i "sine=frequency=440:duration=$sourceDuration" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clip)) { throw "Fixture clip failed" }
+          $overlay = Join-Path $env:USERPROFILE 'overlay.mp4'
+          if ($env:QA_FIXTURE -eq 'portrait-mix') {
+            & "$installed\ffmpeg.exe" -v error -f lavfi -i "color=blue:size=1080x1920:rate=30:duration=3" -c:v libopenh264 -pix_fmt yuv420p -y $overlay
+            if ($LASTEXITCODE -ne 0) { throw "Fixture overlay failed" }
+          }
           python .github\gui_export_project.py enable
           if ($LASTEXITCODE -ne 0) { throw "Could not configure the fixture" }
           $prep = Start-Process -FilePath $app -PassThru -RedirectStandardOutput out\prep-stdout.txt -RedirectStandardError out\prep-stderr.txt
           try {
-            python .github\gui_export_project.py seed $clip $env:QA_MODE 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            python .github\gui_export_project.py seed $clip $env:QA_MODE $env:QA_FIXTURE $overlay 2>&1 | Tee-Object -FilePath out\run.txt -Append
             if ($LASTEXITCODE -ne 0) { throw "Could not seed the project through the running app" }
           } finally {
             if (-not $prep.HasExited) { Stop-Process -Id $prep.Id; $prep.WaitForExit() }
@@ -94,9 +96,8 @@ jobs:
       - name: Open it in the window and click
         env:
           QA_MODE: ${{ inputs.mode }}
-          QA_LAVAPIPE: ${{ inputs.lavapipe_probe }}
+          QA_FIXTURE: ${{ inputs.fixture }}
           CLICK_POINTS: ${{ inputs.clicks }}
-          QA_WARP_BUDGET: ${{ inputs.warp_budget_control }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -128,28 +129,7 @@ jobs:
             [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
           }
           $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
-          # Open with the logged-in desktop user's normal interactive token,
-          # not the Actions service token. Khronos ignores ICD discovery env
-          # variables for elevated apps (including full admin consoles).
-          $launcher = Join-Path $env:GITHUB_WORKSPACE '.github\launch_installed_gui.ps1'
-          $app = "$env:STUDIO_INSTALLED\concat.exe"
-          $out = Join-Path $env:GITHUB_WORKSPACE 'out'
-          $diag = if ($env:QA_LAVAPIPE -eq "true") { 'lavapipe' } elseif ($env:QA_WARP_BUDGET -eq "true") { 'warp-budget' } else { 'normal' }
-          $command = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File `"$launcher`" -App `"$app`" -Project `"$project`" -Out `"$out`" -Mode $diag"
-          $id = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-          $taskName = "ElmohamdyStudioQA-$env:GITHUB_RUN_ID"
-          $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType Interactive -RunLevel Limited
-          $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $command
-          Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Force | Out-Null
-          Start-ScheduledTask -TaskName $taskName
-          $deadline = (Get-Date).AddSeconds(40)
-          while (-not (Test-Path out\gui-process.txt) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
-          if (Test-Path out\gui-integrity.txt) { Get-Content out\gui-integrity.txt | Write-Host }
-          if (-not (Test-Path out\gui-process.txt)) {
-            Get-ScheduledTaskInfo -TaskName $taskName | Format-List | Tee-Object out\gui-task.txt
-            throw "Normal desktop launch did not produce an editor PID"
-          }
-          $proc = Get-Process -Id ([int](Get-Content out\gui-process.txt -Raw))
+          $proc = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           $sw = [Diagnostics.Stopwatch]::StartNew()
           while ($sw.Elapsed.TotalSeconds -lt 120) {
             Start-Sleep -Milliseconds 700
@@ -204,6 +184,8 @@ jobs:
       - name: Verify the actual MP4
         if: inputs.mode == 'export'
         shell: pwsh
+        env:
+          QA_FIXTURE: ${{ inputs.fixture }}
         run: |
           $ErrorActionPreference = "Stop"
           $files = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
@@ -215,7 +197,12 @@ jobs:
           $data = ($probe -join "`n") | ConvertFrom-Json
           $v = @($data.streams | Where-Object codec_type -eq 'video')
           $a = @($data.streams | Where-Object codec_type -eq 'audio')
-          if ($v.Count -ne 1 -or $v[0].codec_name -ne 'h264' -or $v[0].width -ne 1920 -or $v[0].height -ne 1080 -or $v[0].avg_frame_rate -ne '30/1' -or $a.Count -ne 1 -or $a[0].codec_name -ne 'aac' -or [math]::Abs([double]$data.format.duration - 3) -gt 0.1) { throw "GUI export streams or duration are wrong" }
+          $width = 1920; $height = 1080
+          if ($env:QA_FIXTURE -eq 'portrait-mix') { $width = 1080; $height = 1920 }
+          $cpu = Select-String -Path out\stderr.txt -SimpleMatch 'export: drawing with the CPU compositor, no graphics device'
+          $encode = Select-String -Path out\stderr.txt -SimpleMatch 'export: encoding with libopenh264 (software)'
+          if (-not $cpu -or -not $encode) { throw 'The log did not prove CPU compositing and software OpenH264' }
+          if ($v.Count -ne 1 -or $v[0].codec_name -ne 'h264' -or $v[0].width -ne $width -or $v[0].height -ne $height -or $v[0].avg_frame_rate -ne '30/1' -or $a.Count -ne 1 -or $a[0].codec_name -ne 'aac' -or [math]::Abs([double]$data.format.duration - 3) -gt 0.1) { throw "GUI export streams or duration are wrong" }
           & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -xerror -i $f.FullName -map 0:v -map 0:a -f null -
           if ($LASTEXITCODE -ne 0) { throw "Could not decode both streams" }
           Copy-Item $f.FullName out\gui-export.mp4

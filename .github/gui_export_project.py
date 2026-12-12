@@ -57,6 +57,16 @@ def main():
         media = call('media.import', path=str(PROJECT), file=sys.argv[2])['createdId']
         track = call('edit.apply', path=str(PROJECT), command={'op': 'addTrack', 'bottom': True})['createdId']
         clip = call('edit.apply', path=str(PROJECT), command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})['createdId']
+        if len(sys.argv) > 4 and sys.argv[4] == 'portrait-mix':
+            call('project.setVideo', path=str(PROJECT), video={'width': 1080, 'height': 1920, 'rateNum': 30, 'rateDen': 1})
+            call('edit.apply', path=str(PROJECT), command={'op': 'trimClip', 'clipId': clip, 'edge': 'start', 'delta': 0.5})
+            call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': clip, 'patch': {'fadeIn': 0.8, 'fadeOut': 0.8}})
+            overlay = call('media.import', path=str(PROJECT), file=sys.argv[5])['createdId']
+            upper = call('edit.apply', path=str(PROJECT), command={'op': 'addTrack', 'bottom': False})['createdId']
+            over = call('edit.apply', path=str(PROJECT), command={'op': 'addClip', 'mediaId': overlay, 'trackId': upper, 'start': 0})['createdId']
+            call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': over, 'patch': {'opacity': 0.35, 'muted': True}})
+            call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'STUDIO QA 2026', 'fontFamily': 'Arial'}})
+            print('Portrait fixture: trimmed footage, two blended video tracks, text overlay and audio fades')
         if len(sys.argv) > 3 and sys.argv[3] == 'warning':
             title = call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'دبا كلاسيك ٢٠٢٦ DIBBA', 'fontFamily': 'Studio QA intentionally missing font'}})['createdId']
             print(f'Missing-font fixture title {title}')
