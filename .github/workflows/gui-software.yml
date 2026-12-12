@@ -61,7 +61,7 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $exe = "$env:GITHUB_WORKSPACE\app\concat.exe"
-          $proj = "$env:GITHUB_WORKSPACE\out\prep\projects\qualify"
+          $proj = Join-Path $env:USERPROFILE "qualify-projects\qualify"
           if (-not (Test-Path $proj)) { throw "no project at $proj" }
           $proc = Start-Process -FilePath $exe -ArgumentList "--software","--project",$proj -PassThru
           Start-Sleep -Seconds 40

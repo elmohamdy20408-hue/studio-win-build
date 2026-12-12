@@ -212,8 +212,14 @@ def sweep(m, clip, outdir, limit=None, export_every=10):
         try:
             m.call("clip_update", patch)
             now = clip_of(m, proj) or {}
-            ids = now.get("effects") or []
-            applied = tid in ids or any(str(x).startswith(tid) for x in ids)
+            # filters and effects land in clip.effects, audio in clip.filters,
+            # and a transition is the clip's single transitionIn
+            ids = list(now.get("effects") or [])
+            ids += [f.get("id") for f in (now.get("filters") or []) if isinstance(f, dict)]
+            tr = now.get("transitionIn")
+            if isinstance(tr, dict) and tr.get("id"):
+                ids.append(tr.get("id"))
+            applied = any(str(x).startswith(tid) for x in ids if x)
         except Exception as e:
             note = str(e)[:120].replace(",", ";")
         if applied:
