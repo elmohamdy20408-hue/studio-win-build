@@ -54,25 +54,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $f = "src\native\fvx-core\src\render\gpu.rs"
-          $text = Get-Content $f -Raw
-          $old = @'
-    let pipe = |entry: &str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some(entry), layout: None, module: &module, entry_point: Some(entry), compilation_options: wgpu::PipelineCompilationOptions::default(), cache: None });
-    let pipes = Pipes { composite: pipe("composite"), box_h: pipe("box_h"), box_v: pipe("box_v"), half: pipe("half"), pointwise: pipe("pointwise") };
-'@
-          $new = @'
-    device.push_error_scope(wgpu::ErrorFilter::Validation);
-    let pipe = |entry: &str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor { label: Some(entry), layout: None, module: &module, entry_point: Some(entry), compilation_options: wgpu::PipelineCompilationOptions::default(), cache: None });
-    let pipes = Pipes { composite: pipe("composite"), box_h: pipe("box_h"), box_v: pipe("box_v"), half: pipe("half"), pointwise: pipe("pointwise") };
-    if let Some(err) = block_on(device.pop_error_scope()) {
-        return Err(format!("the GPU could not build its compute pipelines, so this engine renders on the CPU: {err}"));
-    }
-'@
-          if (-not $text.Contains($old.TrimEnd())) { throw "the pipeline block is not where it was; the file changed upstream" }
-          $text = $text.Replace($old.TrimEnd(), $new.TrimEnd())
-          Set-Content -Path $f -Value $text -NoNewline
-          "patched $f" | Tee-Object -FilePath out\guard.txt
-          Select-String -Path $f -Pattern 'push_error_scope|pop_error_scope|could not build its compute' | ForEach-Object { $_.Line.Trim() } | Tee-Object -FilePath out\guard.txt -Append
+          python .github/formvfx-gpu-guard.py "src\native\fvx-core\src\render\gpu.rs" 2>&1 | Tee-Object -FilePath out\guard.txt
+          if ($LASTEXITCODE -ne 0) { throw "the guard was not applied" }
           git -C src diff --stat | Tee-Object -FilePath out\guard.txt -Append
 
       - name: Rebuild and probe again
