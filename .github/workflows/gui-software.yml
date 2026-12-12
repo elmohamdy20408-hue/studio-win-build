@@ -55,16 +55,29 @@ jobs:
             --out "$env:GITHUB_WORKSPACE\out\prep" --sweep --limit 1 --export-every 0 *> out\prep.txt
           Get-Content out\prep.txt -Tail 10
 
+      - name: What the app keeps in its config folder
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $cfg = Join-Path $env:APPDATA "studio.elmohamdy.app"
+          "config: $cfg"
+          if (Test-Path $cfg) {
+            Get-ChildItem $cfg -Recurse -File | Select-Object FullName, Length | Out-File out\config-files.txt
+            Get-ChildItem $cfg -Recurse -File -Include *.json, *.toml, *.txt |
+              ForEach-Object { "=== $($_.FullName)"; Get-Content $_.FullName -TotalCount 40 } | Out-File out\config-contents.txt
+          }
+          Get-ChildItem out\config-files.txt, out\config-contents.txt | ForEach-Object { $_.Name }
+
       - name: Open the window in software and photograph it
         shell: pwsh
         continue-on-error: true
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $exe = "$env:GITHUB_WORKSPACE\app\concat.exe"
-          $proj = Join-Path $env:USERPROFILE "qualify-projects\qualify"
-          if (-not (Test-Path $proj)) { throw "no project at $proj" }
-          $proc = Start-Process -FilePath $exe -ArgumentList "--software","--project",$proj -PassThru
-          Start-Sleep -Seconds 40
+          # --software and --project are one-or-the-other: this launch is the
+          # window on its launch screen, drawn in software
+          $proc = Start-Process -FilePath $exe -ArgumentList "--software" -PassThru
+          Start-Sleep -Seconds 45
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -73,8 +86,9 @@ jobs:
           $g.Dispose(); $bmp.Dispose()
           "window alive: $(-not $proc.HasExited)"
           if (-not $proc.HasExited) { $proc.Kill() }
-          Get-ChildItem "$env:APPDATA\studio.elmohamdy.app" -Recurse -Filter *.log -ErrorAction SilentlyContinue |
-            ForEach-Object { "log: $($_.FullName)"; Copy-Item $_.FullName out\ -ErrorAction SilentlyContinue }
+          Get-ChildItem (Join-Path $env:LOCALAPPDATA "studio.elmohamdy.app\logs") -Filter *.log -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1 |
+            ForEach-Object { Copy-Item $_.FullName out\app.log }
 
       - uses: actions/upload-artifact@v4
         if: always()

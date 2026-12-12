@@ -222,6 +222,15 @@ def sweep(m, clip, outdir, limit=None, export_every=10):
             applied = any(str(x).startswith(tid) for x in ids if x)
         except Exception as e:
             note = str(e)[:120].replace(",", ";")
+        if not applied and kind == "audio":
+            # the audio filters land somewhere of their own: write the clip as
+            # it stands so the key is known rather than guessed
+            try:
+                now = clip_of(m, proj) or {}
+                open(os.path.join(outdir, f"clip-audio-{tid}.json"), "w", encoding="utf-8").write(
+                    json.dumps(now, indent=1, default=str))
+            except Exception:
+                pass
         if applied:
             frame = shot(m, proj, outdir, f"{tid}.png")
             d = diff(base, frame)
