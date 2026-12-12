@@ -1,0 +1,45 @@
+name: linux-vulkan-qa
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  vulkan-export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: windows-cpu
+          persist-credentials: false
+      - name: Install Vulkan CPU driver and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers libvulkan1 libclang-dev clang pkg-config
+          curl -fsSL -o ffmpeg.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n8.1.3-9-g29e619e767-linux64-lgpl-shared-8.1.tar.xz
+          echo 'd4d7b6936f492c0b866b1cb4a29a1bbae09d6a064b4ec4eb90c95bed7969535a  ffmpeg.tar.xz' | sha256sum -c
+          mkdir ffmpeg-dev
+          tar -xf ffmpeg.tar.xz -C ffmpeg-dev --strip-components=1
+          echo "FFMPEG_DIR=$PWD/ffmpeg-dev" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$PWD/ffmpeg-dev/lib" >> "$GITHUB_ENV"
+          echo "VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json" >> "$GITHUB_ENV"
+          echo "$PWD/ffmpeg-dev/bin" >> "$GITHUB_PATH"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.93.1
+      - name: Timeline export on Mesa Vulkan
+        run: |
+          mkdir -p out
+          set -o pipefail
+          cargo run -p concat-export --example lavapipe_export_qa -- out 2>&1 | tee out/run.log
+          for variant in baseline vulkan-effects; do
+            ffprobe -v error -show_entries stream=width,height,codec_name,r_frame_rate -show_entries format=duration -of json "out/$variant.mp4" > "out/$variant.json"
+            ffmpeg -v error -ss 0.3 -i "out/$variant.mp4" -frames:v 1 "out/$variant-shader.png"
+            ffmpeg -v error -ss 0.95 -i "out/$variant.mp4" -frames:v 1 "out/$variant-transition.png"
+          done
+          ! cmp -s out/baseline-shader.png out/vulkan-effects-shader.png
+          ! cmp -s out/baseline-transition.png out/vulkan-effects-transition.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-vulkan-export-proof
+          path: out/
