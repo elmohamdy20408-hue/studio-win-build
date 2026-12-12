@@ -428,7 +428,7 @@ def first_track(mcp, project):
         return None, "timeline_read did not return JSON"
     tracks = data.get("tracks") or []
     if not tracks:
-        return None, "the timeline has no lanes"
+        return None, "the timeline has no lanes (keys: %s)" % ", ".join(sorted(data.keys())[:12])
     return tracks[0].get("id"), ""
 
 
@@ -659,10 +659,13 @@ def main():
             if not track_id:
                 # A project made through the API comes with no lanes; the
                 # window's own "new project" makes one. Ask for it by name.
-                ok_track, text_track, _, _ = mcp.call(
+                ok_track, text_track, _, structured_track = mcp.call(
                     "track_add", {"path": project, "bottom": False})
-                log(f"track_add: ok={ok_track} {text_track[:200]}")
-                track_id, why = first_track(mcp, project)
+                made = read_json(structured_track, text_track) or {}
+                track_id = str(made.get("createdId") or "")
+                log(f"track_add: ok={ok_track} lane={track_id}")
+                if not track_id:
+                    track_id, why = first_track(mcp, project)
             if not track_id:
                 result["errors"].append(f"no lane to place a clip on: {why[:300]}")
                 raise SystemExit(0)
