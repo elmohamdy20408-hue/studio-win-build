@@ -1,0 +1,134 @@
+name: gui-export
+# The delivery test: a project with a clip, opened in the window, exported from
+# the window's own Export, then read back with ffprobe. If the file is not
+# H.264, the person's export is broken no matter what the unit tests say.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "Run id that holds the staged app"
+        required: true
+        default: "48986548800"
+      clicks:
+        description: "x,y,label points to click in the window, semicolon separated"
+        required: true
+        default: "893,15,export"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  export:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: templates-stage
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: built
+
+      - name: Lay the app out and make the clip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $src = (Get-ChildItem built -Recurse -Directory -Filter stage | Select-Object -First 1).FullName
+          New-Item -ItemType Directory -Force app | Out-Null
+          Copy-Item "$src\*" app -Recurse -Force
+          if (-not (Test-Path app\concat.exe)) { throw "concat.exe is not in the staged app" }
+          $clip = Join-Path $env:USERPROFILE "clip.mp4"
+          & "app\ffmpeg.exe" -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3" -f lavfi -i "sine=frequency=440:duration=3" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
+          if (-not (Test-Path $clip)) { throw "no clip" }
+          "clip: $((Get-Item $clip).Length) bytes" | Tee-Object -FilePath out\run.txt
+          python .github\gui_export_project.py "$env:GITHUB_WORKSPACE\app\concat.exe" $clip 2>&1 | Tee-Object -FilePath out\run.txt -Append
+
+      - name: Open it in the window and click
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Continue"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class W {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+          }
+          "@
+          function Shot([string]$name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:GITHUB_WORKSPACE\out\$name.png")
+            $g.Dispose(); $bmp.Dispose()
+            "shot $name"
+          }
+          function Click([int]$x, [int]$y) {
+            [W]::SetCursorPos($x, $y) | Out-Null
+            Start-Sleep -Milliseconds 300
+            [W]::mouse_event(0x02, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 100
+            [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
+          }
+          $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
+          $proc = Start-Process -FilePath "$env:GITHUB_WORKSPACE\app\concat.exe" -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          while ($sw.Elapsed.TotalSeconds -lt 120) {
+            Start-Sleep -Milliseconds 700
+            $proc.Refresh()
+            if ($proc.HasExited) { "exited: $($proc.ExitCode)" | Tee-Object -FilePath out\run.txt -Append; break }
+            if ($proc.MainWindowHandle -ne 0) { break }
+          }
+          "window: $($proc.MainWindowHandle) after $([int]$sw.Elapsed.TotalSeconds)s" | Tee-Object -FilePath out\run.txt -Append
+          if ($proc.MainWindowHandle -ne 0) {
+            [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+            [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          }
+          Start-Sleep -Seconds 8
+          Shot "01-project"
+          $n = 0
+          foreach ($line in ("${{ inputs.clicks }}" -split ";")) {
+            $t = $line.Trim()
+            if ($t -eq "") { continue }
+            $p = $t -split ","
+            $n++
+            Click ([int]$p[0].Trim()) ([int]$p[1].Trim())
+            Start-Sleep -Milliseconds 2000
+            Shot ("{0:d2}-{1}" -f $n, $p[2].Trim())
+          }
+          Get-Process concat -ErrorAction SilentlyContinue | ForEach-Object { "title: $($_.MainWindowTitle)" } | Out-File out\window.txt
+          Start-Sleep -Seconds 3
+
+      - name: What it wrote
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Get-Process concat -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $moved = Get-ChildItem (Join-Path $env:USERPROFILE "gui-export") -Recurse -Include *.mp4 -ErrorAction SilentlyContinue
+          foreach ($f in $moved) {
+            "== $($f.FullName) $($f.Length) bytes" | Tee-Object -FilePath out\run.txt -Append
+            Copy-Item $f.FullName out\ -Force
+            & "app\ffprobe.exe" -v error -show_entries format=duration,size:stream=codec_name,width,height,nb_frames -of json $f.FullName 2>&1 | Tee-Object -FilePath out\run.txt -Append
+          }
+          Get-Content out\stderr.txt -ErrorAction SilentlyContinue | Select-Object -Last 20
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gui-export-out
+          path: |
+            out/*.png
+            out/*.txt
+            out/*.mp4
