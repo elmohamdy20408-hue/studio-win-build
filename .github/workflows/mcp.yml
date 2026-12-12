@@ -1,0 +1,86 @@
+name: mcp
+# Drives the installed app over its own MCP server: no window, no GPU, no
+# mouse. --dump prints every tool and its input schema; --sweep applies each
+# catalogue effect to a real clip and pixel-diffs the preview frame.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "Run id that holds the built studio artifact"
+        required: true
+        default: "48891498634"
+      artifact_name:
+        description: "Artifact name exactly as the build uploaded it"
+        required: true
+        default: "Elmohamdy-studio-windows-x86_64"
+      mode:
+        description: "dump or sweep"
+        required: false
+        default: "dump"
+      limit:
+        description: "How many catalogue tools to sweep (empty: all)"
+        required: false
+        default: ""
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  mcp:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: built
+
+      - name: Install the built app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = (Get-ChildItem built -Recurse -Filter *-setup.exe | Select-Object -First 1).FullName
+          if (-not $setup) { throw "no *-setup.exe in the artifact" }
+          $dir = "$env:GITHUB_WORKSPACE\app"
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-","/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer exited $($p.ExitCode)" }
+          Get-ChildItem $dir -Filter *.exe | ForEach-Object { "exe: $($_.Name) $($_.Length)" }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Get-ChildItem $dir -Filter *.exe | Select-Object Name, Length | Out-File out\installed-exes.txt
+
+      - name: Python packages the harness needs
+        shell: pwsh
+        run: python -m pip install --quiet numpy pillow
+
+      - name: MCP dump
+        if: inputs.mode == 'dump'
+        shell: pwsh
+        run: |
+          python drive\qualify_mcp.py --exe "$env:GITHUB_WORKSPACE\app\concat.exe" --dump *> out\dump.txt
+          Get-Content out\dump.txt -TotalCount 60
+
+      - name: MCP sweep
+        if: inputs.mode == 'sweep'
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $limit = "${{ inputs.limit }}"
+          $args = @("drive\qualify_mcp.py", "--exe", "$env:GITHUB_WORKSPACE\app\concat.exe",
+                    "--clip", "$env:GITHUB_WORKSPACE\drive\clips\1-31-gulf.mp4",
+                    "--out", "$env:GITHUB_WORKSPACE\out\sweep")
+          if ($limit -ne "") { $args += @("--limit", $limit) }
+          python @args *> out\sweep.txt
+          Get-Content out\sweep.txt -Tail 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mcp-out
+          path: out/
