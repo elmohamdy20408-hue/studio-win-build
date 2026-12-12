@@ -89,7 +89,7 @@ jobs:
           Remove-Item "$env:APPDATA\app.concat.editor\settings.json"
           # Fixture setup force-stops its disposable process; do not let its
           # crash-start marker stand in for the normal first-launch path.
-          Remove-Item "$env:LOCALAPPDATA\app.concat.editor\startup" -ErrorAction SilentlyContinue
+          [System.IO.File]::Delete("$env:LOCALAPPDATA\app.concat.editor\startup")
 
       - name: Open it in the window and click
         env:
@@ -145,7 +145,10 @@ jobs:
           $deadline = (Get-Date).AddSeconds(40)
           while (-not (Test-Path out\gui-process.txt) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
           if (Test-Path out\gui-integrity.txt) { Get-Content out\gui-integrity.txt | Write-Host }
-          if (-not (Test-Path out\gui-process.txt)) { throw "Normal desktop launch did not produce an editor PID" }
+          if (-not (Test-Path out\gui-process.txt)) {
+            Get-ScheduledTaskInfo -TaskName $taskName | Format-List | Tee-Object out\gui-task.txt
+            throw "Normal desktop launch did not produce an editor PID"
+          }
           $proc = Get-Process -Id ([int](Get-Content out\gui-process.txt -Raw))
           $sw = [Diagnostics.Stopwatch]::StartNew()
           while ($sw.Elapsed.TotalSeconds -lt 120) {
