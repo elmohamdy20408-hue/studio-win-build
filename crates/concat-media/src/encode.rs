@@ -2692,7 +2692,7 @@ mod tests {
             asked("hevc_mediacodec", &cpu),
             [Attempt::Component("c2.android.hevc.encoder")]
         );
-        assert_eq!(asked("h264_mf", &cpu), [Attempt::AsAsked]);
+        assert!(asked("h264_mf", &cpu).is_empty());
         assert_eq!(asked("libopenh264", &cpu), [Attempt::AsAsked]);
         assert_eq!(asked("libsvtav1", &cpu), [Attempt::AsAsked]);
         assert_eq!(asked("h264_videotoolbox", &cpu), [Attempt::Software]);

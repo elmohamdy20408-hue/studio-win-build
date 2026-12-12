@@ -285,7 +285,9 @@ impl SettingsPane {
                 // platform has, and a file the hardware will not take opens
                 // in software (concat_media::hardware). Linux has no default
                 // device, so there this is software as before.
-                concat_media::set_hardware_decode(true);
+                let on_cpu = cfg!(windows) && std::env::var("CONCAT_GPU")
+                    .is_ok_and(|value| value.trim().eq_ignore_ascii_case("software"));
+                concat_media::set_hardware_decode(!on_cpu);
                 self.download_source = Self::download_source(studio).0;
                 self.download_base = studio.prefs.download_base.clone().unwrap_or_default();
                 Self::apply_download_source(studio);
