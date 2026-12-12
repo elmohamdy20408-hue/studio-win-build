@@ -60,6 +60,7 @@ def main():
         if len(sys.argv) > 4 and sys.argv[4] == 'portrait-mix':
             call('project.setVideo', path=str(PROJECT), video={'width': 1080, 'height': 1920, 'rateNum': 30, 'rateDen': 1})
             call('edit.apply', path=str(PROJECT), command={'op': 'trimClip', 'clipId': clip, 'edge': 'start', 'delta': 0.5})
+            call('edit.apply', path=str(PROJECT), command={'op': 'moveClips', 'moves': [{'clipId': clip, 'trackId': track, 'start': 0}]})
             call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': clip, 'patch': {'fadeIn': 0.8, 'fadeOut': 0.8}})
             overlay = call('media.import', path=str(PROJECT), file=sys.argv[5])['createdId']
             upper = call('edit.apply', path=str(PROJECT), command={'op': 'addTrack', 'bottom': False})['createdId']

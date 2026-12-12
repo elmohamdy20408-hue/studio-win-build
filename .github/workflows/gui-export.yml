@@ -9,6 +9,10 @@ on:
         description: "Run id that holds the staged app"
         required: true
         default: "48991154073"
+      installer_run_id:
+        description: Existing tested-windows-setup artifact run to reuse instead of compiling setup
+        required: false
+        default: ""
       clicks:
         description: "x,y,label points to click in the window, semicolon separated"
         required: false
@@ -37,11 +41,20 @@ jobs:
           persist-credentials: false
 
       - uses: actions/download-artifact@v4
+        if: inputs.installer_run_id == ''
         with:
           name: templates-stage
           run-id: ${{ inputs.artifact_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: built
+
+      - uses: actions/download-artifact@v4
+        if: inputs.installer_run_id != ''
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: reused-setup
 
       - name: Build setup.exe from the Windows-verified stage and install it
         env:
@@ -51,15 +64,23 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force out | Out-Null
-          $src = (Resolve-Path built\stage).Path
-          if (-not (Test-Path "$src\concat.exe")) { throw "Missing staged app" }
-          Copy-Item README-INSTALL-AR-EN.md,THIRD_PARTY_NOTICES.md $src
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" } }
           $output = "$env:GITHUB_WORKSPACE\out"
-          & $iscc '/DVersion=0.2.9' '/DArch=x64compatible' '/DSuffix=x86_64' "/DStage=$src" "/DOut=$output" assets\windows\concat.iss
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
           $setup = Join-Path $output 'Elmohamdy-studio-0.2.9-windows-x86_64-setup.exe'
+          if (Test-Path reused-setup) {
+            $bundles = @(Get-ChildItem reused-setup -File -Filter '*-setup.exe')
+            if ($bundles.Count -ne 1) { throw 'The tested installer artifact must contain exactly one setup file' }
+            Copy-Item $bundles[0].FullName $setup
+            $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+            if ($hash -ne '5236E508C075FCB40C66D5C77362EB2826F6AA079ACB1AEE8CAFE73857DFE6EF') { throw "Unexpected setup SHA-256: $hash" }
+          } else {
+            $src = (Resolve-Path built\stage).Path
+            if (-not (Test-Path "$src\concat.exe")) { throw "Missing staged app" }
+            Copy-Item README-INSTALL-AR-EN.md,THIRD_PARTY_NOTICES.md $src
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" } }
+            & $iscc '/DVersion=0.2.9' '/DArch=x64compatible' '/DSuffix=x86_64' "/DStage=$src" "/DOut=$output" assets\windows\concat.iss
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          }
           Get-FileHash $setup -Algorithm SHA256 | Format-List | Out-File out\setup-sha256.txt
           $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
           if (Test-Path $installed) { throw "Install destination is not clean" }
@@ -206,6 +227,14 @@ jobs:
           & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -xerror -i $f.FullName -map 0:v -map 0:a -f null -
           if ($LASTEXITCODE -ne 0) { throw "Could not decode both streams" }
           Copy-Item $f.FullName out\gui-export.mp4
+          if ($env:QA_FIXTURE -eq 'portrait-mix') {
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1.5 -i $f.FullName -frames:v 1 -y out\portrait-output.png
+            if ($LASTEXITCODE -ne 0) { throw 'Could not capture portrait export proof' }
+            foreach ($time in @('0.02','1.2','2.85')) {
+              & "$env:STUDIO_INSTALLED\ffmpeg.exe" -hide_banner -ss $time -i $f.FullName -t 0.1 -vn -af volumedetect -f null - 2>&1 | Select-String 'mean_volume' | ForEach-Object { "$time seconds: $_" } | Tee-Object -Append out\audio-fade.txt
+            }
+          }
+          exit 0
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -217,7 +246,7 @@ jobs:
             out/*.mp4
 
       - uses: actions/upload-artifact@v4
-        if: always() && inputs.mode == 'export'
+        if: always() && inputs.mode == 'export' && inputs.installer_run_id == ''
         with:
           name: tested-windows-setup
           path: out/*-setup.exe
