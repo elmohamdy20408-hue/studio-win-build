@@ -2092,7 +2092,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                         .current_dir(&root)
                         .output()
                 },
-                |_, app, _, result| {
+                move |_, app, _, result| {
                     app.set_motion_busy(false);
                     let status = match result {
                         Ok(output) if output.status.success() => {
