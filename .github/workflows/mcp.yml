@@ -22,7 +22,7 @@ on:
         required: false
         default: ""
       packages_dir:
-        description: "Folder of package folders to add to %APPDATA%\studio.elmohamdy.app\effects (empty: built-ins only)"
+        description: "Folder of package folders to add to the app effects folder (empty: built-ins only)"
         required: false
         default: ""
 
