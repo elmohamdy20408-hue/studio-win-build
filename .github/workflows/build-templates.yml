@@ -1,0 +1,94 @@
+name: build-templates
+# The studio tree of 2026-12-03: the motion tools, the tools folder and the
+# ten-template engine. Built on the same free Windows runner as the rest.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    env:
+      ORT_VERSION: 1.28.0
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: templates
+
+      - name: The pinned toolchain
+        id: toolchain
+        shell: bash
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+
+      - name: LLVM for bindgen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o llvm.exe "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.0/LLVM-21.1.0-win64.exe"
+          Start-Process -Wait -FilePath .\llvm.exe -ArgumentList "/S", "/D=C:\llvm"
+          if (-not (Test-Path C:\llvm\bin\libclang.dll)) { throw "LLVM did not install" }
+          "C:\llvm\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=C:\llvm\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: FFmpeg and ONNX Runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n8.1.3-9-g29e619e767-win64-lgpl-shared-8.1.zip"
+          Expand-Archive ffmpeg.zip -DestinationPath ffdl
+          $dir = (Get-ChildItem ffdl -Directory | Select-Object -First 1).FullName
+          "FFMPEG_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$dir\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          curl.exe -sSL -o ort.zip "https://github.com/microsoft/onnxruntime/releases/download/v1.28.0/onnxruntime-win-x64-1.28.0.zip"
+          Expand-Archive ort.zip -DestinationPath .
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: templates
+
+      - name: Build
+        shell: bash
+        timeout-minutes: 150
+        run: |
+          set -o pipefail
+          cargo build --release -p concat --target x86_64-pc-windows-msvc \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee build.log
+
+      - name: Stage it with its resources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force stage | Out-Null
+          python scripts/package-resources.py --destination stage
+          Copy-Item "target\x86_64-pc-windows-msvc\release\concat.exe" stage\
+          Copy-Item "$env:FFMPEG_DIR\bin\*.dll" stage\
+          Copy-Item "onnxruntime-win-x64-$env:ORT_VERSION\lib\*.dll" stage\
+          Get-ChildItem stage | Select-Object Name, Length | Format-Table
+          Get-ChildItem stage\resources -Recurse -File | Measure-Object -Property Length -Sum |
+            ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
+
+      - name: Does it start
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = "$env:GITHUB_WORKSPACE\stage\concat.exe"
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { throw "concat --version exited $LASTEXITCODE" }
+          & $exe --smoke
+          "smoke exit: $LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { throw "concat --smoke exited $LASTEXITCODE" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: templates-stage
+          path: |
+            stage/
+            build.log
