@@ -817,6 +817,7 @@
   "textPanel.font": "Font",
   "textPanel.fontNotFound": "FONT NOT FOUND",
   "textPanel.fontNotFoundTip": "This font is not installed on this machine, so the title is drawn in a fallback face. Install it, or pick another.",
+  "textPanel.arabicFallback": "This font does not cover the Arabic text in this title. The title uses a different font for those characters.",
   "textPanel.fontWeight": "Font Weight",
   "textPanel.horizontal": "Horizontal",
   "textPanel.importFont": "Import a font…",

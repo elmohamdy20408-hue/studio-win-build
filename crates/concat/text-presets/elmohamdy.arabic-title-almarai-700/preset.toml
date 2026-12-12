@@ -1,0 +1,13 @@
+id = "elmohamdy.arabic-title-almarai-700"
+name = "Almarai 700"
+language = "Arabic"
+sample = "دبا"
+description = "Arabic title with native Arabic and Latin glyphs."
+
+[style]
+content = "دبا كلاسيك ٢٠٢٦ DIBBA"
+fontFamily = "Almarai"
+fontWeight = 700
+fontSize = 0.072
+align = "center"
+color = "#ffffff"

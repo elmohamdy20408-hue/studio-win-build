@@ -195,6 +195,15 @@ impl LivePaintings {
 }
 
 impl Titles {
+    /// Whether the chosen face lacks Arabic glyphs used in the title, before fallback.
+    pub fn needs_arabic_fallback(&self, project: &Project, family: &str, weight: u16, text: &str) -> bool {
+        if !text.chars().any(|c| matches!(u32::from(c), 0x0600..=0x06ff | 0x0750..=0x077f | 0x0870..=0x08ff | 0xfb50..=0xfdff | 0xfe70..=0xfeff)) {
+            return false;
+        }
+        let mut held = self.fonts.lock().unwrap_or_else(|e| e.into_inner());
+        self.fonts_for(project, &mut held).needs_arabic_fallback(family, weight, text)
+    }
+
     /// A painter that caches under the app's data directory.
     pub fn new(dirs: &AppDirs) -> Titles {
         let dir = dirs.data.join("titles");

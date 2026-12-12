@@ -817,6 +817,7 @@
   "textPanel.font": "الخط",
   "textPanel.fontNotFound": "الخط غير موجود",
   "textPanel.fontNotFoundTip": "هذا الخط غير مثبّت على هذا الجهاز، لذا يُرسم العنوان بخط بديل. ثبّته، أو اختر خطًا آخر.",
+  "textPanel.arabicFallback": "الخط المختار لا يدعم كل الحروف أو الأرقام العربية في هذا العنوان. تظهر الحروف والأرقام غير المدعومة بخط بديل.",
   "textPanel.fontWeight": "سُمك الخط",
   "textPanel.horizontal": "أفقي",
   "textPanel.importFont": "استيراد خط…",

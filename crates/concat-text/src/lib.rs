@@ -338,7 +338,7 @@ const BUNDLED: [&[u8]; 5] = [
 /// (regular) weight: fontdb sets no variation axes. Kosugi Maru carries
 /// Japanese, Secular One and Rubik Scribble Hebrew. The window registers the
 /// same bytes for its preset cards (concat's fonts.rs).
-pub const BASE_FONTS: [&[u8]; 41] = [
+pub const BASE_FONTS: [&[u8]; 50] = [
     include_bytes!("../fonts/Inter-Regular.ttf"),
     include_bytes!("../fonts/Inter-SemiBold.ttf"),
     include_bytes!("../fonts/Inter-Bold.ttf"),
@@ -380,6 +380,15 @@ pub const BASE_FONTS: [&[u8]; 41] = [
     include_bytes!("../fonts/EmilysCandy-Regular.ttf"),
     include_bytes!("../fonts/MysteryQuest-Regular.ttf"),
     include_bytes!("../fonts/ZenTokyoZoo-Regular.ttf"),
+    include_bytes!("../fonts/Cairo-700.ttf"),
+    include_bytes!("../fonts/Cairo-900.ttf"),
+    include_bytes!("../fonts/Tajawal-700.ttf"),
+    include_bytes!("../fonts/Tajawal-900.ttf"),
+    include_bytes!("../fonts/Almarai-700.ttf"),
+    include_bytes!("../fonts/Almarai-800.ttf"),
+    include_bytes!("../fonts/NotoKufiArabic-700.ttf"),
+    include_bytes!("../fonts/NotoKufiArabic-900.ttf"),
+    include_bytes!("../fonts/ReemKufi-700.ttf"),
 ];
 
 /// Noto Sans CJK SC, cut to GB 2312, Big5 level 1, JIS X 0208, KS X 1001's
@@ -487,6 +496,12 @@ impl Fonts {
                     .collect()
             })
             .unwrap_or_else(|| wanted().collect())
+    }
+
+    /// True when the chosen face needs fallback for Arabic letters or digits in this title.
+    pub fn needs_arabic_fallback(&self, family: &str, weight: u16, text: &str) -> bool {
+        let sample: String = text.chars().filter(|c| c.script() == Script::Arabic).collect();
+        !sample.is_empty() && !self.missing(family.trim().trim_matches('"'), weight, &sample).is_empty()
     }
 
     /// The faces titles can use, the machine's own among them or not. The

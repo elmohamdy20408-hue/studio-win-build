@@ -1128,6 +1128,13 @@ impl Studio {
             family_row: family_row.unwrap_or(0) as i32,
             font_missing: family_row.is_none()
                 && !text.font_family.trim_matches('"').trim().is_empty(),
+            font_arabic_fallback: !text.font_family.trim().is_empty()
+                && self.host.titles.needs_arabic_fallback(
+                    self.project(),
+                    &text.font_family,
+                    text.font_weight.round() as u16,
+                    &text.content,
+                ),
             font_size: (text.font_size * look.font_scale.unwrap_or(1.0)) as f32,
             font_weight: look.font_weight.unwrap_or(text.font_weight) as f32,
             italic: look.italic.unwrap_or(text.italic),

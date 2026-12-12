@@ -1,0 +1,13 @@
+The five Arabic title families in this folder come from Google Fonts, snapshot
+97b86ff6f36da243cc5de16185f9e82eebec2970, under the SIL Open Font License 1.1.
+The authors' copyright notices and full licences are in each LICENSE file.
+
+Cairo: ofl/cairo, static 700 and 900 instances of the variable font (upright).
+Tajawal: ofl/tajawal, original Bold (700) and Black (900) files.
+Almarai: ofl/almarai, original Bold (700) and ExtraBold (800) files.
+Noto Kufi Arabic: ofl/notokufiarabic, static 700 and 900 instances of the variable font.
+Reem Kufi: ofl/reemkufi, static 700 instance of the variable font.
+
+Static instances make the intended weights available to renderers that do not
+set variation axes. Almarai ends at 800 and Reem Kufi ends at 700; neither 900
+weight is simulated.

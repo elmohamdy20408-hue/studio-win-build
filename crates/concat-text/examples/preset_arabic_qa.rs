@@ -1,4 +1,4 @@
-//! Render the six delivered title presets with one mixed Arabic/English/number
+//! Render the delivered Latin and Arabic title presets with one mixed Arabic/English/number
 //! line, so each preset's font can be checked for Arabic coverage.
 use std::path::{Path, PathBuf};
 
@@ -48,7 +48,7 @@ fn main() {
     let out = PathBuf::from(args.get(2).map(String::as_str).unwrap_or("out"));
     std::fs::create_dir_all(&out).expect("out folder");
     let fonts = concat_text::Fonts::bundled();
-    let content = "دبا كلاسيك ٢٠٢٦ — CHAMPION";
+    let content = "دبا كلاسيك ٢٠٢٦ DIBBA\n٠١٢٣٤٥٦٧٨٩ | 0123456789";
     let mut entries: Vec<PathBuf> = std::fs::read_dir(&presets)
         .expect("presets folder")
         .filter_map(|e| e.ok().map(|e| e.path()))
@@ -56,11 +56,12 @@ fn main() {
         .filter(|p| {
             p.file_name()
                 .and_then(|n| n.to_str())
-                .is_some_and(|n| n.starts_with("elmohamdy.title-"))
+                .is_some_and(|n| n.starts_with("elmohamdy.title-") || n.starts_with("elmohamdy.arabic-title-"))
         })
         .collect();
     entries.sort();
     let mut done = 0;
+    let mut coverage_errors = 0;
     for dir in entries {
         let id = dir.file_name().unwrap().to_string_lossy().to_string();
         let Some(style) = style_from(&dir, content) else {
@@ -68,7 +69,13 @@ fn main() {
             continue;
         };
         let missing = fonts.missing(&style.font_family, style.font_weight.round() as u16, content);
-        let frame = match concat_text::render_frame(&fonts, &style, 1080, 1920) {
+        let arabic_fallback = fonts.needs_arabic_fallback(&style.font_family, style.font_weight.round() as u16, content);
+        let native_arabic = id.starts_with("elmohamdy.arabic-title-");
+        if (native_arabic && !missing.is_empty()) || arabic_fallback == native_arabic {
+            coverage_errors += 1;
+            println!("FAIL {id}: unexpected font coverage (arabic_fallback={arabic_fallback})");
+        }
+        let frame = match concat_text::render(&fonts, &style, 1920, 1080) {
             Ok(f) => f,
             Err(e) => {
                 println!("FAIL {id}: {e}");
@@ -76,12 +83,20 @@ fn main() {
             }
         };
         let path = out.join(format!("{id}.png"));
-        let mut pm = tiny_skia::Pixmap::new(frame.width, frame.height).expect("pixmap");
-        pm.data_mut().copy_from_slice(&frame.rgba);
-        match pm.save_png(&path) {
+        // Make the white type visible even in viewers that put transparency on white.
+        let ink = tiny_skia::Pixmap::decode_png(&frame.png).expect("decode title PNG");
+        let mut proof = tiny_skia::Pixmap::new(ink.width(), ink.height()).expect("proof canvas");
+        proof.fill(tiny_skia::Color::from_rgba8(128, 128, 128, 255));
+        proof.draw_pixmap(0, 0, ink.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
+        let visible = proof.data().chunks_exact(4).filter(|p| p[..3] != [128, 128, 128]).count();
+        if visible == 0 {
+            println!("FAIL {id}: no visible pixels");
+            continue;
+        }
+        match proof.save_png(&path) {
             Ok(()) => {
                 println!(
-                    "OK {id} font={} size={} weight={} missing_chars={} -> {}",
+                    "OK {id} font={} size={} weight={} missing_chars={} arabic_fallback={arabic_fallback} visible_pixels={visible} -> {}",
                     style.font_family, style.font_size, style.font_weight, missing.len(), path.display()
                 );
                 if !missing.is_empty() {
@@ -92,8 +107,8 @@ fn main() {
             Err(e) => println!("FAIL {id}: could not write the png: {e}"),
         }
     }
-    println!("PRESETS rendered={done} of 6");
-    if done != 6 {
+    println!("PRESETS rendered={done} of 15 coverage_errors={coverage_errors}");
+    if done != 15 || coverage_errors != 0 {
         std::process::exit(1);
     }
 }
