@@ -34,6 +34,9 @@ jobs:
   mcp:
     runs-on: windows-2022
     timeout-minutes: 120
+    env:
+      # the same switch --software sets for the window: draw on the CPU
+      CONCAT_GPU: software
     steps:
       - uses: actions/checkout@v4
         with:

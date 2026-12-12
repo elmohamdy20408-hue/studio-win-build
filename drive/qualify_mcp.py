@@ -216,6 +216,8 @@ def sweep(m, clip, outdir, limit=None, export_every=10):
             # and a transition is the clip's single transitionIn
             ids = list(now.get("effects") or [])
             ids += [f.get("id") for f in (now.get("filters") or []) if isinstance(f, dict)]
+            # audio tools are stored on the clip as audioFilters
+            ids += [x for x in (now.get("audioFilters") or []) if isinstance(x, str)]
             tr = now.get("transitionIn")
             if isinstance(tr, dict) and tr.get("id"):
                 ids.append(tr.get("id"))
