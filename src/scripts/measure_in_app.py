@@ -657,6 +657,13 @@ def main():
 
             track_id, why = first_track(mcp, project)
             if not track_id:
+                # A project made through the API comes with no lanes; the
+                # window's own "new project" makes one. Ask for it by name.
+                ok_track, text_track, _, _ = mcp.call(
+                    "track_add", {"path": project, "bottom": False})
+                log(f"track_add: ok={ok_track} {text_track[:200]}")
+                track_id, why = first_track(mcp, project)
+            if not track_id:
                 result["errors"].append(f"no lane to place a clip on: {why[:300]}")
                 raise SystemExit(0)
             ok, text, _, _ = mcp.call("clip_add", {"path": project, "mediaId": media_id,
