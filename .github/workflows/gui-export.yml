@@ -127,10 +127,26 @@ jobs:
             Start-Sleep -Milliseconds 100
             [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
           }
-          if ($env:QA_WARP_BUDGET -eq "true") { $env:CONCAT_GPU_BUDGET = "off" }
-          if ($env:QA_LAVAPIPE -eq "true") { $env:VK_DRIVER_FILES = "$env:STUDIO_INSTALLED\cpu-vulkan\lvp_icd.x86_64.json" }
           $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
-          $proc = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          # Open with the logged-in desktop user's normal interactive token,
+          # not the Actions service token. Khronos ignores ICD discovery env
+          # variables for elevated apps (including full admin consoles).
+          $launcher = Join-Path $env:GITHUB_WORKSPACE '.github\launch_installed_gui.ps1'
+          $app = "$env:STUDIO_INSTALLED\concat.exe"
+          $out = Join-Path $env:GITHUB_WORKSPACE 'out'
+          $diag = if ($env:QA_LAVAPIPE -eq "true") { 'lavapipe' } elseif ($env:QA_WARP_BUDGET -eq "true") { 'warp-budget' } else { 'normal' }
+          $command = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -WindowStyle Hidden -File `"$launcher`" -App `"$app`" -Project `"$project`" -Out `"$out`" -Mode $diag"
+          $id = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+          $taskName = "ElmohamdyStudioQA-$env:GITHUB_RUN_ID"
+          $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType Interactive -RunLevel Limited
+          $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $command
+          Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Force | Out-Null
+          Start-ScheduledTask -TaskName $taskName
+          $deadline = (Get-Date).AddSeconds(40)
+          while (-not (Test-Path out\gui-process.txt) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path out\gui-integrity.txt) { Get-Content out\gui-integrity.txt | Write-Host }
+          if (-not (Test-Path out\gui-process.txt)) { throw "Normal desktop launch did not produce an editor PID" }
+          $proc = Get-Process -Id ([int](Get-Content out\gui-process.txt -Raw))
           $sw = [Diagnostics.Stopwatch]::StartNew()
           while ($sw.Elapsed.TotalSeconds -lt 120) {
             Start-Sleep -Milliseconds 700
