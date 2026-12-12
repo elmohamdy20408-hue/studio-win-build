@@ -3,6 +3,12 @@ name: build-templates
 # ten-template engine. Built on the same free Windows runner as the rest.
 on:
   workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Studio source branch
+        type: choice
+        options: [templates, windows-cpu]
+        default: templates
 
 permissions:
   contents: read
@@ -17,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: templates
+          ref: ${{ inputs.source_ref }}
 
       - name: The pinned toolchain
         id: toolchain
@@ -80,6 +86,7 @@ jobs:
             ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
 
       - uses: actions/checkout@v4
+        if: inputs.source_ref == 'templates'
         with:
           ref: ${{ github.sha }}
           path: win-ci-packaging
@@ -87,6 +94,7 @@ jobs:
           persist-credentials: false
 
       - name: Package the Windows CPU Vulkan backend
+        if: inputs.source_ref == 'templates'
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
