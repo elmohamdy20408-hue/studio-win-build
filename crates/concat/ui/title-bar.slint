@@ -271,7 +271,7 @@ export component TitleBar inherits Rectangle {
             label: "First cut";
             clicked => { root.open-first-cut(); }
         }
-        if !root.minimal: MenuLabel {
+        if !root.minimal: paper-cut := MenuLabel {
             label: "Paper cut";
             clicked => { root.open-paper-cut(); }
         }
@@ -345,7 +345,7 @@ export component TitleBar inherits Rectangle {
         // edge. Full height of the strip, no vertical centring: a caption
         // button's target is the whole strip height, corner included.
         if root.own-buttons: Rectangle { width: 6px; }
-        if root.own-buttons: HorizontalLayout {
+        if root.own-buttons: right-buttons := HorizontalLayout {
             spacing: 0px;
             WindowButton {
                 glyph: Glyph.minus;
@@ -365,10 +365,12 @@ export component TitleBar inherits Rectangle {
 
     // Centre: the project name, placed against the whole strip rather than
     // laid out, so it stays centred in the window and not in whatever space
-    // the menus leave over.
+    // the menus leave over - but never over the menus themselves, and never
+    // under the window's buttons. On a narrow window there is no room for it
+    // at all, and it steps out rather than covering "Paper cut".
     centre := HorizontalLayout {
-        visible: !root.minimal;
-        x: (parent.width - self.preferred-width) / 2;
+        visible: !root.minimal && right-buttons.x - paper-cut.x - paper-cut.width > self.preferred-width + 24px;
+        x: Math.max(paper-cut.x + paper-cut.width + 12px, Math.min((parent.width - self.preferred-width) / 2, right-buttons.x - self.preferred-width - 12px));
         y: 0;
         width: self.preferred-width;
         height: parent.height;
