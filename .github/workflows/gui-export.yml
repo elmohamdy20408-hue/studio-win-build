@@ -204,11 +204,47 @@ jobs:
             }
             return $false
           }
+          # The window draws its own controls and exposes no automation tree
+          # on Windows (uia: buttons seen is empty), so the Export button is
+          # found by its colour in a screenshot: the one large red-orange
+          # block in the lower half of the screen. That works at any screen
+          # size, where a fixed point does not.
+          function FindExportButton() {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $xs = New-Object System.Collections.Generic.List[int]
+            $ys = New-Object System.Collections.Generic.List[int]
+            for ($y = [int]($b.Height * 0.45); $y -lt $b.Height; $y += 3) {
+              for ($x = 0; $x -lt $b.Width; $x += 3) {
+                $c = $bmp.GetPixel($x, $y)
+                if ($c.R -ge 200 -and $c.G -le 130 -and $c.B -le 130 -and ($c.R - $c.G) -ge 80) {
+                  $xs.Add($x); $ys.Add($y)
+                }
+              }
+            }
+            $g.Dispose(); $bmp.Dispose()
+            if ($xs.Count -lt 200) {
+              "uia: no red button found ($($xs.Count) pixels)" | Tee-Object -FilePath out\run.txt -Append
+              return $null
+            }
+            $xs.Sort(); $ys.Sort()
+            $cx = $xs[[int]($xs.Count / 2)]
+            $cy = $ys[[int]($ys.Count / 2)]
+            "uia: button colour found at $cx,$cy over $($xs.Count) pixels" | Tee-Object -FilePath out\run.txt -Append
+            return @($cx, $cy)
+          }
           function PressExport([IntPtr]$hwnd, [int]$x, [int]$y) {
             if (Invoke-ExportButton $hwnd) { return }
-            "uia: falling back to the point $x,$y" | Tee-Object -FilePath out\run.txt -Append
             [W]::SetForegroundWindow($hwnd) | Out-Null
             Start-Sleep -Milliseconds 500
+            $found = FindExportButton
+            if ($found) {
+              Click $found[0] $found[1]
+              return
+            }
+            "uia: falling back to the point $x,$y" | Tee-Object -FilePath out\run.txt -Append
             Click $x $y
           }
           function Click([int]$x, [int]$y) {
