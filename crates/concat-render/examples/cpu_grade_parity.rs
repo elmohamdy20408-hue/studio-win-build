@@ -123,7 +123,6 @@ fn main() {
         ("concat.cool-blue", vec![("chill", 60.0), ("contrast", 40.0)]),
         ("concat.contrast-pop", vec![("contrast", 1.3)]),
         ("concat.fair", vec![("brighten", 50.0), ("even", 40.0)]),
-        ("concat.fresh", vec![("pop", 50.0), ("brightness", 40.0)]),
         ("concat.high-contrast-mono", vec![]),
         ("concat.ivory", vec![("matte", 50.0), ("warmth", 40.0)]),
         ("concat.lagoon", vec![("water", 60.0), ("brightness", 40.0)]),
