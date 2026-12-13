@@ -671,7 +671,7 @@ impl Grade {
                         radius: scalar(pass, 1),
                         amount: scalar(pass, 2),
                         cool: scalar(pass, 3),
-                    }
+                    },
                     "concat.chromatic-aberration" => {
                         Operation::Aberration(scalar(pass, 0))
                     }
