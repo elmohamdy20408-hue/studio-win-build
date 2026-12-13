@@ -84,7 +84,9 @@ def main():
             call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': clip, 'patch': {'videoEffects': [{'id': 'concat.adjust', 'params': {
                 'exposure': 0.9, 'contrast': 40.0, 'saturation': 45.0,
                 'temperature': 4800.0, 'tint': 8.0, 'gain.m': 0.25}}]}})
-            print('Graded fixture: concat.adjust enabled on the clip')
+            # No Sharpen here on purpose: this export is timed, and the
+            # unsharp mask is the one knob that costs nine taps a pixel.
+            print('Graded fixture: concat.adjust enabled on the clip, without Sharpen')
         if len(sys.argv) > 3 and sys.argv[3] == 'warning':
             title = call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'دبا كلاسيك ٢٠٢٦ DIBBA', 'fontFamily': 'Studio QA intentionally missing font'}})['createdId']
             print(f'Missing-font fixture title {title}')
