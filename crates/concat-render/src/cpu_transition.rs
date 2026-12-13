@@ -194,7 +194,9 @@ fn drop_mask(id: &str, uv: [f32; 2], p: f32) -> Option<f32> {
             let i = (x * 8.0).floor();
             let local = fract(x * 8.0);
             let dir = i - 2.0 * (i * 0.5).floor();
-            let inner = if dir < 0.5 { 1.0 - local } else { local };
+            // select(1.0 - local, local, dir < 0.5): the even strips open
+            // from the left, the odd ones from the right.
+            let inner = if dir < 0.5 { local } else { 1.0 - local };
             let order = (i / 8.0) * 0.55 + inner * 0.45;
             (p * 1.1 - order) * 30.0 + 0.5
         }
