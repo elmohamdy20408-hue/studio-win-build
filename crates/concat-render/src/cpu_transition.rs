@@ -41,6 +41,9 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "concat.solarize-transition"
             | "concat.rgb-split-wipe"
             | "concat.tv-power"
+            | "concat.film-dissolve"
+            | "concat.film-burn"
+            | "concat.light-leak-flash"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
@@ -140,6 +143,15 @@ impl<'a> Picture<'a> {
             top + (bottom - top) * fy
         })
     }
+}
+
+/// Light added in the display encoding, up to white and no further: a
+/// highlight already brighter than that stays as bright as it was.
+fn burn_to_white(rgb: Rgb, flash: Rgb) -> Rgb {
+    let lit = to_display(rgb);
+    from_display(std::array::from_fn(|channel| {
+        (lit[channel] + flash[channel]).min(lit[channel].max(1.0))
+    }))
 }
 
 /// The shader's integer hash, bit for bit: the flicker picks its frames
@@ -527,6 +539,36 @@ fn mix_at(
             }
             let glow = 1.0 + 3.0 * (1.0 - k) * (1.0 - k);
             to.at([uv[0], y]).map(|channel| channel * glow)
+        }
+        "concat.film-dissolve" => {
+            // The two pictures mixed in square-root light, which keeps the
+            // middle of the cut brighter than a plain dissolve.
+            let a = from.at(uv);
+            let b = to.at(uv);
+            let p = smoothstep(0.0, 1.0, progress);
+            let g = mix(
+                a.map(|channel| channel.max(0.0).sqrt()),
+                b.map(|channel| channel.max(0.0).sqrt()),
+                p,
+            );
+            g.map(|channel| channel * channel)
+        }
+        "concat.film-burn" => {
+            let base = mix(from.at(uv), to.at(uv), progress);
+            let burn = smoothstep(0.0, 0.5, progress)
+                * (1.0 - smoothstep(0.5, 1.0, progress))
+                * 4.0;
+            let heat = params(0) * 0.01;
+            let warm = [burn * heat, 0.85 * burn * heat, 0.6 * burn * heat];
+            burn_to_white(base, warm)
+        }
+        "concat.light-leak-flash" => {
+            let base = mix(from.at(uv), to.at(uv), progress);
+            let curve = 1.0 - (progress * 2.0 - 1.0).abs();
+            let pos = uv[0] * 0.7 + uv[1] * 0.3;
+            let leak = (-((pos - progress).powi(2) * 12.0)).exp();
+            let burn = (curve * 0.8 + leak * 0.5) * params(0) * 0.01;
+            burn_to_white(base, [burn, 0.85 * burn, 0.6 * burn])
         }
         "concat.fade-white" => {
             let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
