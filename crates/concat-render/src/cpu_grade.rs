@@ -25,6 +25,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.color-wheels"
             | "concat.curves"
             | "concat.adjust"
+            | "concat.sharpen"
     )
 }
 
@@ -135,6 +136,7 @@ enum Operation {
     /// The manual colour panel: every knob of it, in the order a colourist
     /// works, as its own shader runs them.
     Adjust(Box<Panel>),
+    Sharpen(f32),
 }
 
 /// The Adjust panel's knobs, read out of the pass's own uniform.
@@ -241,6 +243,7 @@ impl Grades {
                         green: curve_table(curve(pass, 92)),
                         blue: curve_table(curve(pass, 124)),
                     })),
+                    "concat.sharpen" => Operation::Sharpen(scalar(pass, 0)),
                     _ => return None,
                 };
                 Some(Grade {
@@ -282,12 +285,38 @@ impl Grade {
                 blue,
             } => from_display(curves(to_display(rgb), bright, red, green, blue)),
             Operation::Adjust(panel) => panel.apply(rgb, uv, picture),
+            Operation::Sharpen(amount) => sharpen(rgb, uv, picture, *amount),
         };
         std::array::from_fn(|channel| {
             let mixed = rgb[channel] + (treated[channel] - rgb[channel]) * self.strength;
             mixed.clamp(-65504.0, 65504.0)
         })
     }
+}
+
+/// The unsharp mask: the picture's difference from a small Gaussian of it,
+/// added back `amount` times over, judged in the display encoding.
+fn sharpen(rgb: Rgb, uv: [f32; 2], picture: &Picture<'_>, amount: f32) -> Rgb {
+    let mut blur = [0.0f32; 3];
+    let mut total = 0.0;
+    for y in -2..=2 {
+        for x in -2..=2 {
+            let weight = (-((x * x + y * y) as f32) / 2.0).exp();
+            let at = [
+                uv[0] + x as f32 / picture.width as f32,
+                uv[1] + y as f32 / picture.height as f32,
+            ];
+            let sample = to_display(picture.at(at));
+            for channel in 0..3 {
+                blur[channel] += sample[channel] * weight;
+            }
+            total += weight;
+        }
+    }
+    let display = to_display(rgb);
+    from_display(std::array::from_fn(|channel| {
+        display[channel] + (display[channel] - blur[channel] / total) * amount
+    }))
 }
 
 impl Panel {

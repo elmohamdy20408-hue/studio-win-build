@@ -107,6 +107,7 @@ fn main() {
                 ("red.1.y", 0.96),
             ],
         ),
+        ("concat.sharpen", vec![("amount", 1.4)]),
         (
             "concat.adjust",
             vec![
