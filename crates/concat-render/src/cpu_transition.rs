@@ -25,6 +25,10 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "concat.dip-to-white"
             | "concat.dip-to-color"
             | "concat.additive-dissolve"
+            | "concat.iris"
+            | "concat.clock-wipe"
+            | "concat.flash"
+            | "concat.split"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
@@ -59,12 +63,13 @@ pub(crate) fn combine(from: &Frame, to: &Frame, pass: &TransitionPass) -> Option
     let sources = (Picture::of(from), Picture::of(to));
     let progress = pass.progress.clamp(0.0, 1.0);
     let params = |slot: usize| scalar(pass, slot);
+    let size = [width as f32, height as f32];
     let target = out.pixels_mut();
     for y in 0..height {
         let v = (y as f32 + 0.5) / height as f32;
         for x in 0..width {
             let uv = [(x as f32 + 0.5) / width as f32, v];
-            let colour = mix_at(&sources, uv, progress, &pass.package, &params);
+            let colour = mix_at(&sources, uv, progress, &pass.package, &params, size);
             let at = (y * width + x) * 4;
             target[at] = encode_channel(colour[0]);
             target[at + 1] = encode_channel(colour[1]);
@@ -161,6 +166,7 @@ fn mix_at(
     progress: f32,
     package: &str,
     params: &dyn Fn(usize) -> f32,
+    size: [f32; 2],
 ) -> Rgb {
     let (from, to) = sources;
     match package {
@@ -212,6 +218,65 @@ fn mix_at(
                 a[channel] * (1.0 - progress) + b[channel] * progress
             });
             from_display(std::array::from_fn(|channel| base[channel] + both[channel] * lift))
+        }
+        "concat.iris" => {
+            // A circle in pixels, measured in half-diagonals so it reaches
+            // the corners of any frame.
+            let p = smoothstep(0.0, 1.0, progress);
+            let dx = (uv[0] - 0.5) * size[0];
+            let dy = (uv[1] - 0.5) * size[1];
+            let diagonal = 0.5 * (size[0] * size[0] + size[1] * size[1]).sqrt();
+            let d = (dx * dx + dy * dy).sqrt() / diagonal;
+            let radius = p * 1.15;
+            let soft = (params(0) * 0.01).max(0.02);
+            let m = smoothstep(radius - soft, radius + soft, d);
+            from_display(mix(to_display(to.at(uv)), to_display(from.at(uv)), m))
+        }
+        "concat.clock-wipe" => {
+            // A hand sweeps clockwise from twelve, its edges a pixel soft.
+            let p = smoothstep(0.0, 1.0, progress);
+            if p >= 1.0 {
+                return to.at(uv);
+            }
+            let cx = (uv[0] - 0.5) * size[0];
+            let cy = (uv[1] - 0.5) * size[1];
+            let mut a = cx.atan2(-cy);
+            if a < 0.0 {
+                a += std::f32::consts::TAU;
+            }
+            let r = (cx * cx + cy * cy).sqrt();
+            let swept = ((p * std::f32::consts::TAU - a) * r + 0.5).clamp(0.0, 1.0);
+            let started = (a * r + 0.5).clamp(0.0, 1.0);
+            from_display(mix(
+                to_display(from.at(uv)),
+                to_display(to.at(uv)),
+                swept * started,
+            ))
+        }
+        "concat.flash" => {
+            let k = (-((progress - 0.5) * 7.0).powi(2)).exp() * params(0) * 0.01;
+            let base = mix(
+                to_display(from.at(uv)),
+                to_display(to.at(uv)),
+                smoothstep(0.42, 0.58, progress),
+            );
+            from_display(base.map(|channel| channel + k * 2.0))
+        }
+        "concat.split" => {
+            // Each half slides out of the frame, the incoming shot showing
+            // through the space it leaves.
+            let p = smoothstep(0.0, 1.0, progress);
+            let horizontal = params(0) < 0.5;
+            let c = if horizontal { uv[0] } else { uv[1] };
+            let half_shift = p * 0.5;
+            let src = if c < 0.5 { c + half_shift } else { c - half_shift };
+            let inside_from = (c < 0.5 && src < 0.5) || (c >= 0.5 && src >= 0.5);
+            if inside_from {
+                let at = if horizontal { [src, uv[1]] } else { [uv[0], src] };
+                from.at(at)
+            } else {
+                to.at(uv)
+            }
         }
         "concat.fade-white" => {
             let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
