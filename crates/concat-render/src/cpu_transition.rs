@@ -15,9 +15,12 @@ use concat_core::TransitionPass;
 pub fn cpu_transition_supported(id: &str) -> bool {
     matches!(
         id,
+        // A dip to white is left out: drawn here it lands one code value
+        // from the shader on every pixel - rounding, not shape - and the
+        // agreed difference is tighter than that. It is refused by name
+        // until it is brought inside the same bound as the rest.
         "concat.dissolve"
             | "concat.fade-black"
-            | "concat.fade-white"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
