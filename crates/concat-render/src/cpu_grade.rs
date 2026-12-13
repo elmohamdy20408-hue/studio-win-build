@@ -127,10 +127,10 @@ enum Operation {
     Vibrance(f32),
     Wheels(Wheels),
     Curves {
-        bright: Curve,
-        red: Curve,
-        green: Curve,
-        blue: Curve,
+        bright: Table,
+        red: Table,
+        green: Table,
+        blue: Table,
     },
     /// The manual colour panel: every knob of it, in the order a colourist
     /// works, as its own shader runs them.
@@ -153,10 +153,10 @@ struct Panel {
     vignette: f32,
     fade: f32,
     wheels: Wheels,
-    bright: Curve,
-    red: Curve,
-    green: Curve,
-    blue: Curve,
+    bright: Table,
+    red: Table,
+    green: Table,
+    blue: Table,
 }
 
 struct Grades(Vec<Grade>);
@@ -201,10 +201,10 @@ impl Grades {
                         wheel(pass, 8),
                     )),
                     "concat.curves" => Operation::Curves {
-                        bright: curve(pass, 0),
-                        red: curve(pass, 32),
-                        green: curve(pass, 64),
-                        blue: curve(pass, 96),
+                        bright: curve_table(curve(pass, 0)),
+                        red: curve_table(curve(pass, 32)),
+                        green: curve_table(curve(pass, 64)),
+                        blue: curve_table(curve(pass, 96)),
                     },
                     "concat.adjust" => Operation::Adjust(Box::new(Panel {
                         exposure: scalar(pass, 0).clamp(-3.0, 3.0).exp2(),
@@ -236,10 +236,10 @@ impl Grades {
                             wheel(pass, 20),
                             wheel(pass, 24),
                         ),
-                        bright: curve(pass, 28),
-                        red: curve(pass, 60),
-                        green: curve(pass, 92),
-                        blue: curve(pass, 124),
+                        bright: curve_table(curve(pass, 28)),
+                        red: curve_table(curve(pass, 60)),
+                        green: curve_table(curve(pass, 92)),
+                        blue: curve_table(curve(pass, 124)),
                     })),
                     _ => return None,
                 };
@@ -280,13 +280,7 @@ impl Grade {
                 red,
                 green,
                 blue,
-            } => from_display(grade_curves(
-                to_display(rgb),
-                *bright,
-                *red,
-                *green,
-                *blue,
-            )),
+            } => from_display(curves(to_display(rgb), bright, red, green, blue)),
             Operation::Adjust(panel) => panel.apply(rgb, uv, picture),
         };
         std::array::from_fn(|channel| {
@@ -330,7 +324,7 @@ impl Panel {
             below[channel] * (1.0 - matte) + matte + (d[channel] - below[channel])
         });
         d = self.wheels.apply(d);
-        d = grade_curves(d, self.bright, self.red, self.green, self.blue);
+        d = curves(d, &self.bright, &self.red, &self.green, &self.blue);
         if self.sharpen > 0.0 {
             let texel = [
                 1.0 / picture.width as f32,
@@ -673,33 +667,26 @@ fn curve_at(curve: Curve, level: f32) -> f32 {
     y + (level - inside)
 }
 
-/// Whether a curve knob is the line from black to white.
-fn curve_is_straight(curve: Curve) -> bool {
-    curve[0][3] < 2.5 && curve[0][0] == 0.0 && curve[0][1] == 0.0 && curve[1][0] == 1.0 && curve[1][1] == 1.0
+/// One curve knob, as the table the frame reads it through.
+fn curve_table(curve: Curve) -> Table {
+    Table::build(move |level| curve_at(curve, level))
 }
 
 /// Curves on a display level: the luma curve first - the level's luminance
 /// moved along it and its colour scaled with it - then each channel along
 /// its own.
-fn grade_curves(level: Rgb, bright: Curve, red: Curve, green: Curve, blue: Curve) -> Rgb {
-    if curve_is_straight(bright)
-        && curve_is_straight(red)
-        && curve_is_straight(green)
-        && curve_is_straight(blue)
-    {
-        return level;
-    }
+fn curves(level: Rgb, bright: &Table, red: &Table, green: &Table, blue: &Table) -> Rgb {
     let grey = luma(level);
-    let moved = curve_at(bright, grey);
+    let moved = bright.at(grey);
     let scaled: Rgb = if grey.abs() > 1e-4 {
         level.map(|channel| channel * (moved / grey))
     } else {
         level.map(|channel| channel + (moved - grey))
     };
     [
-        curve_at(red, scaled[0]),
-        curve_at(green, scaled[1]),
-        curve_at(blue, scaled[2]),
+        red.at(scaled[0]),
+        green.at(scaled[1]),
+        blue.at(scaled[2]),
     ]
 }
 
