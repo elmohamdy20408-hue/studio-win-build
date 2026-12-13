@@ -400,7 +400,9 @@ fn mix_at(
             let t = ((progress - delay) / 0.5).clamp(0.0, 1.0);
             let s = smoothstep(0.0, 1.0, t);
             let even = (i - (i / 2.0).floor() * 2.0) < 0.5;
-            let dir = if even { 1.0 } else { -1.0 };
+            // select(1.0, -1.0, even) is the even columns going up, the odd
+            // ones down.
+            let dir = if even { -1.0 } else { 1.0 };
             let y = uv[1] + dir * s;
             if (0.0..=1.0).contains(&y) {
                 from.at([uv[0], y])
