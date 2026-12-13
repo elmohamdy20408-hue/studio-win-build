@@ -254,6 +254,16 @@ fn main() {
             signed as f64 / counted as f64,
             spread as f64 / counted as f64
         );
+        // A handful of pixels across the picture, both ways, so a fixed
+        // offset can be seen for what it is rather than inferred.
+        for x in [0usize, 1, 31, 63, 95, 126] {
+            let at = (60 * side as usize + x) * 4;
+            println!(
+                "DIAGNOSTIC fade-white x={x} cpu={:?} gpu={:?}",
+                &ours.pixels()[at..at + 3],
+                &theirs.pixels()[at..at + 3]
+            );
+        }
     }
     println!("LIMITS mean<={MEAN_LIMIT} p99<={TAIL_LIMIT} max<={WORST_LIMIT}");
     assert_eq!(failures, 0, "{failures} control(s) outside the agreed difference");
