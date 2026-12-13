@@ -27,7 +27,17 @@ fn main() {
     );
     println!("REFERENCE {} ({:?})", adapter.name, adapter.device_type);
     let mut cpu = CpuCompositor;
-    let catalogue = Catalogue::builtin();
+    // The drop-in packages are not compiled in: they travel in the drop
+    // folder, so they are loaded here the way the app loads them, and their
+    // masks are measured against the same shaders.
+    let mut catalogue = Catalogue::builtin().clone();
+    let drop_folder = std::path::Path::new("drive/packages/drop2");
+    if drop_folder.is_dir() {
+        let refused = catalogue.load_dir(drop_folder);
+        println!("DROP loaded from {} ({} refused)", drop_folder.display(), refused.len());
+    } else {
+        println!("DROP missing at {}", drop_folder.display());
+    }
 
     // A frame with every hue and level in it, so a grade is measured over
     // the whole range rather than one colour: a ramp across, another down,
@@ -253,9 +263,12 @@ fn main() {
             .map(|(key, value)| ((*key).to_owned(), *value))
             .collect();
         for progress in [0.25f64, 0.5, 0.75] {
-            let pass = catalogue
-                .transition_pass(id, &set, progress)
-                .expect("a bundled transition");
+            let Some(pass) = catalogue.transition_pass(id, &set, progress) else {
+                // A drop-in package that the folder did not provide is not
+                // a parity failure; say so and move on.
+                println!("SKIP {id} not in the catalogue");
+                continue;
+            };
             let ours = cpu
                 .combine(side, side, 0.0, &outgoing, &incoming, &pass)
                 .expect("the native transition");
