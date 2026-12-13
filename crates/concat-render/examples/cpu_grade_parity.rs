@@ -258,10 +258,15 @@ fn main() {
         // offset can be seen for what it is rather than inferred.
         for x in [0usize, 1, 31, 63, 95, 126] {
             let at = (60 * side as usize + x) * 4;
+            let ours_px = &ours.pixels()[at..at + 3];
+            let theirs_px = &theirs.pixels()[at..at + 3];
+            // The eight-bit level both landed on, and the level the encode
+            // was taken from, so a rounding tie is told from a real
+            // difference: a value at .5 is the only place they can part.
             println!(
-                "DIAGNOSTIC fade-white x={x} cpu={:?} gpu={:?}",
-                &ours.pixels()[at..at + 3],
-                &theirs.pixels()[at..at + 3]
+                "DIAGNOSTIC fade-white x={x} cpu={ours_px:?} gpu={theirs_px:?} cpu_light={:.6} gpu_light={:.6}",
+                (f32::from(ours_px[0]) / 255.0).powf(2.4),
+                (f32::from(theirs_px[0]) / 255.0).powf(2.4)
             );
         }
     }
