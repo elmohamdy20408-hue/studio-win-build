@@ -172,6 +172,45 @@ jobs:
             $g.Dispose(); $bmp.Dispose()
             "shot $name"
           }
+          # The Export button is pressed through the window's own automation
+          # tree, not at a guessed point: the sheet is laid out for the
+          # screen, so a point that lands on the button on one runner lands
+          # beside it on another. The point is only the fallback, and which
+          # route ran is written to run.txt.
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          function Invoke-ExportButton([IntPtr]$hwnd) {
+            try {
+              $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
+              if (-not $root) { "uia: no automation root" | Tee-Object -FilePath out\run.txt -Append; return $false }
+              $buttons = $root.FindAll(
+                [System.Windows.Automation.TreeScope]::Descendants,
+                (New-Object System.Windows.Automation.PropertyCondition(
+                  [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                  [System.Windows.Automation.ControlType]::Button)))
+              $names = @($buttons | ForEach-Object { $_.Current.Name })
+              "uia: buttons seen: $($names -join '|')" | Tee-Object -FilePath out\run.txt -Append
+              foreach ($b in $buttons) {
+                if ($b.Current.Name -match '(?i)export') {
+                  $pattern = $null
+                  if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+                    "uia: pressed '$($b.Current.Name)'" | Tee-Object -FilePath out\run.txt -Append
+                    $pattern.Invoke()
+                    return $true
+                  }
+                }
+              }
+            } catch {
+              "uia: $($_.Exception.Message)" | Tee-Object -FilePath out\run.txt -Append
+            }
+            return $false
+          }
+          function PressExport([IntPtr]$hwnd, [int]$x, [int]$y) {
+            if (Invoke-ExportButton $hwnd) { return }
+            "uia: falling back to the point $x,$y" | Tee-Object -FilePath out\run.txt -Append
+            [W]::SetForegroundWindow($hwnd) | Out-Null
+            Start-Sleep -Milliseconds 500
+            Click $x $y
+          }
           function Click([int]$x, [int]$y) {
             [W]::SetCursorPos($x, $y) | Out-Null
             Start-Sleep -Milliseconds 300
@@ -221,6 +260,9 @@ jobs:
           }
           Get-Process concat -ErrorAction SilentlyContinue | ForEach-Object { "title: $($_.MainWindowTitle)" } | Out-File out\window.txt
           if ($env:QA_MODE -eq 'export') {
+            # Nothing has pressed the sheet's Export button yet: do it now,
+            # through the automation tree, before waiting for the file.
+            if ($n -eq 0) { PressExport $proc.MainWindowHandle 850 671 }
             $limit = if ($env:QA_FIXTURE -eq 'portrait-40-real') { 750 } else { 150 }
             $until = (Get-Date).AddSeconds($limit)
             do {
@@ -263,7 +305,7 @@ jobs:
             Start-Sleep -Seconds 8
             [System.Windows.Forms.SendKeys]::SendWait('^e')
             Start-Sleep -Seconds 2
-            Click 850 671
+            PressExport $proc2.MainWindowHandle 850 671
             $until2 = (Get-Date).AddSeconds(150)
             do {
               Start-Sleep -Seconds 3
