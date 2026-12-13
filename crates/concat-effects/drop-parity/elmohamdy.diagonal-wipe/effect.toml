@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.diagonal-wipe"
+name = "Diagonal Wipe"
+kind = "transition"
+category = "Wipe"
+order = 205
+description = "A soft edge travels corner to corner at forty-five degrees."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

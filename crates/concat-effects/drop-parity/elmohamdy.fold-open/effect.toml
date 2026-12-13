@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.fold-open"
+name = "Fold Open"
+kind = "transition"
+category = "Wipe"
+order = 231
+description = "The frame folds open from the middle line, the two halves swinging apart."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

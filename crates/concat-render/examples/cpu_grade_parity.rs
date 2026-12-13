@@ -31,7 +31,11 @@ fn main() {
     // folder, so they are loaded here the way the app loads them, and their
     // masks are measured against the same shaders.
     let mut catalogue = Catalogue::builtin().clone();
-    let drop_folder = std::path::Path::new("drive/packages/drop2");
+    let drop_folder = ["crates/concat-effects/drop-parity", "drive/packages/drop2"]
+        .iter()
+        .map(std::path::Path::new)
+        .find(|path| path.is_dir())
+        .unwrap_or_else(|| std::path::Path::new("crates/concat-effects/drop-parity"));
     if drop_folder.is_dir() {
         let refused = catalogue.load_dir(drop_folder);
         println!("DROP loaded from {} ({} refused)", drop_folder.display(), refused.len());

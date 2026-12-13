@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-emerald-shadows"
+name = "Emerald Shadows"
+kind = "filter"
+category = "Cinematic"
+order = 401
+description = "A green lean held to the shadows only, midtones and skin untouched."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

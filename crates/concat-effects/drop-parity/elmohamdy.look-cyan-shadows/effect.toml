@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-cyan-shadows"
+name = "Cyan Shadows"
+kind = "filter"
+category = "Cinematic"
+order = 401
+description = "A cold cyan in the shadows only, no change above the midtones."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

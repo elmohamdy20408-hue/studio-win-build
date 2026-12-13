@@ -1,0 +1,19 @@
+[effect]
+id = "elmohamdy.audio-lowcut"
+name = "Rumble Cut"
+kind = "audio"
+category = "Clean"
+order = 504
+intensity = "hz"
+description = "Removes the low rumble under the voice, air conditioning and handling noise."
+
+[[param]]
+key = "hz"
+label = "Cut below"
+min = 40
+max = 200
+default = 85
+step = 5
+unit = "Hz"
+[ffmpeg]
+chain = "highpass=f={fixed(hz, 0)}:poles=2,alimiter=limit=0.95"

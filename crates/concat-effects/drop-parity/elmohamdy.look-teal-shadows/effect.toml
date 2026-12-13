@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-teal-shadows"
+name = "Teal Shadows"
+kind = "filter"
+category = "Cinematic"
+order = 400
+description = "The deep shadows cooled toward teal, everything from the midtones up left as shot."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

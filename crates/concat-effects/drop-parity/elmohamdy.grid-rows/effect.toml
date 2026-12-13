@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.grid-rows"
+name = "Grid Rows"
+kind = "transition"
+category = "Basic"
+order = 222
+description = "Ten rows of the incoming shot arrive in order from the top."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

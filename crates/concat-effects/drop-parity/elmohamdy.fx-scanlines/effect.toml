@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.fx-scanlines"
+name = "Scanlines"
+kind = "filter"
+category = "Retro"
+order = 607
+description = "Fine CRT lines with a soft roll, no flicker."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

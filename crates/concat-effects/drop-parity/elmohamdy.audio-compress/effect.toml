@@ -1,0 +1,27 @@
+[effect]
+id = "elmohamdy.audio-compress"
+name = "Compressor"
+kind = "audio"
+category = "Dynamics"
+order = 502
+intensity = "threshold"
+description = "Evens out the loud and quiet words so the voice sits at one level."
+
+[[param]]
+key = "threshold"
+label = "Threshold"
+min = -40
+max = -6
+default = -18
+step = 1
+unit = "dB"
+
+[[param]]
+key = "ratio"
+label = "Ratio"
+min = 1
+max = 8
+default = 3
+step = 0.5
+[ffmpeg]
+chain = "acompressor=threshold={fixed(threshold, 0)}dB:ratio={fixed(ratio, 1)}:attack=8:release=120:makeup=2"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.wave-wipe"
+name = "Wave Wipe"
+kind = "transition"
+category = "Wipe"
+order = 214
+description = "A slow sine wave carries the incoming shot down the frame."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

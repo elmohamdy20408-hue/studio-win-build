@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.fx-paper-grain"
+name = "Paper Grain"
+kind = "filter"
+category = "Retro"
+order = 605
+description = "A fixed paper tooth over the picture, no shimmer between frames."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

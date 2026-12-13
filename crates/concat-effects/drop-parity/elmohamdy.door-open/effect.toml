@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.door-open"
+name = "Door Open"
+kind = "transition"
+category = "Wipe"
+order = 232
+description = "Two doors swing back from the centre, the edges easing as they go."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

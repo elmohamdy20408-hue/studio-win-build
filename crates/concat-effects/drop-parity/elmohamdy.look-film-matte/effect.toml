@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-film-matte"
+name = "Film Matte"
+kind = "filter"
+category = "Retro"
+order = 402
+description = "Blacks lifted in the shadows alone, colour a step down, no tint."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

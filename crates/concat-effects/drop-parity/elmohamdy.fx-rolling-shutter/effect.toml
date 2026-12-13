@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.fx-rolling-shutter"
+name = "Rolling Shutter"
+kind = "filter"
+category = "Glitch"
+order = 606
+description = "Rows lag behind one another, the way a cheap sensor reads a fast pan."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

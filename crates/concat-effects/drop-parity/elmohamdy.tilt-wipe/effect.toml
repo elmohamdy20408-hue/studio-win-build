@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.tilt-wipe"
+name = "Tilt Wipe"
+kind = "transition"
+category = "Wipe"
+order = 225
+description = "A tilted edge sweeps across the frame at twenty degrees."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

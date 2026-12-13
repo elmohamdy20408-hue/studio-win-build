@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.star-wipe"
+name = "Star Wipe"
+kind = "transition"
+category = "Wipe"
+order = 213
+description = "A five point star grows out of the centre of the frame."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

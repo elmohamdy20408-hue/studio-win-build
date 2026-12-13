@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.fx-prism-split"
+name = "Prism Split"
+kind = "filter"
+category = "Distort"
+order = 601
+description = "Red, green and blue pull apart toward the edges of the frame."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

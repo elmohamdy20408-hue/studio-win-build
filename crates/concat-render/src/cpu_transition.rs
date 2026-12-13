@@ -79,6 +79,8 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "elmohamdy.triangle-wipe"
             | "elmohamdy.vertical-blinds"
             | "elmohamdy.wave-wipe"
+            | "elmohamdy.luma-wipe"
+            | "elmohamdy.whip-blur"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
