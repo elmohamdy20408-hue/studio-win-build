@@ -40,27 +40,43 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
         width,
         height,
     };
-    let target = out.pixels_mut();
-    for y in 0..height {
-        for x in 0..width {
-            let at = (y * width + x) * 4;
-            let uv = [
-                (x as f32 + 0.5) / width as f32,
-                (y as f32 + 0.5) / height as f32,
-            ];
-            let mut rgb = [
-                linear(f32::from(source.pixels[at])),
-                linear(f32::from(source.pixels[at + 1])),
-                linear(f32::from(source.pixels[at + 2])),
-            ];
-            for grade in &grades.0 {
-                rgb = grade.apply(rgb, uv, &source);
-            }
-            target[at] = encode_channel(rgb[0]);
-            target[at + 1] = encode_channel(rgb[1]);
-            target[at + 2] = encode_channel(rgb[2]);
+    // A grade is a whole frame's worth of arithmetic a pixel - the panel
+    // runs dozens of powers over every one of them - so the rows are shared
+    // out over the machine's cores. Each pixel is its own calculation, so
+    // the picture is the same however many threads draw it.
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |count| count.get())
+        .min(height.max(1));
+    let rows = height.div_ceil(threads).max(1);
+    let stride = width * 4;
+    let source = &source;
+    let grades = &grades;
+    std::thread::scope(|scope| {
+        for (band, chunk) in out.pixels_mut().chunks_mut(rows * stride).enumerate() {
+            let first = band * rows;
+            scope.spawn(move || {
+                for (offset, row) in chunk.chunks_mut(stride).enumerate() {
+                    let y = first + offset;
+                    let v = (y as f32 + 0.5) / height as f32;
+                    for x in 0..width {
+                        let at = x * 4;
+                        let uv = [(x as f32 + 0.5) / width as f32, v];
+                        let mut rgb = [
+                            linear(f32::from(source.pixels[y * stride + at])),
+                            linear(f32::from(source.pixels[y * stride + at + 1])),
+                            linear(f32::from(source.pixels[y * stride + at + 2])),
+                        ];
+                        for grade in &grades.0 {
+                            rgb = grade.apply(rgb, uv, source);
+                        }
+                        row[at] = encode_channel(rgb[0]);
+                        row[at + 1] = encode_channel(rgb[1]);
+                        row[at + 2] = encode_channel(rgb[2]);
+                    }
+                }
+            });
         }
-    }
+    });
     out
 }
 
