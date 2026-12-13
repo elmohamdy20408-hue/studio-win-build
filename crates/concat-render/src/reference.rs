@@ -39,6 +39,12 @@ impl Compositor for CpuCompositor {
         to: &Frame,
         pass: &TransitionPass,
     ) -> Option<Frame> {
+        // A package with a native twin is drawn here, pixel for pixel as
+        // its shader draws it; the rest fall back to the shape the package
+        // declares for a compositor that runs no shaders.
+        if let Some(combined) = crate::cpu_transition::combine(from, to, pass) {
+            return Some(combined);
+        }
         let xfade = pass.xfade.as_deref()?;
         crate::transitions::combine(from, to, xfade, pass.progress)
     }

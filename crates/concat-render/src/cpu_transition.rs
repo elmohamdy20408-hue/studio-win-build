@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The bundled transitions, drawn natively.
+//!
+//! A cut on a machine with no usable graphics device still has to move
+//! from one picture to the next: each package below is re-drawn here from
+//! the formula its shader uses, in light, so the frame matches the one a
+//! device would have drawn. A package without a native twin declines, and
+//! the export refuses it by name rather than guessing.
+use crate::reference::{encode_channel, linear};
+use concat_core::frame::Frame;
+use concat_core::TransitionPass;
+
+/// Whether a transition has a native twin here, which is what the CPU
+/// export and preview allow a timeline to carry.
+pub fn cpu_transition_supported(id: &str) -> bool {
+    matches!(
+        id,
+        "concat.dissolve"
+            | "concat.fade-black"
+            | "concat.fade-white"
+            | "concat.push"
+            | "concat.slide"
+            | "concat.linear-wipe"
+            | "concat.zoom-transition"
+    )
+}
+
+/// `from` and `to` combined as the package's shader would combine them.
+pub(crate) fn combine(from: &Frame, to: &Frame, pass: &TransitionPass) -> Option<Frame> {
+    if !cpu_transition_supported(&pass.package) {
+        return None;
+    }
+    if from.width() != to.width()
+        || from.height() != to.height()
+        || from.depth() != concat_core::frame::Depth::Eight
+        || to.depth() != concat_core::frame::Depth::Eight
+    {
+        return None;
+    }
+    let width = from.width() as usize;
+    let height = from.height() as usize;
+    let mut out = from.clone();
+    let sources = (Picture::of(from), Picture::of(to));
+    let progress = pass.progress.clamp(0.0, 1.0);
+    let params = |slot: usize| scalar(pass, slot);
+    let target = out.pixels_mut();
+    for y in 0..height {
+        let v = (y as f32 + 0.5) / height as f32;
+        for x in 0..width {
+            let uv = [(x as f32 + 0.5) / width as f32, v];
+            let colour = mix_at(&sources, uv, progress, &pass.package, &params);
+            let at = (y * width + x) * 4;
+            target[at] = encode_channel(colour[0]);
+            target[at + 1] = encode_channel(colour[1]);
+            target[at + 2] = encode_channel(colour[2]);
+        }
+    }
+    Some(out)
+}
+
+type Rgb = [f32; 3];
+
+/// One picture as its shader reads it: light, straight, sampled where a
+/// fraction of the picture lands, mixed between the four pixels it lies
+/// among as the device's sampler mixes them, and held at the edges.
+struct Picture<'a> {
+    pixels: &'a [u8],
+    width: usize,
+    height: usize,
+}
+
+impl<'a> Picture<'a> {
+    fn of(frame: &'a Frame) -> Self {
+        Self {
+            pixels: frame.pixels(),
+            width: frame.width() as usize,
+            height: frame.height() as usize,
+        }
+    }
+
+    fn at(&self, uv: [f32; 2]) -> Rgb {
+        let x = uv[0] * self.width as f32 - 0.5;
+        let y = uv[1] * self.height as f32 - 0.5;
+        let x0 = x.floor();
+        let y0 = y.floor();
+        let fx = x - x0;
+        let fy = y - y0;
+        let read = |px: f32, py: f32| {
+            let px = px.clamp(0.0, self.width as f32 - 1.0) as usize;
+            let py = py.clamp(0.0, self.height as f32 - 1.0) as usize;
+            let at = (py * self.width + px) * 4;
+            [
+                linear(f32::from(self.pixels[at])),
+                linear(f32::from(self.pixels[at + 1])),
+                linear(f32::from(self.pixels[at + 2])),
+            ]
+        };
+        let corners = [
+            read(x0, y0),
+            read(x0 + 1.0, y0),
+            read(x0, y0 + 1.0),
+            read(x0 + 1.0, y0 + 1.0),
+        ];
+        std::array::from_fn(|channel| {
+            let top = corners[0][channel] + (corners[1][channel] - corners[0][channel]) * fx;
+            let bottom = corners[2][channel] + (corners[3][channel] - corners[2][channel]) * fx;
+            top + (bottom - top) * fy
+        })
+    }
+}
+
+/// One parameter of a transition's `Params`, four bytes a slot.
+fn scalar(pass: &TransitionPass, slot: usize) -> f32 {
+    let at = slot * 4;
+    pass.params.get(at..at + 4).map_or(0.0, |bytes| {
+        f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
+    })
+}
+
+fn smoothstep(edge0: f32, edge1: f32, value: f32) -> f32 {
+    let t = ((value - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn to_display(rgb: Rgb) -> Rgb {
+    rgb.map(|channel| channel.signum() * channel.abs().powf(1.0 / 2.4))
+}
+
+fn from_display(rgb: Rgb) -> Rgb {
+    rgb.map(|channel| channel.signum() * channel.abs().powf(2.4))
+}
+
+fn mix(a: Rgb, b: Rgb, amount: f32) -> Rgb {
+    std::array::from_fn(|channel| a[channel] + (b[channel] - a[channel]) * amount)
+}
+
+/// The package's colour at `uv`: `sources` is the outgoing and incoming
+/// picture, and `params` reads the pass's knobs.
+fn mix_at(
+    sources: &(Picture<'_>, Picture<'_>),
+    uv: [f32; 2],
+    progress: f32,
+    package: &str,
+    params: &dyn Fn(usize) -> f32,
+) -> Rgb {
+    let (from, to) = sources;
+    match package {
+        "concat.dissolve" => mix(from.at(uv), to.at(uv), progress),
+        "concat.fade-black" => {
+            let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
+            let dark = 1.0 - (progress * 2.0 - 1.0).abs();
+            from_display(to_display(base).map(|channel| channel * (1.0 - dark)))
+        }
+        "concat.fade-white" => {
+            let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
+            let light = 1.0 - (progress * 2.0 - 1.0).abs();
+            from_display(mix(to_display(base), [1.0; 3], light))
+        }
+        "concat.push" => {
+            let p = smoothstep(0.0, 1.0, progress);
+            let direction = params(0);
+            let axis = if direction < 0.5 {
+                [1.0, 0.0]
+            } else if direction < 1.5 {
+                [-1.0, 0.0]
+            } else if direction < 2.5 {
+                [0.0, 1.0]
+            } else {
+                [0.0, -1.0]
+            };
+            let incoming = [uv[0] - axis[0] * (1.0 - p), uv[1] - axis[1] * (1.0 - p)];
+            if (0.0..=1.0).contains(&incoming[0]) && (0.0..=1.0).contains(&incoming[1]) {
+                return to.at(incoming);
+            }
+            from.at([uv[0] + axis[0] * p, uv[1] + axis[1] * p])
+        }
+        "concat.slide" => {
+            let p = smoothstep(0.0, 1.0, progress);
+            let direction = params(0);
+            let offset = if direction < 0.5 {
+                [-(1.0 - p), 0.0]
+            } else if direction < 1.5 {
+                [1.0 - p, 0.0]
+            } else if direction < 2.5 {
+                [0.0, -(1.0 - p)]
+            } else {
+                [0.0, 1.0 - p]
+            };
+            let coord = [uv[0] - offset[0], uv[1] - offset[1]];
+            if !(0.0..=1.0).contains(&coord[0]) || !(0.0..=1.0).contains(&coord[1]) {
+                return from.at(uv);
+            }
+            to.at(coord)
+        }
+        "concat.linear-wipe" => {
+            let p = smoothstep(0.0, 1.0, progress);
+            let direction = params(0);
+            let coord = if direction < 0.5 {
+                uv[0]
+            } else if direction < 1.5 {
+                1.0 - uv[0]
+            } else if direction < 2.5 {
+                1.0 - uv[1]
+            } else {
+                uv[1]
+            };
+            let soft = (params(1) * 0.003).max(0.001);
+            let m = smoothstep(p - soft, p + soft, coord);
+            mix(to.at(uv), from.at(uv), m)
+        }
+        "concat.zoom-transition" => {
+            let p = smoothstep(0.0, 1.0, progress);
+            let (out_scale, in_scale) = if params(0) < 0.5 {
+                (1.0 + p * 1.6, 1.6 - p * 1.6)
+            } else {
+                (1.0 - p * 0.6, 0.4 + p * 0.6)
+            };
+            let zoom = |uv: [f32; 2], amount: f32| {
+                [
+                    (uv[0] - 0.5) / amount.max(0.0001) + 0.5,
+                    (uv[1] - 0.5) / amount.max(0.0001) + 0.5,
+                ]
+            };
+            mix(from.at(zoom(uv, out_scale)), to.at(zoom(uv, in_scale)), p)
+        }
+        _ => from.at(uv),
+    }
+}
