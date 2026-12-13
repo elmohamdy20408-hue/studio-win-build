@@ -2,9 +2,9 @@
 //! The bundled SDR colour controls, drawn natively.
 //!
 //! A machine whose graphics device the self-test turned down still grades:
-//! each package below is re-drawn here, pixel for pixel, from the same
-//! formulas its shader uses and in the same space, so a frame drawn without
-//! a device matches the one drawn with it. Nothing else is interpreted - an
+//! each package below is re-drawn here from the same formulas its shader
+//! uses, in the same space and the same order, so a frame drawn without a
+//! device matches the one drawn with it. Nothing else is interpreted - an
 //! arbitrary WGSL package, a look-up table, a multi-stage shader - and a
 //! package without a native twin is refused by the export and the preview
 //! rather than drawn ungraded.
@@ -17,7 +17,14 @@ use concat_core::ShaderPass;
 pub fn cpu_grade_supported(id: &str) -> bool {
     matches!(
         id,
-        "concat.exposure" | "concat.contrast" | "concat.saturation" | "concat.white-balance"
+        "concat.exposure"
+            | "concat.contrast"
+            | "concat.saturation"
+            | "concat.white-balance"
+            | "concat.vibrance"
+            | "concat.color-wheels"
+            | "concat.curves"
+            | "concat.adjust"
     )
 }
 
@@ -28,18 +35,26 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
     let mut out = picture.clone();
     let width = picture.width() as usize;
     let height = picture.height() as usize;
-    let source = picture.pixels();
+    let source = Picture {
+        pixels: picture.pixels(),
+        width,
+        height,
+    };
     let target = out.pixels_mut();
     for y in 0..height {
         for x in 0..width {
             let at = (y * width + x) * 4;
+            let uv = [
+                (x as f32 + 0.5) / width as f32,
+                (y as f32 + 0.5) / height as f32,
+            ];
             let mut rgb = [
-                linear(f32::from(source[at])),
-                linear(f32::from(source[at + 1])),
-                linear(f32::from(source[at + 2])),
+                linear(f32::from(source.pixels[at])),
+                linear(f32::from(source.pixels[at + 1])),
+                linear(f32::from(source.pixels[at + 2])),
             ];
             for grade in &grades.0 {
-                rgb = grade.apply(rgb);
+                rgb = grade.apply(rgb, uv, &source);
             }
             target[at] = encode_channel(rgb[0]);
             target[at + 1] = encode_channel(rgb[1]);
@@ -49,11 +64,38 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
     out
 }
 
+/// The layer's pixels as its shader reads them: light, by the frame's own
+/// encoding, and the tap a neighbour is taken at.
+struct Picture<'a> {
+    pixels: &'a [u8],
+    width: usize,
+    height: usize,
+}
+
+impl Picture<'_> {
+    /// The picture at `uv`, in light, straight - the shader's `sample`,
+    /// clamped at the edges as its sampler is.
+    fn at(&self, uv: [f32; 2]) -> Rgb {
+        let x = (uv[0] * self.width as f32) as isize;
+        let y = (uv[1] * self.height as f32) as isize;
+        let x = x.clamp(0, self.width as isize - 1) as usize;
+        let y = y.clamp(0, self.height as isize - 1) as usize;
+        let at = (y * self.width + x) * 4;
+        [
+            linear(f32::from(self.pixels[at])),
+            linear(f32::from(self.pixels[at + 1])),
+            linear(f32::from(self.pixels[at + 2])),
+        ]
+    }
+}
+
 type Rgb = [f32; 3];
 /// A matrix in the order the shaders write it: one array a column.
 type Mat = [Rgb; 3];
+/// A curve knob: its points as the shader's `Params` carries them, each
+/// `[x, y, slope, count]`.
+type Curve = [[f32; 4]; 8];
 
-#[derive(Clone, Copy)]
 struct Grade {
     op: Operation,
     /// How much of the result to keep over the picture as it came, `0..=1`:
@@ -61,12 +103,49 @@ struct Grade {
     strength: f32,
 }
 
-#[derive(Clone, Copy)]
 enum Operation {
     Exposure(f32),
     Contrast(f32),
     Saturation(f32),
     Balance(Mat),
+    Vibrance(f32),
+    Wheels {
+        lift: Rgb,
+        gamma: Rgb,
+        gain: Rgb,
+    },
+    Curves {
+        bright: Curve,
+        red: Curve,
+        green: Curve,
+        blue: Curve,
+    },
+    /// The manual colour panel: every knob of it, in the order a colourist
+    /// works, as its own shader runs them.
+    Adjust(Box<Panel>),
+}
+
+/// The Adjust panel's knobs, read out of the pass's own uniform.
+struct Panel {
+    exposure: f32,
+    brightness: f32,
+    contrast: f32,
+    saturation: f32,
+    balance: Mat,
+    shadows: f32,
+    highlights: f32,
+    whites: f32,
+    blacks: f32,
+    sharpen: f32,
+    vignette: f32,
+    fade: f32,
+    lift: Rgb,
+    gamma: Rgb,
+    gain: Rgb,
+    bright: Curve,
+    red: Curve,
+    green: Curve,
+    blue: Curve,
 }
 
 struct Grades(Vec<Grade>);
@@ -81,19 +160,56 @@ impl Grades {
                 if pass.lut.is_some() || !pass.stages.is_empty() {
                     return None;
                 }
-                let read = |index: usize| scalar(pass, index);
                 let op = match pass.package.as_str() {
-                    "concat.exposure" => Operation::Exposure(read(0).exp2()),
-                    "concat.contrast" => Operation::Contrast(1.0 + read(0) / 100.0),
+                    "concat.exposure" => Operation::Exposure(scalar(pass, 0).exp2()),
+                    "concat.contrast" => Operation::Contrast(1.0 + scalar(pass, 0) / 100.0),
                     "concat.saturation" => {
-                        let amount = read(0) / 100.0;
+                        let amount = scalar(pass, 0) / 100.0;
                         Operation::Saturation(if amount > 0.0 {
                             1.0 + 2.0 * amount
                         } else {
                             (1.0 + amount) * (1.0 + amount)
                         })
                     }
-                    "concat.white-balance" => Operation::Balance(balance(read(0), read(1))),
+                    "concat.white-balance" => {
+                        Operation::Balance(balance(scalar(pass, 0), scalar(pass, 1)))
+                    }
+                    "concat.vibrance" => Operation::Vibrance(scalar(pass, 0)),
+                    "concat.color-wheels" => Operation::Wheels {
+                        lift: wheel(pass, 0),
+                        gamma: wheel(pass, 4),
+                        gain: wheel(pass, 8),
+                    },
+                    "concat.curves" => Operation::Curves {
+                        bright: curve(pass, 0),
+                        red: curve(pass, 32),
+                        green: curve(pass, 64),
+                        blue: curve(pass, 96),
+                    },
+                    "concat.adjust" => Operation::Adjust(Box::new(Panel {
+                        exposure: scalar(pass, 0).clamp(-3.0, 3.0),
+                        brightness: scalar(pass, 1).clamp(-100.0, 100.0),
+                        contrast: scalar(pass, 2).clamp(-100.0, 100.0),
+                        saturation: scalar(pass, 3).clamp(-100.0, 100.0),
+                        balance: balance(
+                            scalar(pass, 4).clamp(2000.0, 11000.0),
+                            scalar(pass, 5).clamp(-100.0, 100.0),
+                        ),
+                        shadows: scalar(pass, 6).clamp(-100.0, 100.0),
+                        highlights: scalar(pass, 7).clamp(-100.0, 100.0),
+                        whites: scalar(pass, 8).clamp(-100.0, 100.0),
+                        blacks: scalar(pass, 9).clamp(-100.0, 100.0),
+                        sharpen: scalar(pass, 10).clamp(0.0, 100.0),
+                        vignette: scalar(pass, 11).clamp(0.0, 100.0),
+                        fade: scalar(pass, 12).clamp(0.0, 100.0),
+                        lift: wheel(pass, 16),
+                        gamma: wheel(pass, 20),
+                        gain: wheel(pass, 24),
+                        bright: curve(pass, 28),
+                        red: curve(pass, 60),
+                        green: curve(pass, 92),
+                        blue: curve(pass, 124),
+                    })),
                     _ => return None,
                 };
                 Some(Grade {
@@ -109,24 +225,40 @@ impl Grades {
 impl Grade {
     /// The package's colour for `rgb`, mixed over the picture as it came by
     /// the strength, in light - the shader's `held(mix(base, treated, ...))`.
-    fn apply(&self, rgb: Rgb) -> Rgb {
-        let treated = match self.op {
+    fn apply(&self, rgb: Rgb, uv: [f32; 2], picture: &Picture<'_>) -> Rgb {
+        let treated = match &self.op {
             Operation::Exposure(scale) => rgb.map(|channel| channel * scale),
-            Operation::Contrast(amount) => rgb.map(|channel| {
-                if channel > 0.0 {
-                    0.18 * (channel.max(1e-10) / 0.18).powf(amount)
-                } else {
-                    channel
-                }
-            }),
+            Operation::Contrast(amount) => contrast(rgb, *amount),
             Operation::Saturation(amount) => {
                 // The shader grades the display encoding, then comes back.
-                let display = to_display(rgb);
-                let grey = luma(display);
-                let graded = display.map(|channel| grey * (1.0 - amount) + channel * amount);
-                from_display(graded)
+                from_display(saturation(to_display(rgb), *amount))
             }
-            Operation::Balance(adapt) => mul(adapt, rgb),
+            Operation::Balance(adapt) => mul(*adapt, rgb),
+            Operation::Vibrance(amount) => {
+                let display = to_display(rgb);
+                let boosted = vibrance(display, *amount);
+                let mixed: Rgb = std::array::from_fn(|channel| {
+                    let mask = skin_mask(display) * 0.6;
+                    boosted[channel] + (display[channel] - boosted[channel]) * mask
+                });
+                from_display(mixed)
+            }
+            Operation::Wheels { lift, gamma, gain } => {
+                from_display(grade_wheels(to_display(rgb), *lift, *gamma, *gain))
+            }
+            Operation::Curves {
+                bright,
+                red,
+                green,
+                blue,
+            } => from_display(grade_curves(
+                to_display(rgb),
+                *bright,
+                *red,
+                *green,
+                *blue,
+            )),
+            Operation::Adjust(panel) => panel.apply(rgb, uv, picture),
         };
         std::array::from_fn(|channel| {
             let mixed = rgb[channel] + (treated[channel] - rgb[channel]) * self.strength;
@@ -135,14 +267,96 @@ impl Grade {
     }
 }
 
+impl Panel {
+    /// The panel's colour for `rgb`, in light - the order its shader runs
+    /// the knobs in: exposure and balance in light, then tone, then the
+    /// edge and the frame.
+    fn apply(&self, rgb: Rgb, uv: [f32; 2], picture: &Picture<'_>) -> Rgb {
+        let mut c = rgb.map(|channel| channel * self.exposure.exp2());
+        c = from_display(lifted(
+            to_display(c),
+            self.brightness / 100.0 * 0.5,
+        ));
+        c = mul(self.balance, c);
+        c = contrast(c, 1.0 + self.contrast / 100.0);
+        let mut d = to_display(c);
+        let amount = self.saturation / 100.0;
+        d = saturation(
+            d,
+            if amount > 0.0 {
+                1.0 + 2.0 * amount
+            } else {
+                (1.0 + amount) * (1.0 + amount)
+            },
+        );
+        let level = luma(d.map(|channel| channel.clamp(0.0, 1.0)));
+        let low = (1.0 - smoothstep(0.0, 0.5, level)) * self.shadows / 100.0 * 0.18;
+        let high = smoothstep(0.5, 1.0, level) * self.highlights / 100.0 * 0.18;
+        let black = (1.0 - smoothstep(0.0, 0.25, level)) * self.blacks / 100.0 * 0.1;
+        let white = smoothstep(0.75, 1.0, level) * self.whites / 100.0 * 0.1;
+        d = lifted(d, low + high + black + white);
+        let matte = self.fade / 100.0 * 0.25;
+        let below = d.map(|channel| channel.min(1.0));
+        d = std::array::from_fn(|channel| {
+            below[channel] * (1.0 - matte) + matte + (d[channel] - below[channel])
+        });
+        d = grade_wheels(d, self.lift, self.gamma, self.gain);
+        d = grade_curves(d, self.bright, self.red, self.green, self.blue);
+        if self.sharpen > 0.0 {
+            let texel = [
+                1.0 / picture.width as f32,
+                1.0 / picture.height as f32,
+            ];
+            let mut blur = [0.0f32; 3];
+            for y in -1..=1 {
+                for x in -1..=1 {
+                    let tap = picture.at([
+                        uv[0] + x as f32 * texel[0],
+                        uv[1] + y as f32 * texel[1],
+                    ]);
+                    let tap = to_display(tap);
+                    for channel in 0..3 {
+                        blur[channel] += tap[channel];
+                    }
+                }
+            }
+            let original = to_display(rgb);
+            d = std::array::from_fn(|channel| {
+                d[channel]
+                    + (original[channel] - blur[channel] / 9.0) * self.sharpen / 100.0 * 2.0
+            });
+        }
+        let mut c = from_display(d);
+        if self.vignette > 0.0 {
+            let reach = ((uv[0] - 0.5) * 2.0).hypot((uv[1] - 0.5) * 2.0);
+            let amount = self.vignette / 100.0;
+            let fall = smoothstep(1.4 - amount * 0.9, 1.6 - amount * 0.3, reach);
+            let kept = (1.0 - fall * (0.4 + 0.6 * amount)).powf(2.4);
+            c = c.map(|channel| channel * kept);
+        }
+        c
+    }
+}
+
 /// One parameter of a pass, by the slot the shader's `Params` declares it
-/// in: every package here holds its knobs as plain floats, one after the
-/// other from the struct's first byte.
-fn scalar(pass: &ShaderPass, index: usize) -> f32 {
-    let at = index * 4;
-    pass.params
-        .get(at..at + 4)
-        .map_or(0.0, |bytes| f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+/// in, four bytes each.
+fn scalar(pass: &ShaderPass, slot: usize) -> f32 {
+    let at = slot * 4;
+    pass.params.get(at..at + 4).map_or(0.0, |bytes| {
+        f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
+    })
+}
+
+/// A wheel knob - its puck in x and y, its master in z - at `slot`.
+fn wheel(pass: &ShaderPass, slot: usize) -> Rgb {
+    [scalar(pass, slot), scalar(pass, slot + 1), scalar(pass, slot + 2)]
+}
+
+/// A curve knob at `slot`: eight points of four numbers, sixteen bytes each.
+fn curve(pass: &ShaderPass, slot: usize) -> Curve {
+    std::array::from_fn(|point| {
+        std::array::from_fn(|field| scalar(pass, slot + point * 4 + field))
+    })
 }
 
 fn luma(rgb: Rgb) -> f32 {
@@ -163,6 +377,199 @@ fn to_display(rgb: Rgb) -> Rgb {
 
 fn from_display(rgb: Rgb) -> Rgb {
     rgb.map(|channel| channel.signum() * channel.abs().powf(2.4))
+}
+
+/// `by` added to a display-encoded colour, as far down as black and no
+/// further: a channel that is lit is not taken below nothing.
+fn lifted(encoded: Rgb, by: f32) -> Rgb {
+    encoded.map(|channel| {
+        let moved = channel + by;
+        if channel >= 0.0 {
+            moved.max(0.0)
+        } else {
+            moved
+        }
+    })
+}
+
+/// Contrast about middle grey, in stops: 1 as shot, 0 flat grey.
+fn contrast(rgb: Rgb, amount: f32) -> Rgb {
+    rgb.map(|channel| {
+        if channel > 0.0 {
+            (0.18 * (channel.max(1e-10) / 0.18).powf(amount)).min(65504.0)
+        } else {
+            channel
+        }
+    })
+}
+
+/// Saturation about luminance: 1 as shot, 0 grey, above 1 richer.
+fn saturation(rgb: Rgb, amount: f32) -> Rgb {
+    let grey = luma(rgb);
+    rgb.map(|channel| grey + (channel - grey) * amount)
+}
+
+/// Vibrance: the muted colours saturated more than the vivid ones.
+fn vibrance(rgb: Rgb, amount: f32) -> Rgb {
+    let most = rgb[0].max(rgb[1]).max(rgb[2]);
+    let least = rgb[0].min(rgb[1]).min(rgb[2]);
+    saturation(rgb, 1.0 + amount * (1.0 - (most - least)).max(0.0))
+}
+
+fn smoothstep(edge0: f32, edge1: f32, value: f32) -> f32 {
+    let span = edge1 - edge0;
+    let t = if span == 0.0 {
+        if value < edge0 { 0.0 } else { 1.0 }
+    } else {
+        ((value - edge0) / span).clamp(0.0, 1.0)
+    };
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn chroma_of(rgb: Rgb) -> f32 {
+    rgb[0].max(rgb[1]).max(rgb[2]) - rgb[0].min(rgb[1]).min(rgb[2])
+}
+
+/// Hue in degrees, 0..360; 0 for a grey.
+fn hue_of(rgb: Rgb) -> f32 {
+    let most = rgb[0].max(rgb[1]).max(rgb[2]);
+    let least = rgb[0].min(rgb[1]).min(rgb[2]);
+    let delta = most - least;
+    if delta < 0.0001 {
+        return 0.0;
+    }
+    let turn = if most == rgb[0] {
+        (rgb[1] - rgb[2]) / delta
+    } else if most == rgb[1] {
+        2.0 + (rgb[2] - rgb[0]) / delta
+    } else {
+        4.0 + (rgb[0] - rgb[1]) / delta
+    };
+    let degrees = turn * 60.0;
+    if degrees < 0.0 {
+        degrees + 360.0
+    } else {
+        degrees
+    }
+}
+
+/// How much a pixel belongs to the hues within `width` degrees of
+/// `centre`, weighted by chroma so a grey belongs to no band.
+fn hue_mask(rgb: Rgb, centre: f32, width: f32) -> f32 {
+    let turned = fract((hue_of(rgb) - centre) / 360.0 + 0.5) * 360.0 - 180.0;
+    let distance = turned.abs();
+    (1.0 - smoothstep(width * 0.5, width, distance)) * smoothstep(0.0, 0.25, chroma_of(rgb))
+}
+
+/// The weight of skin: the orange band, a warm tan to a pale cheek.
+fn skin_mask(rgb: Rgb) -> f32 {
+    hue_mask(rgb, 25.0, 40.0)
+}
+
+fn fract(value: f32) -> f32 {
+    value - value.floor()
+}
+
+/// A wheel's puck as the colour it pushes towards: the hue at its angle,
+/// as far from grey as the puck is from the middle, with no brightness of
+/// its own.
+fn wheel_hue(wheel: Rgb) -> Rgb {
+    let reach = wheel[0].hypot(wheel[1]).min(1.0);
+    if reach < 1e-5 {
+        return [0.0; 3];
+    }
+    let turn = fract(wheel[0].atan2(wheel[1]) / 6.283_185_307_18 + 1.0);
+    let hue: Rgb = std::array::from_fn(|channel| {
+        let offset = [1.0, 2.0 / 3.0, 1.0 / 3.0][channel];
+        ((fract(turn + offset) * 6.0 - 3.0).abs() - 1.0).clamp(0.0, 1.0)
+    });
+    let grey = luma(hue);
+    let chroma = hue.map(|channel| channel - grey);
+    let most = chroma[0].abs().max(chroma[1].abs()).max(chroma[2].abs());
+    chroma.map(|channel| channel / most.max(1e-6) * reach)
+}
+
+/// Lift, gamma and gain from three wheel knobs, on a display level.
+fn grade_wheels(level: Rgb, lift: Rgb, gamma: Rgb, gain: Rgb) -> Rgb {
+    let at_rest = |wheel: &Rgb| wheel.iter().all(|value| *value == 0.0);
+    if at_rest(&lift) && at_rest(&gamma) && at_rest(&gain) {
+        return level;
+    }
+    let black = wheel_hue(lift).map(|channel| channel * 0.25 + lift[2] * 0.5);
+    let bend = wheel_hue(gamma).map(|channel| channel * 0.5 + gamma[2]);
+    let scale = wheel_hue(gain).map(|channel| channel * 0.5 + gain[2]);
+    let below = level.map(|channel| channel.min(1.0));
+    let mut graded: Rgb =
+        std::array::from_fn(|channel| below[channel] + black[channel] * (1.0 - below[channel]));
+    if bend.iter().any(|value| *value != 0.0) {
+        graded = std::array::from_fn(|channel| {
+            graded[channel].signum() * graded[channel].abs().powf((-bend[channel]).exp2())
+        });
+    }
+    std::array::from_fn(|channel| {
+        (graded[channel] + (level[channel] - below[channel])) * scale[channel].exp2()
+    })
+}
+
+/// A curve knob at `level`: the curve through its points between black and
+/// white, flat before its first point and after its last, and a level past
+/// either end carried on past it by as much.
+fn curve_at(curve: Curve, level: f32) -> f32 {
+    let inside = level.clamp(0.0, 1.0);
+    let count = (curve[0][3] as i32).clamp(2, 8);
+    let mut index = 0usize;
+    for k in 1..7 {
+        if k < count - 1 && inside >= curve[k][0] {
+            index = k;
+        }
+    }
+    let a = curve[index];
+    let b = curve[index + 1];
+    let y = if inside <= curve[0][0] {
+        curve[0][1]
+    } else if inside >= curve[count as usize - 1][0] {
+        curve[count as usize - 1][1]
+    } else {
+        let h = (b[0] - a[0]).max(1e-6);
+        let s = (inside - a[0]) / h;
+        let s2 = s * s;
+        let s3 = s2 * s;
+        (2.0 * s3 - 3.0 * s2 + 1.0) * a[1]
+            + (s3 - 2.0 * s2 + s) * h * a[2]
+            + (3.0 * s2 - 2.0 * s3) * b[1]
+            + (s3 - s2) * h * b[2]
+    };
+    y + (level - inside)
+}
+
+/// Whether a curve knob is the line from black to white.
+fn curve_is_straight(curve: Curve) -> bool {
+    curve[0][3] < 2.5 && curve[0][0] == 0.0 && curve[0][1] == 0.0 && curve[1][0] == 1.0 && curve[1][1] == 1.0
+}
+
+/// Curves on a display level: the luma curve first - the level's luminance
+/// moved along it and its colour scaled with it - then each channel along
+/// its own.
+fn grade_curves(level: Rgb, bright: Curve, red: Curve, green: Curve, blue: Curve) -> Rgb {
+    if curve_is_straight(bright)
+        && curve_is_straight(red)
+        && curve_is_straight(green)
+        && curve_is_straight(blue)
+    {
+        return level;
+    }
+    let grey = luma(level);
+    let moved = curve_at(bright, grey);
+    let scaled: Rgb = if grey.abs() > 1e-4 {
+        level.map(|channel| channel * (moved / grey))
+    } else {
+        level.map(|channel| channel + (moved - grey))
+    };
+    [
+        curve_at(red, scaled[0]),
+        curve_at(green, scaled[1]),
+        curve_at(blue, scaled[2]),
+    ]
 }
 
 /// Where a black body at `kelvin` sits in CIE 1960's (u, v): Kim et al.'s
@@ -234,8 +641,12 @@ fn balance(kelvin: f32, tint: f32) -> Mat {
     let requested = white_cones(kelvin, tint);
     let reference = white_cones(6500.0, 0.0);
     let gains: Rgb = std::array::from_fn(|channel| requested[channel] / reference[channel]);
-    // Each column of the cone matrix scaled by its gain, then out of cones.
-    let adapted = CONES.map(|column| mul(FROM_CONES, std::array::from_fn(|row| column[row] * gains[row])));
+    let adapted = CONES.map(|column| {
+        mul(
+            FROM_CONES,
+            std::array::from_fn(|row| column[row] * gains[row]),
+        )
+    });
     let normal = luma(mul(adapted, [1.0; 3]));
     adapted.map(|column| column.map(|value| value / normal))
 }

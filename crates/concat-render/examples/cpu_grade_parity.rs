@@ -41,11 +41,83 @@ fn main() {
     }
     let source = Arc::new(picture);
 
-    let cases: [(&str, Vec<(&str, f64)>); 4] = [
+    // The panel's uniform, read the way the native twin reads it: the
+    // defaults have to be at the slots the shader's `Params` puts them in,
+    // or every number below would be measuring the wrong knob.
+    let adjust = catalogue.get("concat.adjust").expect("the panel");
+    let default = adjust.pass(&BTreeMap::new(), None).expect("the panel's pass");
+    let float = |slot: usize| {
+        let at = slot * 4;
+        f32::from_le_bytes([
+            default.params[at],
+            default.params[at + 1],
+            default.params[at + 2],
+            default.params[at + 3],
+        ])
+    };
+    assert_eq!((float(4), float(5)), (6500.0, 0.0), "temperature and tint");
+    assert_eq!((float(16), float(20), float(24)), (0.0, 0.0, 0.0), "the wheels");
+    assert_eq!(float(28 + 3), 2.0, "a straight curve's point count");
+    assert_eq!((float(28), float(29), float(32), float(33)), (0.0, 0.0, 1.0, 1.0), "its ends");
+    println!("LAYOUT adjust: temperature, tint, wheels and curves at their slots");
+
+    let cases: [(&str, Vec<(&str, f64)>); 8] = [
         ("concat.exposure", vec![("stops", 1.25)]),
         ("concat.contrast", vec![("amount", 62.0)]),
         ("concat.saturation", vec![("amount", 55.0)]),
         ("concat.white-balance", vec![("temperature", 3200.0), ("tint", 14.0)]),
+        ("concat.vibrance", vec![("amount", 1.6)]),
+        (
+            "concat.color-wheels",
+            vec![
+                ("lift.x", 0.4),
+                ("lift.y", -0.3),
+                ("lift.m", 0.2),
+                ("gamma.m", 0.3),
+                ("gain.x", -0.2),
+                ("gain.m", -0.25),
+            ],
+        ),
+        (
+            "concat.curves",
+            vec![
+                ("luma.0.x", 0.0),
+                ("luma.0.y", 0.0),
+                ("luma.1.x", 0.5),
+                ("luma.1.y", 0.62),
+                ("luma.2.x", 1.0),
+                ("luma.2.y", 1.0),
+                ("red.0.x", 0.0),
+                ("red.0.y", 0.02),
+                ("red.1.x", 1.0),
+                ("red.1.y", 0.96),
+            ],
+        ),
+        (
+            "concat.adjust",
+            vec![
+                ("exposure", 0.8),
+                ("contrast", 35.0),
+                ("saturation", 30.0),
+                ("temperature", 5200.0),
+                ("tint", -10.0),
+                ("shadows", 20.0),
+                ("highlights", -25.0),
+                ("whites", 10.0),
+                ("blacks", -8.0),
+                ("fade", 15.0),
+                ("sharpen", 40.0),
+                ("vignette", 30.0),
+                ("gain.x", 0.2),
+                ("gain.m", -0.15),
+                ("luma.0.x", 0.0),
+                ("luma.0.y", 0.0),
+                ("luma.1.x", 0.5),
+                ("luma.1.y", 0.56),
+                ("luma.2.x", 1.0),
+                ("luma.2.y", 1.0),
+            ],
+        ),
     ];
     let mut failures = 0;
     for (id, changed) in cases {
