@@ -36,6 +36,8 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.glow"
             | "concat.edge-glow"
             | "concat.corona"
+            | "concat.lens-flare"
+            | "concat.halation"
     )
 }
 
@@ -47,6 +49,7 @@ pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
     }
     Spread::new(pass).is_some()
         || Spiral::new(pass).is_some()
+        || Halo::new(pass).is_some()
         || (pass.stages.is_empty() && cpu_grade_supported(&pass.package))
 }
 
@@ -70,6 +73,10 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
         }
         if let Some(spiral) = Spiral::new(pass) {
             out = spiral.apply(&out);
+            continue;
+        }
+        if let Some(halo) = Halo::new(pass) {
+            out = halo.apply(&out);
             continue;
         }
         if !pass.stages.is_empty() {
@@ -341,6 +348,200 @@ impl Spread {
                         pixel[at + 3] = (own_alpha * 255.0).round().clamp(0.0, 255.0) as u8;
                     }
                 }
+            }
+        }
+        out
+    }
+}
+
+/// A package whose blur widens towards the frame's edges: halation's halo
+/// is drawn through the same two passes as the gaussian, but its sigma is a
+/// share of the picture read through the distance from the centre, so the
+/// corners gather a wider halo than the middle.
+struct Halo {
+    threshold: f32,
+    radius: f32,
+    amount: f32,
+    tint: f32,
+}
+
+impl Halo {
+    fn new(pass: &ShaderPass) -> Option<Self> {
+        match pass.package.as_str() {
+            "concat.halation" => Some(Self {
+                threshold: scalar(pass, 0),
+                radius: scalar(pass, 1),
+                amount: scalar(pass, 2),
+                tint: scalar(pass, 3),
+            }),
+            _ => None,
+        }
+    }
+
+    fn apply(&self, picture: &Frame) -> Frame {
+        const TAU: f32 = std::f32::consts::TAU;
+        let width = picture.width() as usize;
+        let height = picture.height() as usize;
+        let source = Picture {
+            pixels: picture.pixels(),
+            width,
+            height,
+        };
+        let threshold = self.threshold / 100.0;
+
+        // The picture's own light where it is bright, premultiplied by its
+        // alpha so a clear pixel adds none; the colour is kept, and the
+        // halo takes its hue in the last pass.
+        let gate = |at: [f32; 2]| -> [f32; 4] {
+            let premultiplied = source.premultiplied(at);
+            let alpha = premultiplied[3].max(0.0);
+            let light = [
+                premultiplied[0] / alpha.max(1e-6),
+                premultiplied[1] / alpha.max(1e-6),
+                premultiplied[2] / alpha.max(1e-6),
+            ];
+            let display = to_display(light.map(|channel| channel.max(0.0)));
+            let level = luma_of(display) * alpha;
+            let passed = smoothstep(threshold, (threshold + 0.25).min(1.0), level);
+            [
+                light[0] * passed * alpha,
+                light[1] * passed * alpha,
+                light[2] * passed * alpha,
+                alpha,
+            ]
+        };
+        let weight = |d: f32, s: f32| (-(d * d) / (2.0 * s * s)).exp();
+
+        let across_width = width.div_ceil(4).max(1);
+        let down_width = width.div_ceil(4).max(1);
+        let down_height = height.div_ceil(4).max(1);
+
+        // across: the gated light weighed along its row, the sigma widening
+        // with the distance from the middle of the frame.
+        let mut across = vec![0.0f32; across_width * height * 4];
+        for row in 0..height {
+            let v = (row as f32 + 0.5) / height as f32;
+            for column in 0..across_width {
+                let u = (column as f32 + 0.5) / across_width as f32;
+                let screen = (((u - 0.5) * 2.0).powi(2) + ((v - 0.5) * 2.0).powi(2)).sqrt();
+                let sigma = self.radius / 100.0 * screen * height as f32 / TAU;
+                let centre = u * width as f32;
+                let mut sum = [0.0f32; 4];
+                let mut total = 0.0f32;
+                if sigma > 0.0 {
+                    let first = (centre - TAU * sigma - 0.5).floor() + 0.5;
+                    let pairs = (TAU * sigma).ceil() as i32 + 1;
+                    for tap in 0..pairs {
+                        let a = first + 2.0 * tap as f32;
+                        let wa = weight(a - centre, sigma);
+                        let wb = weight(a + 1.0 - centre, sigma);
+                        let w = wa + wb;
+                        if w > 0.0 {
+                            let seen = gate([(a + wb / w) / width as f32, v]);
+                            for channel in 0..4 {
+                                sum[channel] += seen[channel] * w;
+                            }
+                            total += w;
+                        }
+                    }
+                }
+                let at = (row * across_width + column) * 4;
+                let gathered = if total <= 0.0 {
+                    gate([u, v])
+                } else {
+                    [
+                        sum[0] / total,
+                        sum[1] / total,
+                        sum[2] / total,
+                        sum[3] / total,
+                    ]
+                };
+                across[at..at + 4].copy_from_slice(&gathered);
+            }
+        }
+
+        // down: the same weighting down the columns of `across`, read back
+        // between its own pixels.
+        let across_picture = Samples {
+            pixels: &across,
+            width: across_width,
+            height,
+        };
+        let mut down = vec![0.0f32; down_width * down_height * 4];
+        for row in 0..down_height {
+            let v = (row as f32 + 0.5) / down_height as f32;
+            for column in 0..down_width {
+                let u = (column as f32 + 0.5) / down_width as f32;
+                let screen =
+                    (((u - 0.5) * 2.0).powi(2) + ((v - 0.5) * 2.0).powi(2)).sqrt();
+                let sigma = self.radius / 100.0 * screen * 2.0;
+                let centre = v * height as f32;
+                let mut sum = [0.0f32; 4];
+                let mut total = 0.0f32;
+                if sigma > 0.0 {
+                    let first = (centre - TAU * sigma - 0.5).floor() + 0.5;
+                    let pairs = (TAU * sigma).ceil() as i32 + 1;
+                    for tap in 0..pairs {
+                        let a = first + 2.0 * tap as f32;
+                        let wa = weight(a - centre, sigma);
+                        let wb = weight(a + 1.0 - centre, sigma);
+                        let w = wa + wb;
+                        if w > 0.0 {
+                            let seen = across_picture.at([u, (a + wb / w) / height as f32]);
+                            for channel in 0..4 {
+                                sum[channel] += seen[channel] * w;
+                            }
+                            total += w;
+                        }
+                    }
+                }
+                let at = (row * down_width + column) * 4;
+                let gathered = if total <= 0.0 {
+                    across_picture.at([u, v])
+                } else {
+                    [
+                        sum[0] / total,
+                        sum[1] / total,
+                        sum[2] / total,
+                        sum[3] / total,
+                    ]
+                };
+                down[at..at + 4].copy_from_slice(&gathered);
+            }
+        }
+
+        // The last pass reads the bloom's luminance and lays the halo's own
+        // colour on with it, judged in the display encoding.
+        let down_picture = Samples {
+            pixels: &down,
+            width: down_width,
+            height: down_height,
+        };
+        let tint = self.tint / 100.0;
+        let colour = [1.0, 0.42 + 0.30 * tint, 0.16 + 0.12 * tint];
+        let mut out = picture.clone();
+        for y in 0..height {
+            let v = (y as f32 + 0.5) / height as f32;
+            for x in 0..width {
+                let u = (x as f32 + 0.5) / width as f32;
+                let bloom = down_picture.at([u, v]);
+                let level = luma_of([bloom[0], bloom[1], bloom[2]]);
+                let own = source.premultiplied([u, v]);
+                let alpha = own[3].clamp(0.0, 1.0);
+                let base = to_display([
+                    own[0] / alpha.max(1e-6),
+                    own[1] / alpha.max(1e-6),
+                    own[2] / alpha.max(1e-6),
+                ]);
+                let light = from_display(std::array::from_fn(|channel| {
+                    base[channel] + colour[channel] * level * (self.amount / 100.0) * 1.6
+                }));
+                let at = (y * width + x) * 4;
+                let pixel = out.pixels_mut();
+                for channel in 0..3 {
+                    pixel[at + channel] = encode_channel(light[channel]);
+                }
+                pixel[at + 3] = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
             }
         }
         out
@@ -689,6 +890,11 @@ enum Operation {
     Emboss(f32, f32),
     Edges(f32, f32),
     EdgeGlow(f32, f32),
+    LensFlare {
+        x: f32,
+        y: f32,
+        power: f32,
+    },
     Aberration(f32),
     Halftone(f32),
     Vignette(f32),
@@ -806,6 +1012,11 @@ impl Grade {
                     "concat.edge-glow" => {
                         Operation::EdgeGlow(scalar(pass, 0), scalar(pass, 1))
                     }
+                    "concat.lens-flare" => Operation::LensFlare {
+                        x: scalar(pass, 0),
+                        y: scalar(pass, 1),
+                        power: scalar(pass, 2),
+                    },
                     "concat.chromatic-aberration" => {
                         Operation::Aberration(scalar(pass, 0))
                     }
@@ -886,6 +1097,27 @@ impl Grade {
                     - luma_of(picture.at([uv[0], uv[1] - step[1]]));
                 let e = ((gx * gx + gy * gy).sqrt() * 4.0).clamp(0.0, 1.0) * amount * 0.01;
                 rgb.map(|channel| channel + channel * e * 2.0 + e * 0.2)
+            }
+            Operation::LensFlare { x, y, power } => {
+                // A bright source, its halo, its streak and its ghost, added
+                // to the picture's own light - no neighbour read, so it is a
+                // point operation like any colour control.
+                let aspect = picture.width as f32 / picture.height as f32;
+                let source = [x * 0.01, y * 0.01];
+                let d = [(uv[0] - source[0]) * aspect, uv[1] - source[1]];
+                let r = (d[0] * d[0] + d[1] * d[1]).sqrt();
+                let core = (-r * r * 90.0).exp();
+                let halo = (-r * 6.0).exp() * 0.25;
+                let streak = (-d[1].abs() * 40.0).exp() * (-d[0].abs() * 2.5).exp() * 0.3;
+                let mirror = [1.0 - source[0], 1.0 - source[1]];
+                let m = [(uv[0] - mirror[0]) * aspect, uv[1] - mirror[1]];
+                let ghost = (-(m[0] * m[0] + m[1] * m[1]) * 500.0).exp() * 0.35;
+                let light = (core + halo + streak + ghost) * power * 0.01;
+                [
+                    rgb[0] + light,
+                    rgb[1] + light * 0.9,
+                    rgb[2] + light * 0.75,
+                ]
             }
             Operation::Halftone(size) => {
                 // Drawn in the display encoding: dots whose area goes as the

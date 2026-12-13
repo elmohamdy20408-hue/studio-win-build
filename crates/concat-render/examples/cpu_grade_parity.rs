@@ -117,6 +117,19 @@ fn main() {
         ("concat.glow", vec![("amount", 45.0)]),
         ("concat.edge-glow", vec![("amount", 50.0), ("width", 3.0)]),
         (
+            "concat.lens-flare",
+            vec![("x", 70.0), ("y", 25.0), ("power", 60.0)],
+        ),
+        (
+            "concat.halation",
+            vec![
+                ("threshold", 60.0),
+                ("radius", 40.0),
+                ("amount", 70.0),
+                ("tint", 0.0),
+            ],
+        ),
+        (
             "concat.corona",
             vec![
                 ("threshold", 60.0),
