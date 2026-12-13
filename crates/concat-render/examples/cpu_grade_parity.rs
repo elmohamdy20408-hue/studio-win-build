@@ -163,6 +163,29 @@ fn main() {
             ],
         ),
         ("concat.posterize", vec![("levels", 5.0)]),
+        ("concat.pixelate", vec![("size", 12.0)]),
+        ("concat.threshold", vec![("level", 45.0)]),
+        ("concat.polaroid", vec![]),
+        ("concat.dreamy", vec![]),
+        ("concat.night", vec![]),
+        ("concat.peach", vec![]),
+        ("concat.digicam", vec![]),
+        ("concat.vhs", vec![]),
+        ("concat.super-8", vec![]),
+        ("concat.midnight", vec![]),
+        ("concat.film", vec![]),
+        ("concat.neon", vec![]),
+        ("concat.pink-fuzz", vec![]),
+        ("concat.soft-light", vec![]),
+        ("concat.daydream", vec![]),
+        ("concat.marquee", vec![]),
+        ("concat.rain", vec![]),
+        ("concat.retro-cartoon", vec![]),
+        ("concat.falling-dust", vec![]),
+        ("concat.fisheye", vec![]),
+        ("concat.spherize", vec![]),
+        ("concat.motion-tile", vec![]),
+        ("concat.radial-blur", vec![]),
         (
             "concat.adjust",
             vec![
@@ -191,10 +214,7 @@ fn main() {
     ];
     // Packages this module refuses by name: measured and printed, but not
     // counted, because the app will not draw them on the CPU at all.
-    let refused: Vec<(&str, Vec<(&str, f64)>)> = vec![
-        ("concat.pixelate", vec![("size", 12.0)]),
-        ("concat.threshold", vec![("level", 45.0)]),
-    ];
+    let refused: Vec<(&str, Vec<(&str, f64)>)> = vec![];
     let mut failures = 0;
     for (id, changed) in cases {
         let package = catalogue.get(id).expect("a bundled colour control");
