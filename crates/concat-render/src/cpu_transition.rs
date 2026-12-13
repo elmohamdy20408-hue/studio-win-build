@@ -33,6 +33,10 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "concat.mirror"
             | "concat.soft-wipe"
             | "concat.shape-wipe"
+            | "concat.mosaic"
+            | "concat.slice"
+            | "concat.spin"
+            | "concat.cross-zoom"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
@@ -132,6 +136,25 @@ impl<'a> Picture<'a> {
             top + (bottom - top) * fy
         })
     }
+}
+
+/// Whether a point lies inside the picture, as the spin asks before it
+/// samples one.
+fn in_bounds(uv: [f32; 2]) -> bool {
+    (0.0..=1.0).contains(&uv[0]) && (0.0..=1.0).contains(&uv[1])
+}
+
+/// Where `uv` was before the picture turned by `angle` and grew by `scale`
+/// about its centre. The turn is taken in pixels, so a wide frame turns
+/// rigidly rather than shearing.
+fn spin_uv(uv: [f32; 2], angle: f32, scale: f32, size: [f32; 2]) -> [f32; 2] {
+    let cx = (uv[0] - 0.5) * size[0];
+    let cy = (uv[1] - 0.5) * size[1];
+    let s = angle.sin();
+    let co = angle.cos();
+    let rx = (cx * co - cy * s) / scale.max(0.0001);
+    let ry = (cx * s + cy * co) / scale.max(0.0001);
+    [rx / size[0] + 0.5, ry / size[1] + 0.5]
 }
 
 /// A parametric heart: r(theta) = sin(theta)*sqrt(|cos theta|)/(sin theta + 1.4),
@@ -354,6 +377,70 @@ fn mix_at(
             let soft = (params(1) * 0.01).max(0.02) * 1.5;
             let m = smoothstep(threshold - soft, threshold + soft, d);
             mix(to.at(uv), from.at(uv), m)
+        }
+        "concat.mosaic" => {
+            // The picture breaks into blocks at the middle of the cut and
+            // comes back together.
+            let k = 1.0 - (progress * 2.0 - 1.0).abs();
+            let n = size[0] + (params(0).max(2.0) - size[0]) * smoothstep(0.0, 1.0, k);
+            let cells = [n, n * size[1] / size[0]];
+            let q = [
+                ((uv[0] * cells[0]).floor() + 0.5) / cells[0],
+                ((uv[1] * cells[1]).floor() + 0.5) / cells[1],
+            ];
+            let at = if k > 0.01 { q } else { uv };
+            mix(from.at(at), to.at(at), smoothstep(0.35, 0.65, progress))
+        }
+        "concat.slice" => {
+            // Columns slide out one after another, the incoming shot
+            // showing through the gap each one leaves.
+            let n = params(0).floor().max(2.0);
+            let i = (uv[0] * n).floor();
+            let delay = i / n * 0.5;
+            let t = ((progress - delay) / 0.5).clamp(0.0, 1.0);
+            let s = smoothstep(0.0, 1.0, t);
+            let even = (i - (i / 2.0).floor() * 2.0) < 0.5;
+            let dir = if even { 1.0 } else { -1.0 };
+            let y = uv[1] + dir * s;
+            if (0.0..=1.0).contains(&y) {
+                from.at([uv[0], y])
+            } else {
+                to.at(uv)
+            }
+        }
+        "concat.spin" => {
+            let p = smoothstep(0.0, 1.0, progress);
+            let full = params(0) * std::f32::consts::TAU;
+            let ang = p * full;
+            let a_uv = spin_uv(uv, ang, 1.0 - p * 0.9, size);
+            let b_uv = spin_uv(uv, ang - full, 0.1 + p * 0.9, size);
+            let a = if in_bounds(a_uv) { from.at(a_uv) } else { [0.0; 3] };
+            let b = if in_bounds(b_uv) { to.at(b_uv) } else { [0.0; 3] };
+            mix(a, b, p)
+        }
+        "concat.cross-zoom" => {
+            // Ten taps inwards on both pictures, the pair crossed.
+            let k = 1.0 - (progress * 2.0 - 1.0).abs();
+            let amount = params(0) * 0.01 * 0.25 * k;
+            let d = [uv[0] - 0.5, uv[1] - 0.5];
+            let mut a = [0.0f32; 3];
+            let mut b = [0.0f32; 3];
+            for i in 0..10 {
+                let t = i as f32 / 9.0;
+                let at = [
+                    (0.5 + d[0] * (1.0 - amount * t)).clamp(0.0, 1.0),
+                    (0.5 + d[1] * (1.0 - amount * t)).clamp(0.0, 1.0),
+                ];
+                let from_px = from.at(at);
+                let to_px = to.at(at);
+                for channel in 0..3 {
+                    a[channel] += from_px[channel];
+                    b[channel] += to_px[channel];
+                }
+            }
+            let a = a.map(|value| value * 0.1);
+            let b = b.map(|value| value * 0.1);
+            mix(a, b, smoothstep(0.35, 0.65, progress))
         }
         "concat.fade-white" => {
             let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
