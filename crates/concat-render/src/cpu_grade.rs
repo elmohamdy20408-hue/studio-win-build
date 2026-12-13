@@ -121,7 +121,7 @@ struct Grade {
 
 enum Operation {
     Exposure(f32),
-    Contrast(f32),
+    Contrast(Table),
     Saturation(f32),
     Balance(Mat),
     Vibrance(f32),
@@ -144,8 +144,9 @@ enum Operation {
 /// The Adjust panel's knobs, read out of the pass's own uniform.
 struct Panel {
     exposure: f32,
+    /// The panel's contrast, as the table the whole frame reads.
+    tone: Table,
     brightness: f32,
-    contrast: f32,
     saturation: f32,
     balance: Mat,
     shadows: f32,
@@ -178,7 +179,16 @@ impl Grades {
                 }
                 let op = match pass.package.as_str() {
                     "concat.exposure" => Operation::Exposure(scalar(pass, 0).exp2()),
-                    "concat.contrast" => Operation::Contrast(1.0 + scalar(pass, 0) / 100.0),
+                    "concat.contrast" => {
+                        let amount = 1.0 + scalar(pass, 0) / 100.0;
+                        Operation::Contrast(Table::build(move |x| {
+                            if x > 0.0 {
+                                (0.18 * (x.max(1e-10) / 0.18).powf(amount)).min(65504.0)
+                            } else {
+                                x
+                            }
+                        }))
+                    }
                     "concat.saturation" => {
                         let amount = scalar(pass, 0) / 100.0;
                         Operation::Saturation(if amount > 0.0 {
@@ -203,9 +213,18 @@ impl Grades {
                         blue: curve(pass, 96),
                     },
                     "concat.adjust" => Operation::Adjust(Box::new(Panel {
-                        exposure: scalar(pass, 0).clamp(-3.0, 3.0),
+                        exposure: scalar(pass, 0).clamp(-3.0, 3.0).exp2(),
+                        tone: Table::build({
+                            let amount = 1.0 + scalar(pass, 2).clamp(-100.0, 100.0) / 100.0;
+                            move |x| {
+                                if x > 0.0 {
+                                    (0.18 * (x.max(1e-10) / 0.18).powf(amount)).min(65504.0)
+                                } else {
+                                    x
+                                }
+                            }
+                        }),
                         brightness: scalar(pass, 1).clamp(-100.0, 100.0),
-                        contrast: scalar(pass, 2).clamp(-100.0, 100.0),
                         saturation: scalar(pass, 3).clamp(-100.0, 100.0),
                         balance: balance(
                             scalar(pass, 4).clamp(2000.0, 11000.0),
@@ -244,7 +263,7 @@ impl Grade {
     fn apply(&self, rgb: Rgb, uv: [f32; 2], picture: &Picture<'_>) -> Rgb {
         let treated = match &self.op {
             Operation::Exposure(scale) => rgb.map(|channel| channel * scale),
-            Operation::Contrast(amount) => contrast(rgb, *amount),
+            Operation::Contrast(table) => rgb.map(|channel| table.at(channel)),
             Operation::Saturation(amount) => {
                 // The shader grades the display encoding, then comes back.
                 from_display(saturation(to_display(rgb), *amount))
@@ -288,13 +307,13 @@ impl Panel {
     /// the knobs in: exposure and balance in light, then tone, then the
     /// edge and the frame.
     fn apply(&self, rgb: Rgb, uv: [f32; 2], picture: &Picture<'_>) -> Rgb {
-        let mut c = rgb.map(|channel| channel * self.exposure.exp2());
+        let mut c = rgb.map(|channel| channel * self.exposure);
         c = from_display(lifted(
             to_display(c),
             self.brightness / 100.0 * 0.5,
         ));
         c = mul(self.balance, c);
-        c = contrast(c, 1.0 + self.contrast / 100.0);
+        c = c.map(|channel| self.tone.at(channel));
         let mut d = to_display(c);
         let amount = self.saturation / 100.0;
         d = saturation(
@@ -385,6 +404,39 @@ fn mul(matrix: Mat, rgb: Rgb) -> Rgb {
     std::array::from_fn(|row| {
         matrix[0][row] * rgb[0] + matrix[1][row] * rgb[1] + matrix[2][row] * rgb[2]
     })
+}
+
+/// One knob's effect on a single channel, as a table: a contrast or a
+/// wheel is the same function of one channel for every pixel of a frame, so
+/// it is worked out once into a table and read instead of powered per pixel.
+struct Table {
+    values: Vec<f32>,
+    /// The function itself, for a level past the table's span.
+    exact: Box<dyn Fn(f32) -> f32 + Send + Sync>,
+}
+
+impl Table {
+    const STEPS: usize = 65_536;
+    const SPAN: f32 = 4.0;
+
+    fn build(f: impl Fn(f32) -> f32 + Send + Sync + 'static) -> Self {
+        Self {
+            values: (0..=Self::STEPS)
+                .map(|step| f(step as f32 * Self::SPAN / Self::STEPS as f32))
+                .collect(),
+            exact: Box::new(f),
+        }
+    }
+
+    fn at(&self, x: f32) -> f32 {
+        if !(0.0..Self::SPAN).contains(&x) {
+            return (self.exact)(x);
+        }
+        let at = x * (Self::STEPS as f32 / Self::SPAN);
+        let step = at as usize;
+        let rest = at - step as f32;
+        self.values[step] + (self.values[step + 1] - self.values[step]) * rest
+    }
 }
 
 /// The display encoding and the way back, as tables: a grade asks for them
