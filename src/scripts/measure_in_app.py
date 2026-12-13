@@ -621,14 +621,25 @@ def main():
         result["tools"] = names
         log(f"mcp: {len(names)} tools")
 
-        ok, text, _, structured = mcp.call("effects_list", {})
-        if not ok:
-            result["errors"].append(f"effects_list failed: {text[:300]}")
-            raise SystemExit(0)
-        listed = read_json(structured, text)
-        if isinstance(listed, dict):
-            listed = listed.get("packages", listed.get("effects", []))
-        listed = listed or []
+        # The window reloads its package folder on a tick of its own, twice
+        # - once to see a copy land, once to read it - so a list taken the
+        # instant the port answers is the built-ins only. Wait for the
+        # seeded IDs to appear, and give up after a minute.
+        deadline = time.time() + 60
+        listed = []
+        while True:
+            ok, text, _, structured = mcp.call("effects_list", {})
+            if not ok:
+                result["errors"].append(f"effects_list failed: {text[:300]}")
+                raise SystemExit(1)
+            listed = read_json(structured, text)
+            if isinstance(listed, dict):
+                listed = listed.get("packages", listed.get("effects", []))
+            listed = listed or []
+            seen = {item.get("id") for item in listed if isinstance(item, dict)}
+            if seen & set(seeded) or time.time() > deadline:
+                break
+            time.sleep(2)
         by_id = {item.get("id"): item for item in listed if isinstance(item, dict)}
         listed_ids, seeded_ids = set(by_id), set(seeded)
         included = sorted(listed_ids & seeded_ids)
