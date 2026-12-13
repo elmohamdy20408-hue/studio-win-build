@@ -932,7 +932,15 @@ impl Grade {
                     rgb[2] + light * 0.75,
                 ]
             }
-            Operation::Look(id, params) => return look(id, rgb, uv, params).unwrap_or(rgb),
+            Operation::Look(id, params) => {
+                // These looks are drawn in the display encoding, by eye on
+                // an SDR display: the shader's own `sample` hands the
+                // picture over already encoded, and its answer goes back
+                // into light before it is mixed. See the display-space
+                // fragment in crates/concat-effects/src/shader.rs.
+                let encoded = look(id, to_display(rgb), uv, params).unwrap_or(rgb);
+                return from_display(encoded);
+            }
             Operation::Halftone(size) => {
                 // Drawn in the display encoding: dots whose area goes as the
                 // darkness of the cell they sit in.
