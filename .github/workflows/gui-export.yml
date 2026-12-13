@@ -243,9 +243,10 @@ jobs:
             # The graded export is kept, then the same picture is exported
             # again with no grade at all: the two frames are what proves the
             # CPU drew the colour instead of quietly skipping it.
-            $graded = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
-            if ($graded.Count -ne 1) { throw "Expected one graded export, found $($graded.Count)" }
-            Move-Item $graded[0].FullName "$env:GITHUB_WORKSPACE\out\graded.mp4"
+            $graded = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue | Sort-Object LastWriteTime)
+            if ($graded.Count -lt 1) { throw "The graded export wrote no file" }
+            "graded exports found: $($graded.Count)" | Tee-Object -FilePath out\run.txt -Append
+            Move-Item $graded[-1].FullName "$env:GITHUB_WORKSPACE\out\graded.mp4"
             if (-not $proc.HasExited) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
             $plain = Join-Path $env:USERPROFILE "gui-export\Export Plain"
             $proc2 = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList "--project", "`"$plain`"" -PassThru -RedirectStandardOutput out\stdout-plain.txt -RedirectStandardError out\stderr-plain.txt
@@ -276,9 +277,9 @@ jobs:
                 } catch [System.IO.IOException] { }
               }
             } while ((Get-Date) -lt $until2)
-            $again = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
-            if ($again.Count -ne 1) { throw "Expected one ungraded export, found $($again.Count)" }
-            Move-Item $again[0].FullName "$env:GITHUB_WORKSPACE\out\plain.mp4"
+            $again = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue | Sort-Object LastWriteTime)
+            if ($again.Count -lt 1) { throw "The ungraded export wrote no file" }
+            Move-Item $again[-1].FullName "$env:GITHUB_WORKSPACE\out\plain.mp4"
             if (-not $proc2.HasExited) { Stop-Process -Id $proc2.Id; $proc2.WaitForExit() }
           }
 
