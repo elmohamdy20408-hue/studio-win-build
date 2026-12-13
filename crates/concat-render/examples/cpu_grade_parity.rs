@@ -197,8 +197,22 @@ fn main() {
             .collect();
         let mut passes = package.trial_passes();
         passes.push(package.pass(&set, None).expect("the changed control"));
-        let ours = cpu.grade(&source, &passes);
-        let theirs = gpu.grade(&source, &passes);
+        let mut layer = PlannedLayer::picture(concat_render::detached_clip(), Arc::clone(&source));
+        for pass in passes {
+            layer.effects.push(pass);
+        }
+        let plan = FramePlan {
+            time: Rational::ZERO,
+            width: side,
+            height: side,
+            canvas: [0, 0, 0, 255],
+            layers: vec![layer],
+            treatments: Vec::new(),
+            output: Signal::Sdr,
+        };
+        let ours = cpu.render(&plan);
+        let theirs = gpu.render(&plan);
+        assert!(!gpu.is_dead(), "the reference device was lost");
         let mut errors: Vec<u8> = ours
             .pixels()
             .iter()
