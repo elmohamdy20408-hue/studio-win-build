@@ -37,6 +37,10 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "concat.slice"
             | "concat.spin"
             | "concat.cross-zoom"
+            | "concat.flicker"
+            | "concat.solarize-transition"
+            | "concat.rgb-split-wipe"
+            | "concat.tv-power"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
@@ -136,6 +140,17 @@ impl<'a> Picture<'a> {
             top + (bottom - top) * fy
         })
     }
+}
+
+/// The shader's integer hash, bit for bit: the flicker picks its frames
+/// with it, so a different hash would pick different ones.
+fn hash2(px: f32, py: f32, seed: f32) -> f32 {
+    let mut h = px.to_bits() ^ (py.to_bits().wrapping_mul(0x9e37_79b9))
+        ^ (seed.to_bits().wrapping_mul(0x85eb_ca6b));
+    h = (h ^ (h >> 16)).wrapping_mul(0x7feb_352d);
+    h = (h ^ (h >> 15)).wrapping_mul(0x846c_a68b);
+    h ^= h >> 16;
+    (h >> 8) as f32 / 16_777_216.0
 }
 
 /// Whether a point lies inside the picture, as the spin asks before it
@@ -443,6 +458,75 @@ fn mix_at(
             let a = a.map(|value| value * 0.1);
             let b = b.map(|value| value * 0.1);
             mix(a, b, smoothstep(0.35, 0.65, progress))
+        }
+        "concat.flicker" => {
+            if progress <= 0.0 {
+                return from.at(uv);
+            }
+            if progress >= 1.0 {
+                return to.at(uv);
+            }
+            let k = 1.0 - (progress * 2.0 - 1.0).abs();
+            let phase = (progress * params(0) * 2.0).floor();
+            let flip = hash2(phase, 3.0, 1.0) < 0.5;
+            if progress > 0.8 {
+                return to.at(uv);
+            }
+            if progress < 0.2 {
+                return from.at(uv);
+            }
+            let dim = 0.75 + 0.25 * k;
+            let base = if flip { to.at(uv) } else { from.at(uv) };
+            base.map(|channel| channel * dim)
+        }
+        "concat.solarize-transition" => {
+            let k = (1.0 - (progress * 2.0 - 1.0).abs()) * params(0) * 0.01;
+            let base = mix(from.at(uv), to.at(uv), smoothstep(0.35, 0.65, progress));
+            let inside = base.map(|channel| channel.clamp(0.0, 1.0));
+            let inverted = inside.map(|channel| 1.0 - channel);
+            let high = inside.map(|channel| if channel >= 0.5 { 1.0 } else { 0.0 });
+            // Above half the channel inverts, below it stays: the shader's
+            // step() picks between the two per channel.
+            let target: Rgb = std::array::from_fn(|channel| {
+                base[channel] + (inverted[channel] - base[channel]) * high[channel]
+            });
+            mix(base, target, k)
+        }
+        "concat.rgb-split-wipe" => {
+            let k = (1.0 - (progress * 2.0 - 1.0).abs()) * params(0) * 0.0004;
+            let a = [
+                from.at([uv[0] + k, uv[1]])[0],
+                from.at(uv)[1],
+                from.at([uv[0] - k, uv[1]])[2],
+            ];
+            let b = [
+                to.at([uv[0] - k, uv[1]])[0],
+                to.at(uv)[1],
+                to.at([uv[0] + k, uv[1]])[2],
+            ];
+            mix(a, b, smoothstep(0.0, 1.0, progress))
+        }
+        "concat.tv-power" => {
+            // The picture squashes to a line, then opens out again on the
+            // incoming one, both ends glowing as a tube does.
+            if progress < 0.5 {
+                let k = smoothstep(0.0, 1.0, progress * 2.0);
+                let h = (1.0 - k).max(0.004);
+                let y = (uv[1] - 0.5) / h + 0.5;
+                if !(0.0..=1.0).contains(&y) {
+                    return [0.0; 3];
+                }
+                let glow = 1.0 + 3.0 * k * k;
+                return from.at([uv[0], y]).map(|channel| channel * glow);
+            }
+            let k = smoothstep(0.0, 1.0, (progress - 0.5) * 2.0);
+            let h = k.max(0.004);
+            let y = (uv[1] - 0.5) / h + 0.5;
+            if !(0.0..=1.0).contains(&y) {
+                return [0.0; 3];
+            }
+            let glow = 1.0 + 3.0 * (1.0 - k) * (1.0 - k);
+            to.at([uv[0], y]).map(|channel| channel * glow)
         }
         "concat.fade-white" => {
             let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
