@@ -393,13 +393,9 @@ impl Halo {
         // alpha so a clear pixel adds none; the colour is kept, and the
         // halo takes its hue in the last pass.
         let gate = |at: [f32; 2]| -> [f32; 4] {
-            let premultiplied = source.premultiplied(at);
-            let alpha = premultiplied[3].max(0.0);
-            let light = [
-                premultiplied[0] / alpha.max(1e-6),
-                premultiplied[1] / alpha.max(1e-6),
-                premultiplied[2] / alpha.max(1e-6),
-            ];
+            let sampled = source.straight(at);
+            let alpha = sampled[3].max(0.0);
+            let light = [sampled[0], sampled[1], sampled[2]];
             let display = to_display(light.map(|channel| channel.max(0.0)));
             let level = luma_of(display) * alpha;
             let passed = smoothstep(threshold, (threshold + 0.25).min(1.0), level);
@@ -818,6 +814,42 @@ impl Picture<'_> {
             premultiplied[1] / alpha,
             premultiplied[2] / alpha,
         ]
+    }
+
+    /// The picture at `uv`, in light and straight alpha, each channel mixed
+    /// between the four pixels it lies among: what a linear sampler returns
+    /// for a texture that holds straight colour, which is what the shader's
+    /// `sample` reads. Mixing premultiplied values instead and dividing by
+    /// the mixed alpha is not the same picture where alpha varies.
+    fn straight(&self, uv: [f32; 2]) -> [f32; 4] {
+        let x = uv[0] * self.width as f32 - 0.5;
+        let y = uv[1] * self.height as f32 - 0.5;
+        let x0 = x.floor();
+        let y0 = y.floor();
+        let fx = x - x0;
+        let fy = y - y0;
+        let read = |px: f32, py: f32| {
+            let px = px.clamp(0.0, self.width as f32 - 1.0) as usize;
+            let py = py.clamp(0.0, self.height as f32 - 1.0) as usize;
+            let at = (py * self.width + px) * 4;
+            [
+                linear(f32::from(self.pixels[at])),
+                linear(f32::from(self.pixels[at + 1])),
+                linear(f32::from(self.pixels[at + 2])),
+                f32::from(self.pixels[at + 3]) / 255.0,
+            ]
+        };
+        let corners = [
+            read(x0, y0),
+            read(x0 + 1.0, y0),
+            read(x0, y0 + 1.0),
+            read(x0 + 1.0, y0 + 1.0),
+        ];
+        std::array::from_fn(|channel| {
+            let top = corners[0][channel] + (corners[1][channel] - corners[0][channel]) * fx;
+            let bottom = corners[2][channel] + (corners[3][channel] - corners[2][channel]) * fx;
+            top + (bottom - top) * fy
+        })
     }
 
     /// The picture at `uv`, in light and premultiplied by its alpha, mixed
