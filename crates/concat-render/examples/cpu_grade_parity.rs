@@ -204,6 +204,8 @@ fn main() {
         ("concat.film-dissolve", vec![]),
         ("concat.film-burn", vec![]),
         ("concat.light-leak-flash", vec![]),
+        ("concat.light-leak-transition", vec![]),
+        ("concat.swirl", vec![]),
         ("concat.push", vec![("direction", 0.0)]),
         ("concat.slide", vec![("direction", 2.0)]),
         ("concat.linear-wipe", vec![("direction", 1.0), ("softness", 20.0)]),

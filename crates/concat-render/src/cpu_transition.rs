@@ -44,6 +44,8 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "concat.film-dissolve"
             | "concat.film-burn"
             | "concat.light-leak-flash"
+            | "concat.light-leak-transition"
+            | "concat.swirl"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
@@ -143,6 +145,21 @@ impl<'a> Picture<'a> {
             top + (bottom - top) * fy
         })
     }
+}
+
+/// Where `uv` was before a twist about the centre, taken in pixels so the
+/// swirl is round on any frame, its reach measured in heights.
+fn swirl_uv(uv: [f32; 2], amount: f32, size: [f32; 2]) -> [f32; 2] {
+    let cx = (uv[0] - 0.5) * size[0];
+    let cy = (uv[1] - 0.5) * size[1];
+    let d = (cx * cx + cy * cy).sqrt() / size[1];
+    let a = amount * (1.0 - smoothstep(0.0, 0.7, d));
+    let s = a.sin();
+    let co = a.cos();
+    [
+        (cx * co - cy * s) / size[0] + 0.5,
+        (cx * s + cy * co) / size[1] + 0.5,
+    ]
 }
 
 /// Light added in the display encoding, up to white and no further: a
@@ -569,6 +586,27 @@ fn mix_at(
             let leak = (-((pos - progress).powi(2) * 12.0)).exp();
             let burn = (curve * 0.8 + leak * 0.5) * params(0) * 0.01;
             burn_to_white(base, [burn, 0.85 * burn, 0.6 * burn])
+        }
+        "concat.light-leak-transition" => {
+            let p = smoothstep(0.0, 1.0, progress);
+            let base = mix(from.at(uv), to.at(uv), p);
+            let sweep = uv[0] + uv[1] * 0.3 - (p * 2.2 - 0.6);
+            let core = (-(sweep * sweep * 22.0)).exp() * 1.4;
+            let halo = (-(sweep * sweep * 6.0)).exp() * 0.6;
+            let k = params(0) * 0.01;
+            let hot = [1.0, 0.95, 0.85];
+            let warm = [1.0, 0.8, 0.5];
+            let leak: Rgb = std::array::from_fn(|channel| {
+                hot[channel] * core * k * 1.3 + warm[channel] * halo * k
+            });
+            burn_to_white(base, leak)
+        }
+        "concat.swirl" => {
+            let p = smoothstep(0.0, 1.0, progress);
+            let k = (p * std::f32::consts::PI).sin() * params(0) * 0.06;
+            let a = from.at(swirl_uv(uv, k, size));
+            let b = to.at(swirl_uv(uv, -k, size));
+            mix(a, b, p)
         }
         "concat.fade-white" => {
             let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
