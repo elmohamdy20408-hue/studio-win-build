@@ -121,10 +121,13 @@ impl Spread {
                 let centre = u * width as f32;
                 let mut sum = [0.0f32; 4];
                 let mut total = 0.0f32;
-                for offset in -reach..=reach {
-                    let at = centre + offset as f32;
+                // The shader weighs pixel centres, not a continuous signal,
+                // so the taps land on centres too.
+                let first = (centre - reach as f32 - 0.5).floor() as isize + 1;
+                for pixel in first..=(first + 2 * reach) {
+                    let at = pixel as f32 + 0.5;
                     let w = weight(at - centre);
-                    let sample = source.premultiplied([(at + 0.5) / width as f32, v]);
+                    let sample = source.premultiplied([at / width as f32, v]);
                     for channel in 0..4 {
                         sum[channel] += sample[channel] * w;
                     }
@@ -135,6 +138,45 @@ impl Spread {
                     across[at + channel] = sum[channel] / total;
                 }
             }
+        }
+
+        if across_shrink == 1 {
+            // The package's own short cut: at a narrow radius the last pass
+            // weighs `across` down its columns at the layer's size, and
+            // `down` is a sliver nothing reads.
+            let across_picture = Samples {
+                pixels: &across,
+                width: across_width,
+                height,
+            };
+            let mut out = picture.clone();
+            for y in 0..height {
+                let v = (y as f32 + 0.5) / height as f32;
+                let centre = v * height as f32;
+                let first = (centre - reach as f32 - 0.5).floor() as isize + 1;
+                for x in 0..width {
+                    let u = (x as f32 + 0.5) / width as f32;
+                    let mut sum = [0.0f32; 4];
+                    let mut total = 0.0f32;
+                    for pixel in first..=(first + 2 * reach) {
+                        let at = pixel as f32 + 0.5;
+                        let w = weight(at - centre);
+                        let sample = across_picture.at([u, at / height as f32]);
+                        for channel in 0..4 {
+                            sum[channel] += sample[channel] * w;
+                        }
+                        total += w;
+                    }
+                    let alpha = (sum[3] / total).clamp(0.0, 1.0);
+                    let at = (y * width + x) * 4;
+                    let pixel = out.pixels_mut();
+                    for channel in 0..3 {
+                        pixel[at + channel] = encode_channel(sum[channel] / total / alpha.max(1e-6));
+                    }
+                    pixel[at + 3] = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
+                }
+            }
+            return out;
         }
 
         // down: the same weighting down the columns of `across`, at a
@@ -152,10 +194,11 @@ impl Spread {
                 let u = (column as f32 + 0.5) / down_width as f32;
                 let mut sum = [0.0f32; 4];
                 let mut total = 0.0f32;
-                for offset in -reach..=reach {
-                    let at = centre + offset as f32;
+                let first = (centre - reach as f32 - 0.5).floor() as isize + 1;
+                for pixel in first..=(first + 2 * reach) {
+                    let at = pixel as f32 + 0.5;
                     let w = weight(at - centre);
-                    let sample = across_picture.at([u, (at + 0.5) / height as f32]);
+                    let sample = across_picture.at([u, at / height as f32]);
                     for channel in 0..4 {
                         sum[channel] += sample[channel] * w;
                     }
