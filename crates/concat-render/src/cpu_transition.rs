@@ -46,6 +46,9 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "concat.light-leak-flash"
             | "concat.light-leak-transition"
             | "concat.swirl"
+            | "concat.blur-dissolve"
+            | "concat.zoom-blur-transition"
+            | "concat.radial-blur-transition"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
@@ -607,6 +610,66 @@ fn mix_at(
             let a = from.at(swirl_uv(uv, k, size));
             let b = to.at(swirl_uv(uv, -k, size));
             mix(a, b, p)
+        }
+        "concat.blur-dissolve" => {
+            // A 3x3 blur on each picture, peaking at the middle of the cut
+            // and resolving sharp at both ends.
+            let k = 1.0 - (progress * 2.0 - 1.0).abs();
+            let radius = k * params(0) * 0.3;
+            let step = [radius / size[0], radius / size[1]];
+            let soft = |picture: &Picture<'_>| -> Rgb {
+                let mut sum = [0.0f32; 3];
+                for y in -1..=1 {
+                    for x in -1..=1 {
+                        let at = [uv[0] + x as f32 * step[0], uv[1] + y as f32 * step[1]];
+                        let sample = picture.at(at);
+                        for channel in 0..3 {
+                            sum[channel] += sample[channel];
+                        }
+                    }
+                }
+                sum.map(|value| value / 9.0)
+            };
+            mix(soft(from), soft(to), progress)
+        }
+        "concat.zoom-blur-transition" => {
+            let dir = [uv[0] - 0.5, uv[1] - 0.5];
+            let k = (progress * 3.14159).sin();
+            let zoom = 1.0 + k * 0.5;
+            let blur = k * (params(0) * 0.0006);
+            let mut sum = [0.0f32; 3];
+            for i in 0..5 {
+                let scale = 1.0 + i as f32 * blur;
+                let at = [
+                    0.5 + (dir[0] / zoom) * scale,
+                    0.5 + (dir[1] / zoom) * scale,
+                ];
+                let blended = mix(from.at(at), to.at(at), progress);
+                for channel in 0..3 {
+                    sum[channel] += blended[channel];
+                }
+            }
+            sum.map(|value| value / 5.0)
+        }
+        "concat.radial-blur-transition" => {
+            // Ten taps turned around the centre, the pair crossed at each.
+            let k = (1.0 - (progress * 2.0 - 1.0).abs()) * params(0) * 0.01 * 0.25;
+            let d = [uv[0] - 0.5, uv[1] - 0.5];
+            let mut acc = [0.0f32; 3];
+            for i in 0..10 {
+                let t = (i as f32 / 9.0 - 0.5) * k;
+                let c = t.cos();
+                let s = t.sin();
+                let at = [
+                    (d[0] * c - d[1] * s + 0.5).clamp(0.0, 1.0),
+                    (d[0] * s + d[1] * c + 0.5).clamp(0.0, 1.0),
+                ];
+                let blended = mix(from.at(at), to.at(at), smoothstep(0.35, 0.65, progress));
+                for channel in 0..3 {
+                    acc[channel] += blended[channel];
+                }
+            }
+            acc.map(|value| value * 0.1)
         }
         "concat.fade-white" => {
             let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
