@@ -675,7 +675,10 @@ def main():
                                     "verdict": "failed",
                                     "reason": "the app did not list it: its manifest was "
                                               "refused or it failed the shader trial"})
-        measurable = [by_id[pid] for pid in seeded if pid in by_id]
+        # Everything the app lists, not only the drop: the number that
+        # matters is how many of the program's own tools work, and the
+        # built-ins are most of them.
+        measurable = [by_id[pid] for pid in sorted(by_id) if pid in by_id]
         if args.only:
             wanted = {part.strip() for part in args.only.split(",") if part.strip()}
             measurable = [item for item in measurable if item.get("id") in wanted]
