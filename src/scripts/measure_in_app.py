@@ -595,7 +595,10 @@ def main():
     if args.mode == "window":
         command = [args.app] + [part for part in args.app_args.split() if part]
         log(f"launching: {' '.join(command)}")
-        window = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # The window's own log is where a refused package says why, so it
+        # is kept beside the report instead of thrown away.
+        window_log = open(os.path.join(work, "app.log"), "w", encoding="utf-8", errors="replace")
+        window = subprocess.Popen(command, stdout=window_log, stderr=subprocess.STDOUT)
         host, port = LISTEN.split(":")
         if not wait_for_port(host, int(port), args.boot_seconds):
             result["errors"].append(
