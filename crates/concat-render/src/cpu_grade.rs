@@ -423,7 +423,12 @@ impl Table {
     }
 
     fn at(&self, x: f32) -> f32 {
-        if !(0.0..Self::SPAN).contains(&x) {
+        // The first cell spans the jump a knob can make at black - a
+        // contrast at its floor takes every lit level to the same grey and
+        // leaves black where it is - so that cell is not interpolated: the
+        // function itself answers there, and past the span.
+        let first = Self::SPAN / Self::STEPS as f32;
+        if !(x > first && x < Self::SPAN) {
             return (self.exact)(x);
         }
         let at = x * (Self::STEPS as f32 / Self::SPAN);
