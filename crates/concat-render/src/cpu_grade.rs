@@ -833,10 +833,10 @@ impl Picture<'_> {
             let py = py.clamp(0.0, self.height as f32 - 1.0) as usize;
             let at = (py * self.width + px) * 4;
             [
-                linear(f32::from(self.pixels[at])),
-                linear(f32::from(self.pixels[at + 1])),
-                linear(f32::from(self.pixels[at + 2])),
-                f32::from(self.pixels[at + 3]) / 255.0,
+                f32::from(self.pixels[at]),
+                f32::from(self.pixels[at + 1]),
+                f32::from(self.pixels[at + 2]),
+                f32::from(self.pixels[at + 3]),
             ]
         };
         let corners = [
@@ -845,11 +845,21 @@ impl Picture<'_> {
             read(x0, y0 + 1.0),
             read(x0 + 1.0, y0 + 1.0),
         ];
-        std::array::from_fn(|channel| {
+        // The sampler mixes the texture's own eight-bit values, and the
+        // space is applied to what comes out of it: mixing light instead
+        // and converting afterwards is a different picture wherever the
+        // taps straddle an edge.
+        let mixed: [f32; 4] = std::array::from_fn(|channel| {
             let top = corners[0][channel] + (corners[1][channel] - corners[0][channel]) * fx;
             let bottom = corners[2][channel] + (corners[3][channel] - corners[2][channel]) * fx;
             top + (bottom - top) * fy
-        })
+        });
+        [
+            linear(mixed[0]),
+            linear(mixed[1]),
+            linear(mixed[2]),
+            mixed[3] / 255.0,
+        ]
     }
 
     /// The picture at `uv`, in light and premultiplied by its alpha, mixed
