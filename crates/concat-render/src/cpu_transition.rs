@@ -25,6 +25,7 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "concat.slide"
             | "concat.linear-wipe"
             | "concat.zoom-transition"
+            | "concat.whip-pan"
     )
 }
 
@@ -225,6 +226,24 @@ fn mix_at(
                 ]
             };
             mix(from.at(zoom(uv, out_scale)), to.at(zoom(uv, in_scale)), p)
+        }
+        "concat.whip-pan" => {
+            // Five taps across the direction of travel, each one choosing
+            // the outgoing picture or the incoming one by which side of
+            // the moving edge it falls on - the shader's own loop.
+            let p = smoothstep(0.0, 1.0, progress);
+            let blur = (progress * std::f32::consts::PI).sin() * (params(0) * 0.0008);
+            let mut sum = [0.0f32; 3];
+            for tap in -2..=2 {
+                let offset = tap as f32 * blur;
+                let outgoing = from.at([uv[0] + p + offset, uv[1]]);
+                let incoming = to.at([uv[0] - (1.0 - p) + offset, uv[1]]);
+                let pick = if uv[0] >= 1.0 - p { incoming } else { outgoing };
+                for channel in 0..3 {
+                    sum[channel] += pick[channel];
+                }
+            }
+            sum.map(|channel| channel / 5.0)
         }
         _ => from.at(uv),
     }

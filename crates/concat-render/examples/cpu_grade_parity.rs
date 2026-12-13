@@ -178,13 +178,14 @@ fn main() {
         let y = (index / side as usize) as u8;
         pixel.copy_from_slice(&[20, 255 - y, y, 255]);
     }
-    let cuts: [(&str, Vec<(&str, f64)>); 6] = [
+    let cuts: [(&str, Vec<(&str, f64)>); 7] = [
         ("concat.dissolve", vec![]),
         ("concat.fade-black", vec![]),
         ("concat.push", vec![("direction", 0.0)]),
         ("concat.slide", vec![("direction", 2.0)]),
         ("concat.linear-wipe", vec![("direction", 1.0), ("softness", 20.0)]),
         ("concat.zoom-transition", vec![("direction", 0.0)]),
+        ("concat.whip-pan", vec![("speed", 600.0)]),
     ];
     for (id, knobs) in cuts {
         let set: BTreeMap<String, f64> = knobs
@@ -224,6 +225,35 @@ fn main() {
                 if passed { "pass" } else { "FAIL" }
             );
         }
+    }
+    // The dip to white is refused until it lands inside the same bound, so
+    // it is measured here without counting as a failure: the signed mean
+    // says whether it is a fixed offset or scatter, which is what decides
+    // between a wrong equation and a rounding difference.
+    let pass = catalogue
+        .transition_pass("concat.fade-white", &BTreeMap::new(), 0.25)
+        .expect("the dip to white");
+    if let (Some(ours), Some(theirs)) = (
+        cpu.combine(side, side, 0.0, &outgoing, &incoming, &pass),
+        gpu.combine(side, side, 0.0, &outgoing, &incoming, &pass),
+    ) {
+        let mut signed = 0i64;
+        let mut counted = 0i64;
+        let mut spread = 0i64;
+        for (at, (ours, theirs)) in ours.pixels().iter().zip(theirs.pixels()).enumerate() {
+            if at % 4 == 3 {
+                continue;
+            }
+            let difference = i64::from(*ours) - i64::from(*theirs);
+            signed += difference;
+            counted += 1;
+            spread += difference.abs();
+        }
+        println!(
+            "DIAGNOSTIC concat.fade-white signed_mean={:.4} absolute_mean={:.4}",
+            signed as f64 / counted as f64,
+            spread as f64 / counted as f64
+        );
     }
     println!("LIMITS mean<={MEAN_LIMIT} p99<={TAIL_LIMIT} max<={WORST_LIMIT}");
     assert_eq!(failures, 0, "{failures} control(s) outside the agreed difference");
