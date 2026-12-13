@@ -20,6 +20,7 @@ use concat_core::shader::{ShaderPass, TransitionPass};
 use concat_core::timeline::Blend;
 
 use crate::compositor::Compositor;
+use crate::cpu_grade::Grades;
 use crate::plan::{FramePlan, Geometry, PlannedLayer, PlannedTreatment, Shading};
 
 /// A straightforward CPU compositor.
@@ -101,6 +102,7 @@ fn draw(output: &mut Frame, plan: &FramePlan, layer: &PlannedLayer) {
         shape: layer.shape_uniform(&geometry),
         opacity,
         blend: layer.blend,
+        grades: Grades::new(&layer.effects),
     };
     if geometry.is_aligned() && geometry.fits_source() && !flip_h && !flip_v {
         blend_aligned(output, &picture, &geometry, &weigh);
@@ -140,6 +142,7 @@ struct Weighing<'a> {
     shape: MaskUniform,
     opacity: f32,
     blend: Blend,
+    grades: Grades,
 }
 
 impl Weighing<'_> {
@@ -151,7 +154,7 @@ impl Weighing<'_> {
         // exact copy, even over transparency. Avoid a gamma round trip on
         // every pixel of ordinary footage. Masks and fades stay on the
         // general path below.
-        if sample[3] >= 255.0
+        if self.grades.is_empty() && sample[3] >= 255.0
             && self.opacity == 1.0
             && self.blend == Blend::Normal
             && self.mask.is_none()
@@ -189,8 +192,9 @@ impl Weighing<'_> {
         // ground and divides the coverage that results back out.
         let coverage = f32::from(under[3]) / 255.0;
         let covered = alpha + coverage * (1.0 - alpha);
+        let rgb = self.grades.apply([linear(sample[0]), linear(sample[1]), linear(sample[2])]);
         for channel in 0..3 {
-            let colour = self.shading.colour(channel, linear(sample[channel]));
+            let colour = self.shading.colour(channel, rgb[channel]);
             let ground = linear(f32::from(under[channel])) * coverage;
             under[channel] = encode_channel(mix(self.blend, colour, ground, alpha) / covered);
         }
@@ -381,7 +385,7 @@ fn blend_aligned(output: &mut Frame, picture: &Frame, geometry: &Geometry, weigh
 
     let src_pixels = picture.pixels();
     let dst_pixels = output.pixels_mut();
-    let direct = weigh.opacity == 1.0
+    let direct = weigh.grades.is_empty() && weigh.opacity == 1.0
         && weigh.blend == Blend::Normal
         && weigh.mask.is_none()
         && weigh.shape == MaskUniform::NONE

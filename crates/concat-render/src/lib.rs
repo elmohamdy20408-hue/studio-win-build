@@ -19,6 +19,8 @@
 //! the oracle the GPU's parity suite checks it against.
 
 pub mod compositor;
+mod cpu_grade;
+pub use cpu_grade::cpu_grade_supported;
 #[cfg(feature = "fault-trace")]
 mod fault_trace;
 pub mod gpu;
