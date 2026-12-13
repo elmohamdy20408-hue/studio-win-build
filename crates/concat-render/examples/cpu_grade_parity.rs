@@ -178,9 +178,13 @@ fn main() {
         let y = (index / side as usize) as u8;
         pixel.copy_from_slice(&[20, 255 - y, y, 255]);
     }
-    let cuts: [(&str, Vec<(&str, f64)>); 7] = [
+    let cuts: Vec<(&str, Vec<(&str, f64)>)> = vec![
         ("concat.dissolve", vec![]),
         ("concat.fade-black", vec![]),
+        ("concat.dip-to-black", vec![]),
+        ("concat.dip-to-white", vec![]),
+        ("concat.dip-to-color", vec![]),
+        ("concat.additive-dissolve", vec![]),
         ("concat.push", vec![("direction", 0.0)]),
         ("concat.slide", vec![("direction", 2.0)]),
         ("concat.linear-wipe", vec![("direction", 1.0), ("softness", 20.0)]),

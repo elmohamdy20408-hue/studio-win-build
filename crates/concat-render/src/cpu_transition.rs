@@ -21,6 +21,10 @@ pub fn cpu_transition_supported(id: &str) -> bool {
         // until it is brought inside the same bound as the rest.
         "concat.dissolve"
             | "concat.fade-black"
+            | "concat.dip-to-black"
+            | "concat.dip-to-white"
+            | "concat.dip-to-color"
+            | "concat.additive-dissolve"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
@@ -130,6 +134,9 @@ fn scalar(pass: &TransitionPass, slot: usize) -> f32 {
 }
 
 fn smoothstep(edge0: f32, edge1: f32, value: f32) -> f32 {
+    if (edge1 - edge0).abs() < 1e-9 {
+        return if value >= edge1 { 1.0 } else { 0.0 };
+    }
     let t = ((value - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
@@ -162,6 +169,49 @@ fn mix_at(
             let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
             let dark = 1.0 - (progress * 2.0 - 1.0).abs();
             from_display(to_display(base).map(|channel| channel * (1.0 - dark)))
+        }
+        "concat.dip-to-black" => {
+            // A hold on black widens the dark middle of the cut; either
+            // side of it one picture is scaled down in display space.
+            let hold = (params(0) * 0.01).clamp(0.0, 0.9) * 0.5;
+            let out_k = 1.0 - smoothstep(0.0, 0.5 - hold, progress);
+            let in_k = smoothstep(0.5 + hold, 1.0, progress);
+            let (base, k) = if progress < 0.5 {
+                (from.at(uv), out_k)
+            } else {
+                (to.at(uv), in_k)
+            };
+            from_display(to_display(base).map(|channel| channel * k))
+        }
+        "concat.dip-to-white" => {
+            let hold = (params(0) * 0.01).clamp(0.0, 0.9) * 0.5;
+            let out_k = smoothstep(0.0, 0.5 - hold, progress);
+            let in_k = 1.0 - smoothstep(0.5 + hold, 1.0, progress);
+            let (base, k) = if progress < 0.5 {
+                (from.at(uv), out_k)
+            } else {
+                (to.at(uv), in_k)
+            };
+            from_display(mix(to_display(base), [1.0; 3], k))
+        }
+        "concat.dip-to-color" => {
+            let colour = [params(0) * 0.01, params(1) * 0.01, params(2) * 0.01];
+            let k = 1.0 - (progress * 2.0 - 1.0).abs();
+            let k = smoothstep(0.0, 1.0, k);
+            let base = if progress < 0.5 { from.at(uv) } else { to.at(uv) };
+            from_display(mix(to_display(base), colour, k))
+        }
+        "concat.additive-dissolve" => {
+            // Both shots add their light at the middle of the cut.
+            let a = to_display(from.at(uv));
+            let b = to_display(to.at(uv));
+            let k = 1.0 - (progress * 2.0 - 1.0).abs();
+            let lift = params(0) * 0.01 * k * k;
+            let base = mix(a, b, progress);
+            let both: Rgb = std::array::from_fn(|channel| {
+                a[channel] * (1.0 - progress) + b[channel] * progress
+            });
+            from_display(std::array::from_fn(|channel| base[channel] + both[channel] * lift))
         }
         "concat.fade-white" => {
             let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
