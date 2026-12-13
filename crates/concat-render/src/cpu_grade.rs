@@ -28,13 +28,115 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.sharpen"
             | "concat.vignette"
             | "concat.posterize"
+            | "concat.gaussian-blur"
     )
 }
 
 /// A chain of native grades over one picture: what a layer's shader chain
 /// would have drawn, in light, before the layer is placed and blended.
+///
+/// Most packages are a point operation and run in the per-pixel loop. A few
+/// read their neighbours - a blur, a glow - and those run over the whole
+/// frame in between, so the chain keeps the order the shader chain had.
 pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
-    let grades = Grades::new(passes);
+    let mut out = picture.clone();
+    for pass in passes {
+        if pass.lut.is_some() || !pass.stages.is_empty() {
+            continue;
+        }
+        if let Some(spread) = Spread::new(pass) {
+            out = spread.apply(&out);
+            continue;
+        }
+        if let Some(grade) = Grade::new(pass) {
+            out = point_grade(&out, &grade);
+        }
+    }
+    out
+}
+
+/// A package that reads its neighbours: drawn over the whole frame between
+/// the point operations around it, the way its own passes run.
+struct Spread {
+    sigma: f32,
+}
+
+impl Spread {
+    fn new(pass: &ShaderPass) -> Option<Self> {
+        match pass.package.as_str() {
+            "concat.gaussian-blur" => Some(Self {
+                sigma: scalar(pass, 0).max(0.5),
+            }),
+            _ => None,
+        }
+    }
+
+    /// A Gaussian of `sigma` of the picture's pixels, across and then down,
+    /// premultiplied by alpha so a transparent pixel's colour never bleeds
+    /// into the picture beside it.
+    fn apply(&self, picture: &Frame) -> Frame {
+        let width = picture.width() as usize;
+        let height = picture.height() as usize;
+        let reach = (3.0 * self.sigma).ceil().max(1.0) as isize;
+        let mut weights = Vec::with_capacity((reach * 2 + 1) as usize);
+        let mut total = 0.0f32;
+        for offset in -reach..=reach {
+            let weight = (-((offset as f32).powi(2)) / (2.0 * self.sigma * self.sigma)).exp();
+            weights.push(weight);
+            total += weight;
+        }
+        let source = picture.pixels();
+        // Across first, into four floats a pixel: premultiplied light and
+        // alpha, so the second pass weighs the same thing the shader does.
+        let mut across = vec![0.0f32; width * height * 4];
+        for y in 0..height {
+            for x in 0..width {
+                let mut sum = [0.0f32; 4];
+                for (index, offset) in (-reach..=reach).enumerate() {
+                    let sx = (x as isize + offset).clamp(0, width as isize - 1) as usize;
+                    let at = (y * width + sx) * 4;
+                    let alpha = f32::from(source[at + 3]) / 255.0;
+                    let weight = weights[index];
+                    for channel in 0..3 {
+                        sum[channel] += linear(f32::from(source[at + channel])) * alpha * weight;
+                    }
+                    sum[3] += alpha * weight;
+                }
+                let out_at = (y * width + x) * 4;
+                for channel in 0..4 {
+                    across[out_at + channel] = sum[channel] / total;
+                }
+            }
+        }
+        let mut out = picture.clone();
+        for y in 0..height {
+            for x in 0..width {
+                let mut sum = [0.0f32; 4];
+                for (index, offset) in (-reach..=reach).enumerate() {
+                    let sy = (y as isize + offset).clamp(0, height as isize - 1) as usize;
+                    let at = (sy * width + x) * 4;
+                    for channel in 0..4 {
+                        sum[channel] += across[at + channel] * weights[index];
+                    }
+                }
+                let alpha = (sum[3] / total).clamp(0.0, 1.0);
+                let at = (y * width + x) * 4;
+                let pixel = out.pixels_mut();
+                for channel in 0..3 {
+                    pixel[at + channel] = encode_channel(sum[channel] / total / alpha.max(1e-6));
+                }
+                pixel[at + 3] = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+        out
+    }
+}
+
+/// One point operation over a whole picture, its rows shared out over the
+/// machine's cores. Each pixel is its own calculation, so the picture is the
+/// same however many threads draw it.
+fn point_grade(picture: &Frame, grade: &Grade) -> Frame {
+    let grades = std::slice::from_ref(grade);
     let mut out = picture.clone();
     let width = picture.width() as usize;
     let height = picture.height() as usize;
@@ -69,7 +171,7 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
                             linear(f32::from(source.pixels[y * stride + at + 1])),
                             linear(f32::from(source.pixels[y * stride + at + 2])),
                         ];
-                        for grade in &grades.0 {
+                        for grade in grades {
                             rgb = grade.apply(rgb, uv, source);
                         }
                         row[at] = encode_channel(rgb[0]);
@@ -167,13 +269,10 @@ struct Panel {
     blue: Table,
 }
 
-struct Grades(Vec<Grade>);
-
-impl Grades {
-    fn new(passes: &[ShaderPass]) -> Self {
-        let grades = passes
-            .iter()
-            .filter_map(|pass| {
+impl Grade {
+    fn new(pass: &ShaderPass) -> Option<Self> {
+        let grade = {
+            {
                 // A table or a stage of its own is not a point operation:
                 // the guards refuse such a chain, and nothing here guesses.
                 if pass.lut.is_some() || !pass.stages.is_empty() {
@@ -260,9 +359,9 @@ impl Grades {
                     op,
                     strength: pass.intensity,
                 })
-            })
-            .collect();
-        Self(grades)
+            }
+        };
+        grade
     }
 }
 

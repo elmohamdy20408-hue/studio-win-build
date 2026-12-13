@@ -109,6 +109,7 @@ fn main() {
         ),
         ("concat.sharpen", vec![("amount", 1.4)]),
         ("concat.vignette", vec![("strength", 70.0)]),
+        ("concat.gaussian-blur", vec![("radius", 6.0)]),
         ("concat.posterize", vec![("levels", 5.0)]),
         (
             "concat.adjust",
