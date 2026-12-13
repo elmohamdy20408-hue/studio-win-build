@@ -59,7 +59,7 @@ pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
 /// Most packages are a point operation and run in the per-pixel loop. A few
 /// read their neighbours - a blur, a glow - and those run over the whole
 /// frame in between, so the chain keeps the order the shader chain had.
-pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
+pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass], time: f32) -> Frame {
     let mut out = picture.clone();
     for pass in passes {
         if pass.lut.is_some() {
@@ -68,18 +68,18 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
         // A package drawn in several passes is exactly what `Spread` draws,
         // so it is asked first; anything else with stages is not ours.
         if let Some(spread) = Spread::new(pass) {
-            out = spread.apply(&out);
+            out = spread.apply(&out, time);
             continue;
         }
         if let Some(spiral) = Spiral::new(pass) {
-            out = spiral.apply(&out);
+            out = spiral.apply(&out, time);
             continue;
         }
         if !pass.stages.is_empty() {
             continue;
         }
         if let Some(grade) = Grade::new(pass) {
-            out = point_grade(&out, &grade);
+            out = point_grade(&out, &grade, time);
         }
     }
     out
@@ -138,7 +138,7 @@ impl Spread {
     /// it back over the layer. Blurring at a third of the pixels is what
     /// the shader does, so it is what this does, or the picture would not
     /// match at a wide radius.
-    fn apply(&self, picture: &Frame) -> Frame {
+    fn apply(&self, picture: &Frame, time: f32) -> Frame {
         let width = picture.width() as usize;
         let height = picture.height() as usize;
         let sigma = self.sigma;
@@ -151,6 +151,7 @@ impl Spread {
             pixels: picture.pixels(),
             width,
             height,
+            time,
         };
         let reach = (3.0 * sigma).ceil().max(1.0) as isize;
         let weight = |d: f32| (-(d * d) / (2.0 * sigma * sigma)).exp();
@@ -376,7 +377,7 @@ impl Spiral {
         }
     }
 
-    fn apply(&self, picture: &Frame) -> Frame {
+    fn apply(&self, picture: &Frame, time: f32) -> Frame {
         let width = picture.width() as usize;
         let height = picture.height() as usize;
         let size = [width as f32, height as f32];
@@ -386,6 +387,7 @@ impl Spiral {
             pixels: picture.pixels(),
             width,
             height,
+            time,
         };
 
         // The gate: the picture's light where it is blown, in the display
@@ -536,7 +538,7 @@ impl Samples<'_> {
 /// One point operation over a whole picture, its rows shared out over the
 /// machine's cores. Each pixel is its own calculation, so the picture is the
 /// same however many threads draw it.
-fn point_grade(picture: &Frame, grade: &Grade) -> Frame {
+fn point_grade(picture: &Frame, grade: &Grade, time: f32) -> Frame {
     let grades = std::slice::from_ref(grade);
     let mut out = picture.clone();
     let width = picture.width() as usize;
@@ -545,6 +547,7 @@ fn point_grade(picture: &Frame, grade: &Grade) -> Frame {
         pixels: picture.pixels(),
         width,
         height,
+        time,
     };
     // A grade is a whole frame's worth of arithmetic a pixel - the panel
     // runs dozens of powers over every one of them - so the rows are shared
@@ -592,6 +595,8 @@ struct Picture<'a> {
     pixels: &'a [u8],
     width: usize,
     height: usize,
+    /// Seconds into the timeline, as the shader's `frame.time` reads it.
+    time: f32,
 }
 
 impl Picture<'_> {
@@ -1660,14 +1665,28 @@ const LOOKS: [&str; 33] = [
     "concat.spooky",
 ];
 
-/// The looks that read their neighbours: a soft corner, a haze over the
-/// shadows, skin softened where it is skin. Each is drawn from the display
-/// library's `soften`, so each needs the picture beside its own pixel.
-const SOFT_LOOKS: [&str; 4] = [
+/// The looks that read more than their own pixel: their neighbours (a
+/// soften, a halation, an edge) or the frame's time (grain). Each is drawn
+/// from the display library's own helpers, in the order its shader runs
+/// them.
+const SOFT_LOOKS: [&str; 17] = [
     "concat.polaroid",
     "concat.dreamy",
     "concat.night",
     "concat.peach",
+    "concat.digicam",
+    "concat.vhs",
+    "concat.super-8",
+    "concat.midnight",
+    "concat.film",
+    "concat.neon",
+    "concat.pink-fuzz",
+    "concat.soft-light",
+    "concat.daydream",
+    "concat.marquee",
+    "concat.rain",
+    "concat.retro-cartoon",
+    "concat.falling-dust",
 ];
 
 /// The shader's `soften`: the layer averaged over a square of taps `radius`
@@ -1681,10 +1700,7 @@ fn soften(uv: [f32; 2], radius: f32, picture: &Picture<'_>) -> Rgb {
     let mut sum = [0.0f32; 4];
     for y in -2..=2 {
         for x in -2..=2 {
-            let at = [
-                uv[0] + x as f32 * tap[0],
-                uv[1] + y as f32 * tap[1],
-            ];
+            let at = [uv[0] + x as f32 * tap[0], uv[1] + y as f32 * tap[1]];
             let sample = picture.premultiplied_display(at);
             for channel in 0..4 {
                 sum[channel] += sample[channel];
@@ -1695,9 +1711,121 @@ fn soften(uv: [f32; 2], radius: f32, picture: &Picture<'_>) -> Rgb {
     [sum[0] / alpha, sum[1] / alpha, sum[2] / alpha]
 }
 
-/// A look that reads its neighbours, drawn from the display library's own
-/// helpers in the order its shader runs them. `rgb` is the picture at `uv`
-/// in the display encoding.
+/// The picture at `uv` as a display-space shader's `sample` reads it: in
+/// the display encoding, straight alpha.
+fn sample_at(uv: [f32; 2], picture: &Picture<'_>) -> Rgb {
+    to_display(picture.bilinear(uv))
+}
+
+/// The shader's `hash`: a number in `0..1` from a point and a seed, mixed
+/// in integer arithmetic over the bits of the floats, so the software
+/// device and the card agree to the last bit.
+fn hash(p: [f32; 2], seed: f32) -> f32 {
+    let mut h = p[0].to_bits() ^ (p[1].to_bits().wrapping_mul(0x9e37_79b9))
+        ^ (seed.to_bits().wrapping_mul(0x85eb_ca6b));
+    h = (h ^ (h >> 16)).wrapping_mul(0x7feb_352d);
+    h = (h ^ (h >> 15)).wrapping_mul(0x846c_a68b);
+    h ^= h >> 16;
+    (h >> 8) as f32 / 16_777_216.0
+}
+
+/// The shader's `grain_at`: noise centred on zero, `amount` as a fraction
+/// of the range, seeded by the pixel and the frame's time so the monitor
+/// and the export draw the same grain on the same frame.
+fn grain_at(uv: [f32; 2], amount: f32, picture: &Picture<'_>) -> Rgb {
+    let point = [
+        (uv[0] * picture.width as f32).floor(),
+        (uv[1] * picture.height as f32).floor(),
+    ];
+    let seed = fract(picture.time * 7.31);
+    let n = hash(point, seed) - 0.5;
+    [n * amount; 3]
+}
+
+/// The shader's `screen`: `over` screened onto `base`, both display
+/// encoded, a level of `base` past white kept past it.
+fn screen(base: Rgb, over: Rgb) -> Rgb {
+    std::array::from_fn(|channel| {
+        let b = base[channel].min(1.0);
+        (1.0 - (1.0 - b) * (1.0 - over[channel])) + (base[channel] - b)
+    })
+}
+
+/// The shader's `halation`: the brights above `threshold` gathered from
+/// `radius` pixels around, tinted, and screened back over the picture by
+/// `amount`.
+fn halation(
+    uv: [f32; 2],
+    rgb: Rgb,
+    threshold: f32,
+    radius: f32,
+    tint: Rgb,
+    amount: f32,
+    picture: &Picture<'_>,
+) -> Rgb {
+    let tap = [
+        radius * 0.5 / picture.width as f32,
+        radius * 0.5 / picture.height as f32,
+    ];
+    let mut sum = [0.0f32; 3];
+    for y in -2..=2 {
+        for x in -2..=2 {
+            let at = [uv[0] + x as f32 * tap[0], uv[1] + y as f32 * tap[1]];
+            let sample = picture.premultiplied_display(at);
+            let alpha = sample[3].max(1e-6);
+            let straight = [sample[0] / alpha, sample[1] / alpha, sample[2] / alpha];
+            let bright = smoothstep(threshold, 1.0, luma(straight));
+            for channel in 0..3 {
+                sum[channel] += sample[channel] * bright;
+            }
+        }
+    }
+    let glow = std::array::from_fn(|channel| {
+        (sum[channel] / 25.0 * tint[channel] * amount).max(0.0)
+    });
+    screen(rgb, glow)
+}
+
+/// The shader's `edge_at`: the strength of an edge at `uv`, Sobel on the
+/// display luminance, `0..1`.
+fn edge_at(uv: [f32; 2], picture: &Picture<'_>) -> f32 {
+    let texel = [
+        1.0 / picture.width as f32,
+        1.0 / picture.height as f32,
+    ];
+    let level = |x: f32, y: f32| luma(sample_at([uv[0] + x * texel[0], uv[1] + y * texel[1]], picture));
+    let tl = level(-1.0, -1.0);
+    let tc = level(0.0, -1.0);
+    let tr = level(1.0, -1.0);
+    let ml = level(-1.0, 0.0);
+    let mr = level(1.0, 0.0);
+    let bl = level(-1.0, 1.0);
+    let bc = level(0.0, 1.0);
+    let br = level(1.0, 1.0);
+    let gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+    let gy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr);
+    (gx * gx + gy * gy).sqrt().clamp(0.0, 1.0)
+}
+
+/// The shader's `mote`: one speck of dust drifting down the frame on its
+/// own lane, its lane, size, speed and sway hashed from its number.
+fn mote(uv: [f32; 2], k: f32, picture: &Picture<'_>) -> f32 {
+    let a = hash([k, 1.0], 3.0);
+    let b = hash([k, 2.0], 5.0);
+    let c = hash([k, 3.0], 7.0);
+    let speed = 0.02 + b * 0.05;
+    let y = fract(a - picture.time * speed);
+    let x = fract(c + (picture.time * (0.3 + a) + k).sin() * 0.02);
+    let aspect = picture.width as f32 / (picture.height as f32).max(1.0);
+    let dx = (uv[0] - x) * aspect;
+    let dy = uv[1] - y;
+    let radius = 0.003 + b * 0.006;
+    (1.0 - smoothstep(0.0, radius, (dx * dx + dy * dy).sqrt())) * (0.4 + c * 0.6)
+}
+
+/// A look that reads its neighbours or the frame's time, drawn from the
+/// display library's own helpers. `rgb` is the picture at `uv` in the
+/// display encoding.
 fn soft_look(
     id: &str,
     rgb: Rgb,
@@ -1736,21 +1864,12 @@ fn soft_look(
             let lift = p(0) / 100.0;
             let soft = soften(uv, 3.0, picture);
             let base = mix(rgb, soft, look_shadows(rgb) * p(1) / 100.0);
-            look_lift_gamma_gain(
-                base,
-                [lift * 0.05; 3],
-                [1.0 + lift * 0.45; 3],
-                [1.0; 3],
-            )
+            look_lift_gamma_gain(base, [lift * 0.05; 3], [1.0 + lift * 0.45; 3], [1.0; 3])
         }
         "concat.peach" => {
             let glow = p(0) / 100.0;
             let skin = look_hue_mask(rgb, 25.0, 40.0);
-            let out = mix(
-                rgb,
-                soften(uv, 4.0, picture),
-                skin * p(1) / 100.0 * 0.7,
-            );
+            let out = mix(rgb, soften(uv, 4.0, picture), skin * p(1) / 100.0 * 0.7);
             let out = look_hsl_band(
                 out,
                 20.0,
@@ -1761,7 +1880,195 @@ fn soft_look(
             );
             let out = look_matte(out, glow * 0.06, 1.0);
             let out = look_contrast(out, 1.0 - glow * 0.1);
-            look_split_tone(out, [0.0; 3], [0.05 * glow, 0.02 * glow, 0.0], glow)
+            look_split_tone(out, [0.0; 3], [0.05, 0.02, 0.0], glow)
+        }
+        "concat.digicam" => {
+            let f = p(0) / 100.0;
+            let bright = look_highlights(rgb);
+            let out = std::array::from_fn(|channel| rgb[channel] + bright * f * 0.35);
+            let out = look_saturation(out, 1.0 + f * 0.3);
+            let out = look_contrast(out, 1.0 + f * 0.15);
+            let out = look_split_tone(out, [0.0; 3], [-0.02, 0.04, 0.06], f);
+            let soft = soften(uv, 2.0, picture);
+            let out = std::array::from_fn(|channel| {
+                out[channel] + (rgb[channel] - soft[channel]) * (0.8 + f * 0.8)
+            });
+            let grain = grain_at(uv, p(1) / 100.0 * 0.14, picture);
+            std::array::from_fn(|channel| out[channel] + grain[channel])
+        }
+        "concat.vhs" => {
+            let bleed = p(0) / 100.0;
+            let lines = p(1) / 100.0;
+            let texel = [
+                1.0 / picture.width as f32,
+                1.0 / picture.height as f32,
+            ];
+            let off = texel[0] * bleed * 3.0;
+            let left = sample_at([uv[0] - off, uv[1]], picture);
+            let right = sample_at([uv[0] + off, uv[1]], picture);
+            let out = [left[0], rgb[1], right[2]];
+            let up = sample_at([uv[0], uv[1] - texel[1]], picture);
+            let up2 = sample_at([uv[0], uv[1] - 2.0 * texel[1]], picture);
+            let smear = std::array::from_fn(|channel| (up[channel] + up2[channel]) * 0.5);
+            let out = mix(out, smear, bleed * 0.25);
+            let out = mix(out, soften(uv, 2.0, picture), bleed * 0.3);
+            let out = look_saturation(out, 1.3);
+            let row = fract(uv[1] * picture.height as f32 / 3.0);
+            let stripe = if row >= 0.5 { 1.0 } else { 0.0 };
+            let shade = 1.0 - lines * 0.25 * stripe;
+            let grain = grain_at(uv, lines * 0.08, picture);
+            std::array::from_fn(|channel| out[channel] * shade + grain[channel])
+        }
+        "concat.super-8" => {
+            let faded = look_fade(rgb, 0.08);
+            let toned = look_split_tone(faded, [0.0; 3], [0.08, 0.0, -0.06], 1.0);
+            let grain = grain_at(uv, 0.05, picture);
+            std::array::from_fn(|channel| toned[channel] + grain[channel])
+        }
+        "concat.midnight" => {
+            let depth = p(0) / 100.0;
+            let out = look_film_curve(rgb, depth, 0.0);
+            let out = look_saturation(out, 1.0 - depth * 0.35);
+            let out = look_split_tone(out, [-0.05, 0.0, 0.12], [0.0; 3], depth);
+            let out = look_tint_midtones(out, [0.0, 0.0, 0.08], depth);
+            let grain = grain_at(uv, p(1) / 100.0 * 0.1, picture);
+            std::array::from_fn(|channel| out[channel] + grain[channel])
+        }
+        "concat.film" => {
+            let warmth = p(1) / 100.0;
+            let out = look_matte(look_film_curve(rgb, 0.6, 0.6), 0.03, 0.97);
+            let out = look_tint_midtones(out, [0.06, 0.0, -0.06], warmth);
+            let out = halation(
+                uv,
+                out,
+                0.7,
+                8.0,
+                [1.0, 0.6, 0.3],
+                0.15 + warmth * 0.1,
+                picture,
+            );
+            let grain = grain_at(uv, p(0) / 100.0 * 0.12, picture);
+            std::array::from_fn(|channel| out[channel] + grain[channel])
+        }
+        "concat.neon" => {
+            let glow = p(0) / 100.0;
+            let punch = p(1) / 100.0;
+            let out = look_split_tone(
+                rgb,
+                [0.18, -0.1, 0.18],
+                [-0.1, 0.1, 0.15],
+                glow,
+            );
+            let out = look_contrast(out, 1.0 + punch * 0.5);
+            let out = look_saturation(out, 1.0 + punch * 0.6);
+            halation(uv, out, 0.75, 10.0, [1.0, 1.0, 1.0], glow * 0.4, picture)
+        }
+        "concat.pink-fuzz" => {
+            let haze = p(0) / 100.0;
+            let out = look_matte(rgb, haze * 0.1, 1.0);
+            let out = look_contrast(out, 1.0 - haze * 0.2);
+            let out = look_saturation(out, 1.0 - haze * 0.15);
+            let out = look_split_tone(out, [0.0; 3], [0.1, -0.04, 0.08], p(1) / 100.0);
+            halation(
+                uv,
+                out,
+                0.5,
+                12.0,
+                [1.0, 0.85, 0.95],
+                haze * 0.55,
+                picture,
+            )
+        }
+        "concat.soft-light" => {
+            let lift = p(0) / 100.0;
+            let out = look_matte(rgb, lift * 0.1, 1.0 - lift * 0.04);
+            let out = look_contrast(out, 1.0 - lift * 0.18);
+            let out = look_saturation(out, 1.0 - lift * 0.12);
+            let out = look_split_tone(out, [0.0; 3], [0.07, 0.02, -0.06], p(1) / 100.0);
+            halation(uv, out, 0.6, 10.0, [1.0, 0.97, 0.9], lift * 0.35, picture)
+        }
+        "concat.daydream" => {
+            let haze = p(0) / 100.0;
+            let warmth = p(1) / 100.0;
+            let keep = 1.0 - look_hue_mask(rgb, 25.0, 40.0) * 0.6;
+            let out = look_matte(rgb, haze * 0.08, 1.0 - haze * 0.03);
+            let out = look_contrast(out, 1.0 - haze * 0.12);
+            let out = look_split_tone(
+                out,
+                [0.0, 0.0, 0.04],
+                [0.08, 0.02, -0.05],
+                warmth * keep,
+            );
+            halation(
+                uv,
+                out,
+                0.55,
+                14.0,
+                [1.0, 0.9, 0.75],
+                haze * 0.5,
+                picture,
+            )
+        }
+        "concat.marquee" => {
+            let lights = p(0) / 100.0;
+            let depth = p(1) / 100.0;
+            let out = look_film_curve(rgb, depth * 0.8, 0.0);
+            let out = look_split_tone(out, [0.0, 0.0, 0.1], [0.0; 3], depth);
+            let lit = look_highlights(rgb)
+                * smoothstep(0.15, 0.5, look_chroma(rgb))
+                * (1.0 - look_hue_mask(rgb, 25.0, 40.0));
+            let out = mix(out, look_saturation(out, 1.6), lit * lights);
+            halation(uv, out, 0.7, 8.0, [1.0; 3], lights * 0.5, picture)
+        }
+        "concat.rain" => {
+            let haze = p(0) / 100.0;
+            let chill = p(1) / 100.0;
+            let out = look_matte(rgb, haze * 0.08, 1.0 - haze * 0.02);
+            let out = look_saturation(out, 1.0 - haze * 0.4);
+            let out = look_contrast(out, 1.0 - haze * 0.08);
+            let out = look_split_tone(out, [0.0, 0.0, 0.1], [0.0; 3], chill);
+            let out = look_tint_midtones(out, [0.0, 0.0, 0.06], chill);
+            halation(
+                uv,
+                out,
+                0.65,
+                12.0,
+                [0.85, 0.92, 1.0],
+                haze * 0.45,
+                picture,
+            )
+        }
+        "concat.retro-cartoon" => {
+            let levels = p(0).round().max(2.0);
+            let ink = edge_at(uv, picture) * p(1) / 100.0;
+            let flat: Rgb = std::array::from_fn(|channel| {
+                if rgb[channel] > 1.0 {
+                    rgb[channel]
+                } else {
+                    (rgb[channel] * levels).floor().min(levels - 1.0) / (levels - 1.0)
+                }
+            });
+            flat.map(|channel| channel * (1.0 - ink))
+        }
+        "concat.falling-dust" => {
+            let leak = p(1) / 100.0;
+            let dust = p(0) / 100.0;
+            let out = look_matte(rgb, 0.04, 0.97);
+            let out = look_split_tone(out, [0.0; 3], [0.12, 0.03, -0.08], leak);
+            let away = ((uv[0] - 1.05) * (uv[0] - 1.05) + (uv[1] + 0.1) * (uv[1] + 0.1)).sqrt();
+            let wash = (1.0 - smoothstep(0.0, 0.9, away)) * leak * 0.55;
+            let out = std::array::from_fn(|channel| {
+                let tint = [1.0f32, 0.72, 0.4][channel] * wash;
+                1.0 - (1.0 - out[channel]) * (1.0 - tint)
+            });
+            let mut glow = 0.0f32;
+            for k in 0..28 {
+                glow += mote(uv, k as f32, picture);
+            }
+            let lift = [1.0f32, 0.95, 0.85];
+            std::array::from_fn(|channel| {
+                out[channel] + lift[channel] * glow.min(1.0) * dust * 0.8
+            })
         }
         _ => return None,
     };

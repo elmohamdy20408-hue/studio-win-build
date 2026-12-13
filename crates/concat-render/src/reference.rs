@@ -106,7 +106,11 @@ fn draw(output: &mut Frame, plan: &FramePlan, layer: &PlannedLayer) {
     let picture = if layer.effects.is_empty() {
         picture
     } else {
-        Cow::Owned(crate::cpu_grade::grade(&picture, &layer.effects))
+        Cow::Owned(crate::cpu_grade::grade(
+            &picture,
+            &layer.effects,
+            plan.seconds(),
+        ))
     };
 
     let weigh = Weighing {
