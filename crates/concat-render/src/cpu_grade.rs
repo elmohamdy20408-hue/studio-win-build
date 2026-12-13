@@ -516,10 +516,10 @@ fn grade_wheels(level: Rgb, lift: Rgb, gamma: Rgb, gain: Rgb) -> Rgb {
 /// either end carried on past it by as much.
 fn curve_at(curve: Curve, level: f32) -> f32 {
     let inside = level.clamp(0.0, 1.0);
-    let count = (curve[0][3] as i32).clamp(2, 8);
+    let count = (curve[0][3] as i32).clamp(2, 8) as usize;
     let mut index = 0usize;
-    for k in 1..7 {
-        if k < count - 1 && inside >= curve[k][0] {
+    for k in 1..7usize {
+        if k + 1 < count && inside >= curve[k][0] {
             index = k;
         }
     }
@@ -527,8 +527,8 @@ fn curve_at(curve: Curve, level: f32) -> f32 {
     let b = curve[index + 1];
     let y = if inside <= curve[0][0] {
         curve[0][1]
-    } else if inside >= curve[count as usize - 1][0] {
-        curve[count as usize - 1][1]
+    } else if inside >= curve[count - 1][0] {
+        curve[count - 1][1]
     } else {
         let h = (b[0] - a[0]).max(1e-6);
         let s = (inside - a[0]) / h;
