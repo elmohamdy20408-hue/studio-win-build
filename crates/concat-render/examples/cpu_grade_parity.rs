@@ -109,9 +109,7 @@ fn main() {
         ),
         ("concat.sharpen", vec![("amount", 1.4)]),
         ("concat.vignette", vec![("strength", 70.0)]),
-        ("concat.pixelate", vec![("size", 12.0)]),
         ("concat.posterize", vec![("levels", 5.0)]),
-        ("concat.threshold", vec![("level", 45.0)]),
         (
             "concat.adjust",
             vec![
@@ -137,6 +135,12 @@ fn main() {
                 ("luma.2.y", 1.0),
             ],
         ),
+    ];
+    // Packages this module refuses by name: measured and printed, but not
+    // counted, because the app will not draw them on the CPU at all.
+    let refused: Vec<(&str, Vec<(&str, f64)>)> = vec![
+        ("concat.pixelate", vec![("size", 12.0)]),
+        ("concat.threshold", vec![("level", 45.0)]),
     ];
     let mut failures = 0;
     for (id, changed) in cases {
@@ -184,6 +188,33 @@ fn main() {
                 if passed { "pass" } else { "FAIL" }
             );
         }
+    }
+    for (id, changed) in &refused {
+        let package = catalogue.get(id).expect("a bundled colour control");
+        let set: BTreeMap<String, f64> = changed
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), *value))
+            .collect();
+        let mut passes = package.trial_passes();
+        passes.push(package.pass(&set, None).expect("the changed control"));
+        let ours = cpu.grade(&source, &passes);
+        let theirs = gpu.grade(&source, &passes);
+        let mut errors: Vec<u8> = ours
+            .pixels()
+            .iter()
+            .zip(theirs.pixels())
+            .enumerate()
+            .filter(|(at, _)| at % 4 != 3)
+            .map(|(_, (ours, theirs))| ours.abs_diff(*theirs))
+            .collect();
+        errors.sort_unstable();
+        let mean =
+            errors.iter().map(|error| f64::from(*error)).sum::<f64>() / errors.len() as f64;
+        println!(
+            "REFUSED-PARITY {id} mean={mean:.4} p99={} max={}",
+            errors[errors.len() * 99 / 100],
+            errors.last().copied().unwrap_or(0)
+        );
     }
     // The transitions: two pictures and a moment through the cut, drawn
     // both ways.
