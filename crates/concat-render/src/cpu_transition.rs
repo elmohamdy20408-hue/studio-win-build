@@ -49,6 +49,36 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "concat.blur-dissolve"
             | "concat.zoom-blur-transition"
             | "concat.radial-blur-transition"
+            | "elmohamdy.alternating-strips"
+            | "elmohamdy.arrow-wipe"
+            | "elmohamdy.barn-doors"
+            | "elmohamdy.blinds"
+            | "elmohamdy.box-in"
+            | "elmohamdy.checker-wipe"
+            | "elmohamdy.corner-wipe"
+            | "elmohamdy.cross-wipe"
+            | "elmohamdy.curtain-drop"
+            | "elmohamdy.diagonal-wipe"
+            | "elmohamdy.diamond-wipe"
+            | "elmohamdy.door-open"
+            | "elmohamdy.flash-reveal"
+            | "elmohamdy.fold-open"
+            | "elmohamdy.grid-rows"
+            | "elmohamdy.hex-wipe"
+            | "elmohamdy.liquid-warp"
+            | "elmohamdy.mosaic-blocks"
+            | "elmohamdy.page-peel"
+            | "elmohamdy.pixel-reveal"
+            | "elmohamdy.radial-bars"
+            | "elmohamdy.slice-shift"
+            | "elmohamdy.spiral-wipe"
+            | "elmohamdy.split-vertical"
+            | "elmohamdy.square-crop"
+            | "elmohamdy.star-wipe"
+            | "elmohamdy.tilt-wipe"
+            | "elmohamdy.triangle-wipe"
+            | "elmohamdy.vertical-blinds"
+            | "elmohamdy.wave-wipe"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
@@ -148,6 +178,184 @@ impl<'a> Picture<'a> {
             top + (bottom - top) * fy
         })
     }
+}
+
+/// The mask a drop-in package sweeps across the picture, in 0..1, at
+/// `progress`. Each one is the package's own `mask()` translated line for
+/// line; `None` means this module has no twin for it.
+fn drop_mask(id: &str, uv: [f32; 2], p: f32) -> Option<f32> {
+    let x = uv[0];
+    let y = uv[1];
+    let fract = |v: f32| v - v.floor();
+    let value = match id {
+        "elmohamdy.alternating-strips" => {
+            let i = (x * 8.0).floor();
+            let local = fract(x * 8.0);
+            let dir = i - 2.0 * (i * 0.5).floor();
+            let inner = if dir < 0.5 { 1.0 - local } else { local };
+            let order = (i / 8.0) * 0.55 + inner * 0.45;
+            (p * 1.1 - order) * 30.0 + 0.5
+        }
+        "elmohamdy.arrow-wipe" => {
+            let head = (1.0 - x) * 0.55 + (y - 0.5).abs() * 1.2;
+            let body = (1.0 - x) * 0.55 + ((y - 0.5).abs() - 0.18).max(0.0) * 1.2;
+            let d = if (y - 0.5).abs() < 0.18 { body } else { head };
+            (p * 1.15 - d) * 30.0 + 0.5
+        }
+        "elmohamdy.barn-doors" => {
+            let d = (x - 0.5).abs() * 2.0;
+            (p * 1.05 - d) * 40.0 + 0.5
+        }
+        "elmohamdy.blinds" => {
+            let local = fract(y * 12.0);
+            (p * 1.02 - local) * 40.0 + 0.5
+        }
+        "elmohamdy.box-in" => {
+            let ring = x.min(1.0 - x).min(y.min(1.0 - y)) * 2.0;
+            let order = 1.0 - ring;
+            (p * 1.05 - order) * 40.0 + 0.5
+        }
+        "elmohamdy.checker-wipe" => {
+            let i = (x * 8.0).floor();
+            let j = (y * 8.0).floor();
+            let cx = (i + 0.5) / 8.0 - 0.5;
+            let cy = (j + 0.5) / 8.0 - 0.5;
+            let order = ((cx * cx + cy * cy).sqrt() * 1.6).clamp(0.0, 1.0);
+            (p * 1.1 - order) * 20.0 + 0.5
+        }
+        "elmohamdy.corner-wipe" => {
+            let order = (x + (1.0 - y)) * 0.5;
+            (p * 1.05 - order) * 40.0 + 0.5
+        }
+        "elmohamdy.cross-wipe" => {
+            let d = (x - 0.5).abs().min((y - 0.5).abs()) * 2.0;
+            (p * 1.05 - d) * 40.0 + 0.5
+        }
+        "elmohamdy.curtain-drop" => {
+            let hem = p * 1.1 - 0.05 * (x * 12.566_370_614).sin();
+            (hem - y) * 60.0 + 0.5
+        }
+        "elmohamdy.diagonal-wipe" => {
+            let d = (x + y) * 0.5;
+            (p * 1.05 - d) * 40.0 + 0.5
+        }
+        "elmohamdy.diamond-wipe" => {
+            let d = (x - 0.5).abs() + (y - 0.5).abs();
+            (p * 1.05 - d) * 40.0 + 0.5
+        }
+        "elmohamdy.door-open" => {
+            let d = (x - 0.5).abs() * 2.0;
+            let q = smoothstep(0.0, 1.0, p);
+            (q * 1.6 - d * 1.55) * 30.0 + 0.5
+        }
+        "elmohamdy.flash-reveal" => {
+            let d = ((x - 0.5) * (x - 0.5) + (y - 0.5) * (y - 0.5)).sqrt() * 1.42;
+            (p * 1.25 - d) * 25.0 + 0.5
+        }
+        "elmohamdy.fold-open" => {
+            let d = (x - 0.5).abs() * 2.0;
+            let q = p * p;
+            (q * 1.05 - d) * 40.0 + 0.5
+        }
+        "elmohamdy.grid-rows" => {
+            let order = (y * 10.0).floor() / 9.0;
+            (p * 1.05 - order) * 40.0 + 0.5
+        }
+        "elmohamdy.hex-wipe" => {
+            let cx = x - 0.5;
+            let cy = y - 0.5;
+            let d = (cx.abs() * 2.0).max(cx.abs() + cy.abs() * 1.15) * 2.0 / 2.15;
+            (p * 1.05 - d) * 30.0 + 0.5
+        }
+        "elmohamdy.liquid-warp" => {
+            let wob = 0.06 * (x * 7.0 + p * 6.0).sin() + 0.03 * (x * 19.0).sin();
+            let edge = p * 1.15 - 0.08 + wob;
+            (edge - y) * 45.0 + 0.5
+        }
+        "elmohamdy.mosaic-blocks" => {
+            let cx = ((x * 16.0).floor() + 0.5) / 16.0 - 0.5;
+            let cy = ((y * 9.0).floor() + 0.5) / 9.0 - 0.5;
+            let order = ((cx * cx + cy * cy).sqrt() * 1.9).clamp(0.0, 1.0);
+            (p * 1.12 - order) * 26.0 + 0.5
+        }
+        "elmohamdy.page-peel" => {
+            let d = ((1.0 - x) + y) * 0.5;
+            (p * 1.08 - d) * 40.0 + 0.5
+        }
+        "elmohamdy.pixel-reveal" => {
+            let i = (x * 14.0).floor();
+            let j = (y * 14.0).floor();
+            let order = fract((i * 12.9898 + j * 78.233).sin() * 43758.5453);
+            (p * 1.12 - order) * 22.0 + 0.5
+        }
+        "elmohamdy.radial-bars" => {
+            let cx = x - 0.5;
+            let cy = y - 0.5;
+            let mut a = cy.atan2(cx) / std::f32::consts::TAU;
+            if a < 0.0 {
+                a += 1.0;
+            }
+            let bar = (a * 12.0).floor() / 12.0;
+            let r = ((cx * cx + cy * cy).sqrt() * 1.7).clamp(0.0, 1.0);
+            let order = bar * 0.6 + r * 0.4;
+            (p * 1.1 - order) * 30.0 + 0.5
+        }
+        "elmohamdy.slice-shift" => {
+            let i = (y * 12.0).floor();
+            let stagger = fract((i * 7.13).sin() * 911.0) * 0.35;
+            let local = ((p - stagger) / 0.65).clamp(0.0, 1.0);
+            (local * 1.1 - (1.0 - x)) * 30.0 + 0.5
+        }
+        "elmohamdy.spiral-wipe" => {
+            let cx = x - 0.5;
+            let cy = y - 0.5;
+            let mut a = cy.atan2(cx) / std::f32::consts::TAU;
+            if a < 0.0 {
+                a += 1.0;
+            }
+            let r = (cx * cx + cy * cy).sqrt() * 1.414;
+            let order = fract(a + r * 1.5);
+            (p * 1.1 - order) * 30.0 + 0.5
+        }
+        "elmohamdy.split-vertical" => {
+            let d = (y - 0.5).abs() * 2.0;
+            (p * 1.05 - d) * 40.0 + 0.5
+        }
+        "elmohamdy.square-crop" => {
+            let d = (x - 0.5).abs().max((y - 0.5).abs()) * 2.0;
+            (p * 1.05 - d) * 40.0 + 0.5
+        }
+        "elmohamdy.star-wipe" => {
+            let cx = x - 0.5;
+            let cy = y - 0.5;
+            let a = cy.atan2(cx);
+            let r = (cx * cx + cy * cy).sqrt() * 1.414;
+            let edge = 0.34 + 0.10 * (5.0 * a).cos();
+            let d = (r / edge) / 3.0;
+            (p * 1.05 - d) * 30.0 + 0.5
+        }
+        "elmohamdy.tilt-wipe" => {
+            let c = 0.349f32.cos();
+            let s = 0.349f32.sin();
+            let t = x * c + y * s;
+            let order = ((t + 0.2) / 1.25).clamp(0.0, 1.0);
+            (p * 1.08 - order) * 40.0 + 0.5
+        }
+        "elmohamdy.triangle-wipe" => {
+            let d = (1.0 - y) * 0.9 + (x - 0.5).abs() * 0.8;
+            (p * 1.15 - d) * 30.0 + 0.5
+        }
+        "elmohamdy.vertical-blinds" => {
+            let local = fract(x * 14.0);
+            (p * 1.02 - local) * 40.0 + 0.5
+        }
+        "elmohamdy.wave-wipe" => {
+            let edge = p * 1.12 - 0.06 + 0.055 * (x * 9.0).sin();
+            (edge - y) * 50.0 + 0.5
+        }
+        _ => return None,
+    };
+    Some(value.clamp(0.0, 1.0))
 }
 
 /// Where `uv` was before a twist about the centre, taken in pixels so the
@@ -671,6 +879,60 @@ fn mix_at(
             }
             acc.map(|value| value * 0.1)
         }
+        "elmohamdy.luma-wipe" => {
+            // The incoming shot arrives first where the outgoing one is
+            // brightest, the cutoff sweeping from white down past black.
+            if progress <= 0.0 {
+                return from.at(uv);
+            }
+            if progress >= 1.0 {
+                return to.at(uv);
+            }
+            let s = (params(0) / 100.0).clamp(0.0, 1.0);
+            let cutoff = (1.0 - progress) * (1.0 + s) - s * 0.5;
+            let outgoing = from.at(uv);
+            let level = 0.2126 * outgoing[0] + 0.7152 * outgoing[1] + 0.0722 * outgoing[2];
+            let w = if s < 1e-4 {
+                if level >= cutoff {
+                    1.0
+                } else {
+                    0.0
+                }
+            } else {
+                ((level - cutoff) / s).clamp(0.0, 1.0)
+            };
+            mix(outgoing, to.at(uv), w)
+        }
+        "elmohamdy.whip-blur" => {
+            // Both pictures smear across the cut while one slides over the
+            // other: twelve taps along the horizontal.
+            if progress <= 0.0 {
+                return from.at(uv);
+            }
+            if progress >= 1.0 {
+                return to.at(uv);
+            }
+            let k = (params(0) / 100.0).clamp(0.0, 1.0);
+            let e = progress * progress * (3.0 - 2.0 * progress);
+            let shift = k * 0.25 * size[0];
+            let radius = (std::f32::consts::PI * progress.clamp(0.0, 1.0)).sin()
+                * k * 0.02 * size[1];
+            let smear = |picture: &Picture<'_>, centre: [f32; 2]| -> Rgb {
+                let mut sum = [0.0f32; 3];
+                for tap in 0..12 {
+                    let t = (tap as f32 + 0.5) / 12.0 - 0.5;
+                    let at = [centre[0] + 2.0 * t * radius / size[0], centre[1]];
+                    let sample = picture.at(at);
+                    for channel in 0..3 {
+                        sum[channel] += sample[channel];
+                    }
+                }
+                sum.map(|value| value / 12.0)
+            };
+            let outgoing = smear(from, [uv[0] + e * shift / size[0], uv[1]]);
+            let incoming = smear(to, [uv[0] - (1.0 - e) * shift / size[0], uv[1]]);
+            mix(outgoing, incoming, smoothstep(0.35, 0.65, progress))
+        }
         "concat.fade-white" => {
             let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
             let light = 1.0 - (progress * 2.0 - 1.0).abs();
@@ -761,6 +1023,11 @@ fn mix_at(
             }
             sum.map(|channel| channel / 5.0)
         }
-        _ => from.at(uv),
+        other => match drop_mask(other, uv, smoothstep(0.0, 1.0, progress)) {
+            // Every drop-in package is the same recipe: a mask swept across
+            // the picture, then a mix by it.
+            Some(weight) => mix(from.at(uv), to.at(uv), weight),
+            None => from.at(uv),
+        },
     }
 }
