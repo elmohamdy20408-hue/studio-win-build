@@ -449,9 +449,19 @@ def render_frame(mcp, project, moment, out_png, method, work, tag):
     if not ok:
         return False, "export", f"export_start refused: {text[:300]}"
     log(f"export_start said: {str(text)[:200]}")
-    # An export job is "j1", "j2"...; the other ids this reads are clips,
-    # media and tracks.
-    job = dig_id(None, text, prefixes=("j", "m", "c", "t")) or ""
+    # The app answers with its own JSON - {"job": "j1", ...} - so read the
+    # job by its name first, and only fall back to picking an id out of
+    # prose. (A short id like "j1" never survived that fallback's length
+    # test, which is what made every run stop at the baseline export.)
+    job = ""
+    try:
+        answer = json.loads(text)
+        if isinstance(answer, dict) and isinstance(answer.get("job"), str):
+            job = answer["job"]
+    except (TypeError, ValueError):
+        pass
+    if not job:
+        job = dig_id(None, text, prefixes=("j", "m", "c", "t")) or ""
     if not job:
         for token in (text or "").replace('"', " ").split():
             if len(token) > 3 and token[0].isalpha() and token[1:].isalnum():
