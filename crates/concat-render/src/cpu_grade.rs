@@ -32,6 +32,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.emboss"
             | "concat.find-edges"
             | "concat.chromatic-aberration"
+            | "concat.halftone"
     )
 }
 
@@ -463,6 +464,7 @@ enum Operation {
     Emboss(f32, f32),
     Edges(f32, f32),
     Aberration(f32),
+    Halftone(f32),
     Vignette(f32),
     Pixelate(f32),
     Posterize(f32),
@@ -578,6 +580,7 @@ impl Grade {
                     "concat.chromatic-aberration" => {
                         Operation::Aberration(scalar(pass, 0))
                     }
+                    "concat.halftone" => Operation::Halftone(scalar(pass, 0)),
                     "concat.vignette" => Operation::Vignette(scalar(pass, 0)),
                     "concat.pixelate" => Operation::Pixelate(scalar(pass, 0)),
                     "concat.posterize" => Operation::Posterize(scalar(pass, 0)),
@@ -642,6 +645,26 @@ impl Grade {
                 let e = ((gx * gx + gy * gy).sqrt() * strength * 0.1).clamp(0.0, 1.0);
                 let v = if *invert > 0.5 { e } else { 1.0 - e };
                 [v; 3]
+            }
+            Operation::Halftone(size) => {
+                // Drawn in the display encoding: dots whose area goes as the
+                // darkness of the cell they sit in.
+                let cell = size.max(2.0);
+                let at = [uv[0] * picture.width as f32, uv[1] * picture.height as f32];
+                let middle = [
+                    ((at[0] / cell).floor() + 0.5) * cell,
+                    ((at[1] / cell).floor() + 0.5) * cell,
+                ];
+                let seen = luma_of(to_display(picture.at([
+                    middle[0] / picture.width as f32,
+                    middle[1] / picture.height as f32,
+                ])));
+                let level = seen.clamp(0.0, 1.0);
+                let radius = (1.0 - level).sqrt() * cell * 0.7071;
+                let dx = at[0] - middle[0];
+                let dy = at[1] - middle[1];
+                let ink = 1.0 - smoothstep(radius - 0.75, radius + 0.75, (dx * dx + dy * dy).sqrt());
+                from_display([(1.0 - ink) * seen.max(1.0); 3])
             }
             Operation::Aberration(shift) => {
                 let scale = shift / (0.5 * picture.width as f32);
