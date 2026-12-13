@@ -1542,7 +1542,7 @@ fn balance(kelvin: f32, tint: f32) -> Mat {
 // not drawn here and stays refused.
 
 /// The looks drawn natively, by package id.
-const LOOKS: [&str; 24] = [
+const LOOKS: [&str; 33] = [
     "concat.autumn",
     "concat.bleach-bypass",
     "concat.bronze",
@@ -1567,6 +1567,15 @@ const LOOKS: [&str; 24] = [
     "concat.umber",
     "concat.warm",
     "concat.winter-cool",
+    "concat.vintage",
+    "concat.retro-70s",
+    "concat.vaporwave",
+    "concat.cyberpunk",
+    "concat.delicious",
+    "concat.sci-fi",
+    "concat.tropical",
+    "concat.golden-hour",
+    "concat.spooky",
 ];
 
 fn look_saturation(rgb: Rgb, amount: f32) -> Rgb {
@@ -1923,6 +1932,56 @@ fn look(id: &str, rgb: Rgb, uv: [f32; 2], params: &[f32]) -> Option<Rgb> {
         "concat.winter-cool" => {
             let balanced = look_white_balance(rgb, 8800.0);
             look_saturation(look_fade(balanced, 0.06), 0.8)
+        }
+        "concat.vintage" => {
+            let age = p(0) / 100.0;
+            let tint = p(1) / 100.0;
+            let out = look_matte(rgb, age * 0.12, 1.0 - age * 0.06);
+            let out = look_saturation(out, 1.0 - age * 0.35);
+            let out = look_contrast(out, 1.0 - age * 0.1);
+            let out = look_hsl_band(out, 120.0, 70.0, -35.0 * tint, 1.0 - tint * 0.1, 1.0);
+            let out = look_tint_midtones(out, [0.05, 0.03, -0.08], tint);
+            look_vignette(out, uv, age * 0.4)
+        }
+        "concat.retro-70s" => {
+            let faded = look_fade(rgb, 0.1);
+            let tinted = look_tint_midtones(faded, [0.1, 0.06, -0.12], 1.0);
+            look_saturation(tinted, 0.85)
+        }
+        "concat.vaporwave" => {
+            let toned = look_split_tone(rgb, [0.1, 0.0, 0.15], [0.0, 0.08, 0.12], 1.0);
+            look_saturation(toned, 1.3)
+        }
+        "concat.cyberpunk" => {
+            let toned = look_split_tone(rgb, [0.08, -0.02, 0.12], [-0.05, 0.08, 0.1], 1.0);
+            look_contrast(look_saturation(toned, 1.15), 1.15)
+        }
+        "concat.delicious" => {
+            let balanced = look_white_balance(rgb, 5200.0);
+            look_s_curve(look_saturation(balanced, 1.3), 0.25)
+        }
+        "concat.sci-fi" => {
+            let balanced = look_white_balance(rgb, 8200.0);
+            let toned = look_split_tone(balanced, [-0.02, 0.03, 0.06], [0.0, 0.02, 0.03], 1.0);
+            look_saturation(toned, 0.85)
+        }
+        "concat.tropical" => {
+            let toned = look_split_tone(rgb, [0.0; 3], [-0.06, 0.05, 0.08], 1.0);
+            look_contrast(look_saturation(toned, 1.35), 1.1)
+        }
+        "concat.golden-hour" => {
+            let glow = p(0) / 100.0;
+            let out = look_white_balance(rgb, p(1));
+            let out = look_split_tone(out, [0.05, 0.0, 0.04], [0.14, 0.05, 0.0], glow);
+            look_matte(out, glow * 0.04, 1.0)
+        }
+        "concat.spooky" => {
+            let dread = p(0) / 100.0;
+            let out = look_saturation(rgb, 1.0 - dread * 0.6);
+            let out = look_film_curve(out, dread, 0.0);
+            let out = look_contrast(out, 1.0 + dread * 0.2);
+            let out = look_tint_midtones(out, [-0.08, 0.1, 0.06], dread);
+            look_vignette(out, uv, dread * 0.85)
         }
         _ => return None,
     };
