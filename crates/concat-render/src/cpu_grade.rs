@@ -35,7 +35,6 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.halftone"
             | "concat.glow"
             | "concat.edge-glow"
-            | "concat.corona"
     )
 }
 
@@ -543,12 +542,6 @@ enum Operation {
     Emboss(f32, f32),
     Edges(f32, f32),
     EdgeGlow(f32, f32),
-    Corona {
-        threshold: f32,
-        radius: f32,
-        amount: f32,
-        cool: f32,
-    },
     Aberration(f32),
     Halftone(f32),
     Vignette(f32),
@@ -666,12 +659,6 @@ impl Grade {
                     "concat.edge-glow" => {
                         Operation::EdgeGlow(scalar(pass, 0), scalar(pass, 1))
                     }
-                    "concat.corona" => Operation::Corona {
-                        threshold: scalar(pass, 0),
-                        radius: scalar(pass, 1),
-                        amount: scalar(pass, 2),
-                        cool: scalar(pass, 3),
-                    },
                     "concat.chromatic-aberration" => {
                         Operation::Aberration(scalar(pass, 0))
                     }
@@ -752,74 +739,6 @@ impl Grade {
                     - luma_of(picture.at([uv[0], uv[1] - step[1]]));
                 let e = ((gx * gx + gy * gy).sqrt() * 4.0).clamp(0.0, 1.0) * amount * 0.01;
                 rgb.map(|channel| channel + channel * e * 2.0 + e * 0.2)
-            }
-            Operation::Corona {
-                threshold,
-                radius,
-                amount,
-                cool,
-            } => {
-                // A corona gathered off the blown highlights by twelve taps
-                // on a golden-angle spiral, then laid on as light: the gate
-                // is judged in the display encoding, and the colour goes
-                // from white towards the icy blue of a cold window.
-                let size = [picture.width as f32, picture.height as f32];
-                let sigma = radius / 100.0 * size[0].max(size[1]) * 0.5;
-                let th = threshold / 100.0;
-                let gate = |at: [f32; 2]| -> [f32; 4] {
-                    let p = picture.premultiplied(at);
-                    let alpha = p[3].max(0.0);
-                    let light = [
-                        p[0] / alpha.max(1e-6),
-                        p[1] / alpha.max(1e-6),
-                        p[2] / alpha.max(1e-6),
-                    ];
-                    let d = to_display(light.map(|channel| channel.max(0.0)));
-                    let level = luma_of(d) * alpha;
-                    let opened = smoothstep(th, (th + 0.3).min(1.0), level);
-                    [
-                        d[0] * opened * alpha,
-                        d[1] * opened * alpha,
-                        d[2] * opened * alpha,
-                        alpha,
-                    ]
-                };
-                let mut sum = [0.0f32; 4];
-                let mut total = 0.0f32;
-                for tap in 0..12 {
-                    let fi = tap as f32 + 0.5;
-                    let angle = fi * 2.399_963_2;
-                    let reach = sigma * (fi / 12.0).sqrt() * 2.0;
-                    let dir = [angle.cos(), angle.sin()];
-                    let w = (-(reach * reach) / (2.0 * sigma * sigma)).exp();
-                    let seen = gate([
-                        uv[0] + dir[0] * reach / size[0],
-                        uv[1] + dir[1] * reach / size[1],
-                    ]);
-                    for channel in 0..4 {
-                        sum[channel] += seen[channel] * w;
-                    }
-                    total += w;
-                }
-                let bloom = if total <= 0.0 {
-                    gate(uv)
-                } else {
-                    [sum[0] / total, sum[1] / total, sum[2] / total, sum[3] / total]
-                };
-                let level = luma_of([bloom[0].max(0.0), bloom[1].max(0.0), bloom[2].max(0.0)]);
-                let k = (cool / 100.0).clamp(0.0, 1.0);
-                let tint = [
-                    1.0 + (0.55 - 1.0) * k,
-                    1.0 + (0.78 - 1.0) * k,
-                    1.0 + (1.0 - 1.0) * k,
-                ];
-                let base = to_display(rgb);
-                let lit = [
-                    base[0] + tint[0] * level * (amount / 100.0) * 1.8,
-                    base[1] + tint[1] * level * (amount / 100.0) * 1.8,
-                    base[2] + tint[2] * level * (amount / 100.0) * 1.8,
-                ];
-                from_display(lit)
             }
             Operation::Halftone(size) => {
                 // Drawn in the display encoding: dots whose area goes as the
