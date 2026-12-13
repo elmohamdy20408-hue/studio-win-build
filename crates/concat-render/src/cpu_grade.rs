@@ -26,6 +26,10 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.curves"
             | "concat.adjust"
             | "concat.sharpen"
+            | "concat.vignette"
+            | "concat.pixelate"
+            | "concat.posterize"
+            | "concat.threshold"
     )
 }
 
@@ -137,6 +141,10 @@ enum Operation {
     /// works, as its own shader runs them.
     Adjust(Box<Panel>),
     Sharpen(f32),
+    Vignette(f32),
+    Pixelate(f32),
+    Posterize(f32),
+    Threshold(f32),
 }
 
 /// The Adjust panel's knobs, read out of the pass's own uniform.
@@ -244,6 +252,10 @@ impl Grades {
                         blue: curve_table(curve(pass, 124)),
                     })),
                     "concat.sharpen" => Operation::Sharpen(scalar(pass, 0)),
+                    "concat.vignette" => Operation::Vignette(scalar(pass, 0)),
+                    "concat.pixelate" => Operation::Pixelate(scalar(pass, 0)),
+                    "concat.posterize" => Operation::Posterize(scalar(pass, 0)),
+                    "concat.threshold" => Operation::Threshold(scalar(pass, 0)),
                     _ => return None,
                 };
                 Some(Grade {
@@ -286,6 +298,46 @@ impl Grade {
             } => from_display(curves(to_display(rgb), bright, red, green, blue)),
             Operation::Adjust(panel) => panel.apply(rgb, uv, picture),
             Operation::Sharpen(amount) => sharpen(rgb, uv, picture, *amount),
+            Operation::Vignette(strength) => {
+                let dx = (uv[0] - 0.5) * 2.0;
+                let dy = (uv[1] - 0.5) * 2.0;
+                let d = (dx * dx + dy * dy).sqrt();
+                let s = strength / 100.0;
+                let fall = smoothstep(1.4 - s * 0.9, 1.6 - s * 0.3, d);
+                rgb.map(|channel| channel * (1.0 - fall * (0.4 + 0.6 * s)).powf(2.4))
+            }
+            Operation::Pixelate(size) => {
+                // Sixteen reads inside the block, averaged - the shader's
+                // own 4x4 grid over the block it lands in.
+                let block = size.round().max(1.0);
+                let corner = [
+                    (uv[0] * picture.width as f32 / block).floor() * block,
+                    (uv[1] * picture.height as f32 / block).floor() * block,
+                ];
+                let mut sum = [0.0f32; 3];
+                for y in 0..4 {
+                    for x in 0..4 {
+                        let at = [
+                            (corner[0] + (x as f32 + 0.5) * block / 4.0) / picture.width as f32,
+                            (corner[1] + (y as f32 + 0.5) * block / 4.0) / picture.height as f32,
+                        ];
+                        let sample = picture.at(at);
+                        for channel in 0..3 {
+                            sum[channel] += sample[channel];
+                        }
+                    }
+                }
+                sum.map(|value| value / 16.0)
+            }
+            Operation::Posterize(levels) => {
+                let steps = levels.round().max(2.0) - 1.0;
+                rgb.map(|channel| (channel * steps).round() / steps)
+            }
+            Operation::Threshold(level) => {
+                let luma = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+                let value = if luma >= level * 0.01 { 1.0 } else { 0.0 };
+                [value; 3]
+            }
         };
         std::array::from_fn(|channel| {
             let mixed = rgb[channel] + (treated[channel] - rgb[channel]) * self.strength;

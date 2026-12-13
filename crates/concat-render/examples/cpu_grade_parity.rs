@@ -108,6 +108,10 @@ fn main() {
             ],
         ),
         ("concat.sharpen", vec![("amount", 1.4)]),
+        ("concat.vignette", vec![("strength", 70.0)]),
+        ("concat.pixelate", vec![("size", 12.0)]),
+        ("concat.posterize", vec![("levels", 5.0)]),
+        ("concat.threshold", vec![("level", 45.0)]),
         (
             "concat.adjust",
             vec![
