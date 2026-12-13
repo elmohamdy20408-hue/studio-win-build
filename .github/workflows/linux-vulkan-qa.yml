@@ -31,6 +31,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.93.1
+      - name: Compare native CPU grades against Mesa Vulkan
+        run: |
+          mkdir -p out
+          set -o pipefail
+          cargo run -p concat-render --example cpu_grade_parity 2>&1 | tee out/cpu-grade-parity.log
       - name: Timeline export on Mesa Vulkan
         run: |
           mkdir -p out
