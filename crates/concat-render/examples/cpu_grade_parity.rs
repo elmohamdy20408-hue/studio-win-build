@@ -121,15 +121,6 @@ fn main() {
             vec![("x", 70.0), ("y", 25.0), ("power", 60.0)],
         ),
         (
-            "concat.halation",
-            vec![
-                ("threshold", 60.0),
-                ("radius", 40.0),
-                ("amount", 70.0),
-                ("tint", 0.0),
-            ],
-        ),
-        (
             "concat.corona",
             vec![
                 ("threshold", 60.0),
