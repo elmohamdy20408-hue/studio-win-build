@@ -24,7 +24,7 @@ on:
       fixture:
         description: Timeline fixture to open from the installed app
         type: choice
-        options: [landscape, portrait-mix, portrait-40-real, arabic-default, shader-refusal, transition-refusal]
+        options: [landscape, portrait-mix, portrait-40-real, arabic-default, shader-refusal, transition-refusal, graded]
         default: landscape
       mode:
         type: choice
@@ -230,6 +230,48 @@ jobs:
             } while ((Get-Date) -lt $until)
             Shot "99-export-result"
           }
+          if ($env:QA_FIXTURE -eq 'graded') {
+            # The graded export is kept, then the same picture is exported
+            # again with no grade at all: the two frames are what proves the
+            # CPU drew the colour instead of quietly skipping it.
+            $graded = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
+            if ($graded.Count -ne 1) { throw "Expected one graded export, found $($graded.Count)" }
+            Move-Item $graded[0].FullName "$env:GITHUB_WORKSPACE\out\graded.mp4"
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
+            $plain = Join-Path $env:USERPROFILE "gui-export\Export Plain"
+            $proc2 = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList "--project", "`"$plain`"" -PassThru -RedirectStandardOutput out\stdout-plain.txt -RedirectStandardError out\stderr-plain.txt
+            $sw2 = [Diagnostics.Stopwatch]::StartNew()
+            while ($sw2.Elapsed.TotalSeconds -lt 120) {
+              Start-Sleep -Milliseconds 700
+              $proc2.Refresh()
+              if ($proc2.HasExited) { break }
+              if ($proc2.MainWindowHandle -ne 0) { break }
+            }
+            if ($proc2.MainWindowHandle -eq 0) { throw "The ungraded twin did not open" }
+            [W]::MoveWindow($proc2.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+            [W]::SetForegroundWindow($proc2.MainWindowHandle) | Out-Null
+            Start-Sleep -Seconds 8
+            [System.Windows.Forms.SendKeys]::SendWait('^e')
+            Start-Sleep -Seconds 2
+            Click 850 671
+            $until2 = (Get-Date).AddSeconds(150)
+            do {
+              Start-Sleep -Seconds 3
+              if ($proc2.HasExited) { break }
+              $again = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
+              if ($again.Count -eq 1) {
+                try {
+                  $stable = [System.IO.File]::Open($again[0].FullName, 'Open', 'Read', 'None')
+                  $stable.Dispose()
+                  break
+                } catch [System.IO.IOException] { }
+              }
+            } while ((Get-Date) -lt $until2)
+            $again = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
+            if ($again.Count -ne 1) { throw "Expected one ungraded export, found $($again.Count)" }
+            Move-Item $again[0].FullName "$env:GITHUB_WORKSPACE\out\plain.mp4"
+            if (-not $proc2.HasExited) { Stop-Process -Id $proc2.Id; $proc2.WaitForExit() }
+          }
 
       - name: Verify the actual MP4
         if: inputs.mode == 'export'
@@ -238,6 +280,39 @@ jobs:
           QA_FIXTURE: ${{ inputs.fixture }}
         run: |
           $ErrorActionPreference = "Stop"
+          if ($env:QA_FIXTURE -eq 'graded') {
+            $graded = Join-Path "$env:GITHUB_WORKSPACE\out" 'graded.mp4'
+            $plain = Join-Path "$env:GITHUB_WORKSPACE\out" 'plain.mp4'
+            foreach ($one in @($graded, $plain)) {
+              if (-not (Test-Path $one)) { throw "Missing export $one" }
+            }
+            foreach ($log in @('out\stderr.txt','out\stderr-plain.txt')) {
+              if (-not (Select-String -Path $log -SimpleMatch 'export: drawing with the CPU compositor, no graphics device')) { throw "$log did not prove CPU compositing" }
+              if (-not (Select-String -Path $log -SimpleMatch 'export: encoding with libopenh264 (software)')) { throw "$log did not prove software OpenH264" }
+            }
+            foreach ($one in @($graded, $plain)) {
+              $probe = & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate -of json $one
+              if ($LASTEXITCODE -ne 0) { throw "ffprobe failed on $one" }
+              $data = ($probe -join "`n") | ConvertFrom-Json
+              $v = @($data.streams | Where-Object codec_type -eq 'video')
+              if ($v.Count -ne 1 -or $v[0].codec_name -ne 'h264' -or $v[0].width -ne 1920 -or $v[0].height -ne 1080 -or $v[0].avg_frame_rate -ne '30/1') { throw "Wrong video stream in $one" }
+              & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -xerror -i $one -map 0:v -f null -
+              if ($LASTEXITCODE -ne 0) { throw "Could not decode $one" }
+            }
+            function Luma([string]$file) {
+              $out = & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -f lavfi -i "movie=$($file -replace '\\','/'):seek_point=1,signalstats" -show_entries frame_tags=lavfi.signalstats.YAVG -of csv=p=0
+              if ($LASTEXITCODE -ne 0 -or -not $out) { throw "Could not measure $file" }
+              return [double](($out -split "`n" | Where-Object { $_.Trim() -ne '' })[-1])
+            }
+            $gradedLuma = Luma $graded
+            $plainLuma = Luma $plain
+            "graded luma $gradedLuma, plain luma $plainLuma, difference $($gradedLuma - $plainLuma)" | Tee-Object out\graded-difference.txt
+            if (($gradedLuma - $plainLuma) -lt 20) { throw "The grade did not reach the exported picture: $gradedLuma against $plainLuma" }
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1 -i $graded -frames:v 1 -y out\graded-frame.png
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1 -i $plain -frames:v 1 -y out\plain-frame.png
+            if ($LASTEXITCODE -ne 0) { throw 'Could not capture the two frames' }
+            exit 0
+          }
           $files = @(Get-ChildItem "$env:USERPROFILE\Movies" -File -Filter *.mp4 -ErrorAction SilentlyContinue)
           if ($env:QA_FIXTURE -in @('shader-refusal','transition-refusal')) {
             if ($files.Count -ne 0) { throw 'The editor wrote a file with an unsupported effect' }
