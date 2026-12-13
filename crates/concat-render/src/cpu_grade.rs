@@ -37,8 +37,6 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.edge-glow"
             | "concat.corona"
             | "concat.lens-flare"
-            | "concat.luma-key"
-            | "concat.remove-black"
     )
 }
 
@@ -48,9 +46,7 @@ pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
     if pass.lut.is_some() {
         return false;
     }
-    Spread::new(pass).is_some()
-        || Spiral::new(pass).is_some()
-        || Keyed::new(pass).is_some()
+    Spread::new(pass).is_some() || Spiral::new(pass).is_some()
         || (pass.stages.is_empty() && cpu_grade_supported(&pass.package))
 }
 
@@ -74,10 +70,6 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
         }
         if let Some(spiral) = Spiral::new(pass) {
             out = spiral.apply(&out);
-            continue;
-        }
-        if let Some(keyed) = Keyed::new(pass) {
-            out = keyed.apply(&out);
             continue;
         }
         if !pass.stages.is_empty() {
@@ -349,112 +341,6 @@ impl Spread {
                         pixel[at + 3] = (own_alpha * 255.0).round().clamp(0.0, 255.0) as u8;
                     }
                 }
-            }
-        }
-        out
-    }
-}
-
-/// A package that takes the layer's alpha away, not only its colour: the
-/// two keys. The point operations above hand back a colour and keep the
-/// alpha they were given, so a key is drawn over the whole frame of its own
-/// - and straight onto the eight-bit frame, since its alpha is the answer.
-enum Keying {
-    /// Darker than a threshold goes, fading back in over the softness.
-    Luma {
-        threshold: f32,
-        softness: f32,
-        invert: bool,
-    },
-    /// Black taken out by unmultiplying: the brightest channel is how much
-    /// of the picture there is.
-    RemoveBlack { threshold: f32, strength: f32 },
-}
-
-struct Keyed {
-    keying: Keying,
-    /// What the host mixes the result over the untouched layer by, which
-    /// is the pass's own intensity knob, held between nothing and all.
-    amount: f32,
-}
-
-impl Keyed {
-    fn new(pass: &ShaderPass) -> Option<Self> {
-        let keying = match pass.package.as_str() {
-            "concat.luma-key" => Keying::Luma {
-                threshold: scalar(pass, 0) / 100.0,
-                softness: (scalar(pass, 1) / 100.0).max(0.001),
-                invert: scalar(pass, 2) > 0.5,
-            },
-            "concat.remove-black" => Keying::RemoveBlack {
-                threshold: scalar(pass, 0) / 100.0,
-                strength: scalar(pass, 1),
-            },
-            _ => return None,
-        };
-        Some(Self {
-            keying,
-            amount: pass.intensity.clamp(0.0, 1.0),
-        })
-    }
-
-    fn apply(&self, picture: &Frame) -> Frame {
-        let width = picture.width() as usize;
-        let height = picture.height() as usize;
-        let mut out = picture.clone();
-        for y in 0..height {
-            for x in 0..width {
-                let at = (y * width + x) * 4;
-                let pixels = out.pixels_mut();
-                let alpha = f32::from(pixels[at + 3]) / 255.0;
-                let rgb = [
-                    linear(f32::from(pixels[at])),
-                    linear(f32::from(pixels[at + 1])),
-                    linear(f32::from(pixels[at + 2])),
-                ];
-                let (treated, kept) = match self.keying {
-                    Keying::Luma {
-                        threshold,
-                        softness,
-                        invert,
-                    } => {
-                        let level = luma_of(rgb);
-                        let keep = if invert {
-                            1.0 - smoothstep(threshold, threshold + softness, level)
-                        } else {
-                            smoothstep(threshold - softness, threshold, level)
-                        };
-                        (rgb, alpha * keep)
-                    }
-                    Keying::RemoveBlack { threshold, strength } => {
-                        let most = rgb[0].max(rgb[1]).max(rgb[2]);
-                        if most <= 0.0 {
-                            ([0.0; 3], 0.0)
-                        } else {
-                            let black = threshold.clamp(0.0, 0.99);
-                            let level = most.powf(1.0 / 2.4);
-                            let lifted = (level - black).max(0.0) / (1.0 - black);
-                            let light = lifted.powf(2.4);
-                            let taken = (light * strength / 100.0).clamp(0.0, 1.0);
-                            let kept_colour = rgb.map(|channel| channel * (light / most).min(1.0));
-                            let front = kept_colour.map(|channel| channel / taken.max(1e-4));
-                            let ceiling = kept_colour[0]
-                                .max(kept_colour[1])
-                                .max(kept_colour[2])
-                                .max(1.0);
-                            (front.map(|channel| channel.min(ceiling)), alpha * taken)
-                        }
-                    }
-                };
-                let mixed = std::array::from_fn::<f32, 4, _>(|channel| {
-                    let base = if channel == 3 { alpha } else { rgb[channel] };
-                    let over = if channel == 3 { kept } else { treated[channel] };
-                    base + (over - base) * self.amount
-                });
-                for channel in 0..3 {
-                    pixels[at + channel] = encode_channel(mixed[channel]);
-                }
-                pixels[at + 3] = (mixed[3] * 255.0).round().clamp(0.0, 255.0) as u8;
             }
         }
         out

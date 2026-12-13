@@ -121,14 +121,6 @@ fn main() {
             vec![("x", 70.0), ("y", 25.0), ("power", 60.0)],
         ),
         (
-            "concat.luma-key",
-            vec![("threshold", 40.0), ("softness", 20.0), ("invert", 0.0)],
-        ),
-        (
-            "concat.remove-black",
-            vec![("threshold", 10.0), ("strength", 100.0)],
-        ),
-        (
             "concat.corona",
             vec![
                 ("threshold", 60.0),
