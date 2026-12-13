@@ -109,6 +109,7 @@ fn main() {
         ),
         ("concat.sharpen", vec![("amount", 1.4)]),
         ("concat.vignette", vec![("strength", 70.0)]),
+        ("concat.gaussian-blur", vec![("radius", 6.0)]),
         ("concat.posterize", vec![("levels", 5.0)]),
         (
             "concat.adjust",
@@ -141,11 +142,6 @@ fn main() {
     let refused: Vec<(&str, Vec<(&str, f64)>)> = vec![
         ("concat.pixelate", vec![("size", 12.0)]),
         ("concat.threshold", vec![("level", 45.0)]),
-        // A direct Gaussian matches the shader from a radius of six, but
-        // not at the two ends: a wide radius is drawn at a third of the
-        // pixels, and a radius of one reads edges differently. Refused
-        // until it is drawn the way the package's own passes draw it.
-        ("concat.gaussian-blur", vec![("radius", 6.0)]),
     ];
     let mut failures = 0;
     for (id, changed) in cases {

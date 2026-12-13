@@ -28,6 +28,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.sharpen"
             | "concat.vignette"
             | "concat.posterize"
+            | "concat.gaussian-blur"
     )
 }
 
@@ -70,64 +71,188 @@ impl Spread {
         }
     }
 
-    /// A Gaussian of `sigma` of the picture's pixels, across and then down,
-    /// premultiplied by alpha so a transparent pixel's colour never bleeds
-    /// into the picture beside it.
+    /// The package's own three passes: `across` weighs the layer along its
+    /// rows, at a third of the pixels from a radius of six; `down` weighs
+    /// that down its columns, at a third of those; and the last pass reads
+    /// it back over the layer. Blurring at a third of the pixels is what
+    /// the shader does, so it is what this does, or the picture would not
+    /// match at a wide radius.
     fn apply(&self, picture: &Frame) -> Frame {
         let width = picture.width() as usize;
         let height = picture.height() as usize;
-        let reach = (3.0 * self.sigma).ceil().max(1.0) as isize;
-        let mut weights = Vec::with_capacity((reach * 2 + 1) as usize);
-        let mut total = 0.0f32;
-        for offset in -reach..=reach {
-            let weight = (-((offset as f32).powi(2)) / (2.0 * self.sigma * self.sigma)).exp();
-            weights.push(weight);
-            total += weight;
-        }
-        let source = picture.pixels();
-        // Across first, into four floats a pixel: premultiplied light and
-        // alpha, so the second pass weighs the same thing the shader does.
-        let mut across = vec![0.0f32; width * height * 4];
-        for y in 0..height {
-            for x in 0..width {
+        let sigma = self.sigma;
+        let across_shrink = ((sigma as usize) / 3).max(1);
+        let down_shrink = if sigma < 6.0 {
+            64
+        } else {
+            ((sigma as usize) / 3).max(1)
+        };
+        let across_width = width.div_ceil(across_shrink).max(1);
+        let down_width = width.div_ceil(down_shrink).max(1);
+        let down_height = height.div_ceil(down_shrink).max(1);
+        let source = Picture {
+            pixels: picture.pixels(),
+            width,
+            height,
+        };
+        let reach = (3.0 * sigma).ceil().max(1.0) as isize;
+        let weight = |d: f32| (-(d * d) / (2.0 * sigma * sigma)).exp();
+
+        // across: a horizontal Gaussian at `across_width` columns.
+        let mut across = vec![0.0f32; across_width * height * 4];
+        for row in 0..height {
+            let v = (row as f32 + 0.5) / height as f32;
+            for column in 0..across_width {
+                let u = (column as f32 + 0.5) / across_width as f32;
+                let centre = u * width as f32;
                 let mut sum = [0.0f32; 4];
-                for (index, offset) in (-reach..=reach).enumerate() {
-                    let sx = (x as isize + offset).clamp(0, width as isize - 1) as usize;
-                    let at = (y * width + sx) * 4;
-                    let alpha = f32::from(source[at + 3]) / 255.0;
-                    let weight = weights[index];
-                    for channel in 0..3 {
-                        sum[channel] += linear(f32::from(source[at + channel])) * alpha * weight;
+                let mut total = 0.0f32;
+                for offset in -reach..=reach {
+                    let at = centre + offset as f32;
+                    let w = weight(at - centre);
+                    let sample = source.premultiplied([(at + 0.5) / width as f32, v]);
+                    for channel in 0..4 {
+                        sum[channel] += sample[channel] * w;
                     }
-                    sum[3] += alpha * weight;
+                    total += w;
                 }
-                let out_at = (y * width + x) * 4;
+                let at = (row * across_width + column) * 4;
                 for channel in 0..4 {
-                    across[out_at + channel] = sum[channel] / total;
+                    across[at + channel] = sum[channel] / total;
                 }
             }
         }
+
+        // down: the same weighting down the columns of `across`, at a
+        // third of its rows, read back between its own pixels.
+        let mut down = vec![0.0f32; down_width * down_height * 4];
+        let across_picture = Samples {
+            pixels: &across,
+            width: across_width,
+            height,
+        };
+        for row in 0..down_height {
+            let v = (row as f32 + 0.5) / down_height as f32;
+            let centre = v * height as f32;
+            for column in 0..down_width {
+                let u = (column as f32 + 0.5) / down_width as f32;
+                let mut sum = [0.0f32; 4];
+                let mut total = 0.0f32;
+                for offset in -reach..=reach {
+                    let at = centre + offset as f32;
+                    let w = weight(at - centre);
+                    let sample = across_picture.at([u, (at + 0.5) / height as f32]);
+                    for channel in 0..4 {
+                        sum[channel] += sample[channel] * w;
+                    }
+                    total += w;
+                }
+                let at = (row * down_width + column) * 4;
+                for channel in 0..4 {
+                    down[at + channel] = sum[channel] / total;
+                }
+            }
+        }
+
+        // The last pass reads `down` back over the layer, between its
+        // pixels; past the outermost ones it carries on as it was going,
+        // its slope taken from the pixel in from the edge.
+        let down_picture = Samples {
+            pixels: &down,
+            width: down_width,
+            height: down_height,
+        };
         let mut out = picture.clone();
         for y in 0..height {
+            let v = (y as f32 + 0.5) / height as f32;
             for x in 0..width {
-                let mut sum = [0.0f32; 4];
-                for (index, offset) in (-reach..=reach).enumerate() {
-                    let sy = (y as isize + offset).clamp(0, height as isize - 1) as usize;
-                    let at = (sy * width + x) * 4;
+                let u = (x as f32 + 0.5) / width as f32;
+                let at_x = u * down_width as f32 - 0.5;
+                let at_y = v * down_height as f32 - 0.5;
+                let inside_x = at_x.clamp(0.0, down_width as f32 - 1.0);
+                let inside_y = at_y.clamp(0.0, down_height as f32 - 1.0);
+                let mut blurred = down_picture.at([
+                    (inside_x + 0.5) / down_width as f32,
+                    (inside_y + 0.5) / down_height as f32,
+                ]);
+                let over_x = at_x - inside_x;
+                let over_y = at_y - inside_y;
+                if over_x != 0.0 || over_y != 0.0 {
+                    let back_x = -over_x.signum();
+                    let back_y = -over_y.signum();
+                    let x_only = down_picture.at([
+                        (inside_x + back_x + 0.5) / down_width as f32,
+                        (inside_y + 0.5) / down_height as f32,
+                    ]);
+                    let y_only = down_picture.at([
+                        (inside_x + 0.5) / down_width as f32,
+                        (inside_y + back_y + 0.5) / down_height as f32,
+                    ]);
+                    let both = down_picture.at([
+                        (inside_x + back_x + 0.5) / down_width as f32,
+                        (inside_y + back_y + 0.5) / down_height as f32,
+                    ]);
                     for channel in 0..4 {
-                        sum[channel] += across[at + channel] * weights[index];
+                        blurred[channel] += (blurred[channel] - x_only[channel]) * over_x.abs()
+                            + (blurred[channel] - y_only[channel]) * over_y.abs()
+                            + (blurred[channel] - x_only[channel] - y_only[channel] + both[channel])
+                                * over_x.abs()
+                                * over_y.abs();
                     }
                 }
-                let alpha = (sum[3] / total).clamp(0.0, 1.0);
+                let alpha = blurred[3].clamp(0.0, 1.0);
                 let at = (y * width + x) * 4;
                 let pixel = out.pixels_mut();
                 for channel in 0..3 {
-                    pixel[at + channel] = encode_channel(sum[channel] / total / alpha.max(1e-6));
+                    pixel[at + channel] = encode_channel(blurred[channel] / alpha.max(1e-6));
                 }
                 pixel[at + 3] = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
             }
         }
         out
+    }
+}
+
+/// A picture held as premultiplied floats, for the passes that draw into one
+/// of their own before the last.
+struct Samples<'a> {
+    pixels: &'a [f32],
+    width: usize,
+    height: usize,
+}
+
+impl Samples<'_> {
+    /// The four channels at `uv`, mixed between the pixels it lies among as
+    /// the device's sampler mixes them, and held at the edges.
+    fn at(&self, uv: [f32; 2]) -> [f32; 4] {
+        let x = uv[0] * self.width as f32 - 0.5;
+        let y = uv[1] * self.height as f32 - 0.5;
+        let x0 = x.floor();
+        let y0 = y.floor();
+        let fx = x - x0;
+        let fy = y - y0;
+        let read = |px: f32, py: f32| {
+            let px = px.clamp(0.0, self.width as f32 - 1.0) as usize;
+            let py = py.clamp(0.0, self.height as f32 - 1.0) as usize;
+            let at = (py * self.width + px) * 4;
+            [
+                self.pixels[at],
+                self.pixels[at + 1],
+                self.pixels[at + 2],
+                self.pixels[at + 3],
+            ]
+        };
+        let corners = [
+            read(x0, y0),
+            read(x0 + 1.0, y0),
+            read(x0, y0 + 1.0),
+            read(x0 + 1.0, y0 + 1.0),
+        ];
+        std::array::from_fn(|channel| {
+            let top = corners[0][channel] + (corners[1][channel] - corners[0][channel]) * fx;
+            let bottom = corners[2][channel] + (corners[3][channel] - corners[2][channel]) * fx;
+            top + (bottom - top) * fy
+        })
     }
 }
 
@@ -206,6 +331,41 @@ impl Picture<'_> {
             linear(f32::from(self.pixels[at + 1])),
             linear(f32::from(self.pixels[at + 2])),
         ]
+    }
+
+    /// The picture at `uv`, in light and premultiplied by its alpha, mixed
+    /// between the four pixels it lies among as the device's sampler mixes
+    /// them: what the blur's `pair` reads.
+    fn premultiplied(&self, uv: [f32; 2]) -> [f32; 4] {
+        let x = uv[0] * self.width as f32 - 0.5;
+        let y = uv[1] * self.height as f32 - 0.5;
+        let x0 = x.floor();
+        let y0 = y.floor();
+        let fx = x - x0;
+        let fy = y - y0;
+        let read = |px: f32, py: f32| {
+            let px = px.clamp(0.0, self.width as f32 - 1.0) as usize;
+            let py = py.clamp(0.0, self.height as f32 - 1.0) as usize;
+            let at = (py * self.width + px) * 4;
+            let alpha = f32::from(self.pixels[at + 3]) / 255.0;
+            [
+                linear(f32::from(self.pixels[at])) * alpha,
+                linear(f32::from(self.pixels[at + 1])) * alpha,
+                linear(f32::from(self.pixels[at + 2])) * alpha,
+                alpha,
+            ]
+        };
+        let corners = [
+            read(x0, y0),
+            read(x0 + 1.0, y0),
+            read(x0, y0 + 1.0),
+            read(x0 + 1.0, y0 + 1.0),
+        ];
+        std::array::from_fn(|channel| {
+            let top = corners[0][channel] + (corners[1][channel] - corners[0][channel]) * fx;
+            let bottom = corners[2][channel] + (corners[3][channel] - corners[2][channel]) * fx;
+            top + (bottom - top) * fy
+        })
     }
 }
 
