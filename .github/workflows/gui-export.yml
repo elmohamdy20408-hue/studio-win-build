@@ -181,26 +181,26 @@ jobs:
           function Invoke-ExportButton([IntPtr]$hwnd) {
             try {
               $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
-              if (-not $root) { "uia: no automation root" | Tee-Object -FilePath out\run.txt -Append; return $false }
+              if (-not $root) { "uia: no automation root" | Tee-Object -FilePath out\run.txt -Append | Out-Null; return $false }
               $buttons = $root.FindAll(
                 [System.Windows.Automation.TreeScope]::Descendants,
                 (New-Object System.Windows.Automation.PropertyCondition(
                   [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
                   [System.Windows.Automation.ControlType]::Button)))
               $names = @($buttons | ForEach-Object { $_.Current.Name })
-              "uia: buttons seen: $($names -join '|')" | Tee-Object -FilePath out\run.txt -Append
+              "uia: buttons seen: $($names -join '|')" | Tee-Object -FilePath out\run.txt -Append | Out-Null
               foreach ($b in $buttons) {
                 if ($b.Current.Name -match '(?i)export') {
                   $pattern = $null
                   if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
-                    "uia: pressed '$($b.Current.Name)'" | Tee-Object -FilePath out\run.txt -Append
+                    "uia: pressed '$($b.Current.Name)'" | Tee-Object -FilePath out\run.txt -Append | Out-Null
                     $pattern.Invoke()
                     return $true
                   }
                 }
               }
             } catch {
-              "uia: $($_.Exception.Message)" | Tee-Object -FilePath out\run.txt -Append
+              "uia: $($_.Exception.Message)" | Tee-Object -FilePath out\run.txt -Append | Out-Null
             }
             return $false
           }
@@ -226,13 +226,13 @@ jobs:
             }
             $g.Dispose(); $bmp.Dispose()
             if ($xs.Count -lt 200) {
-              "uia: no red button found ($($xs.Count) pixels)" | Tee-Object -FilePath out\run.txt -Append
+              "uia: no red button found ($($xs.Count) pixels)" | Tee-Object -FilePath out\run.txt -Append | Out-Null
               return $null
             }
             $xs.Sort(); $ys.Sort()
             $cx = $xs[[int]($xs.Count / 2)]
             $cy = $ys[[int]($ys.Count / 2)]
-            "uia: button colour found at $cx,$cy over $($xs.Count) pixels" | Tee-Object -FilePath out\run.txt -Append
+            "uia: button colour found at $cx,$cy over $($xs.Count) pixels" | Tee-Object -FilePath out\run.txt -Append | Out-Null
             return @($cx, $cy)
           }
           function PressExport([IntPtr]$hwnd, [int]$x, [int]$y) {
@@ -244,7 +244,7 @@ jobs:
               Click $found[0] $found[1]
               return
             }
-            "uia: falling back to the point $x,$y" | Tee-Object -FilePath out\run.txt -Append
+            "uia: falling back to the point $x,$y" | Tee-Object -FilePath out\run.txt -Append | Out-Null
             Click $x $y
           }
           function Click([int]$x, [int]$y) {
