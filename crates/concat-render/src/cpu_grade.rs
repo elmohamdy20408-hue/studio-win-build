@@ -387,12 +387,49 @@ fn mul(matrix: Mat, rgb: Rgb) -> Rgb {
     })
 }
 
+/// The display encoding and the way back, as tables: a grade asks for them
+/// several times a pixel, and a power is the expensive part of the whole
+/// pass. Built once, over `0..TABLE_SPAN` in `TABLE_STEPS` steps, and read
+/// with a straight-line interpolation between two neighbours; past the span
+/// the power itself answers, which is a highlight few pictures carry.
+const TABLE_STEPS: usize = 65_536;
+const TABLE_SPAN: f32 = 4.0;
+
+fn table(encode: bool) -> &'static [f32] {
+    static TO_DISPLAY: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
+    static FROM_DISPLAY: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
+    let cell = if encode { &TO_DISPLAY } else { &FROM_DISPLAY };
+    cell.get_or_init(|| {
+        let exponent = if encode { 1.0 / 2.4 } else { 2.4 };
+        (0..=TABLE_STEPS)
+            .map(|step| {
+                let x = step as f32 * TABLE_SPAN / TABLE_STEPS as f32;
+                x.powf(exponent)
+            })
+            .collect()
+    })
+}
+
+fn through(channel: f32, table: &[f32], exponent: f32) -> f32 {
+    let magnitude = channel.abs();
+    if magnitude >= TABLE_SPAN {
+        return channel.signum() * magnitude.powf(exponent);
+    }
+    let at = magnitude * (TABLE_STEPS as f32 / TABLE_SPAN);
+    let step = at as usize;
+    let rest = at - step as f32;
+    let value = table[step] + (table[step + 1] - table[step]) * rest;
+    channel.signum() * value
+}
+
 fn to_display(rgb: Rgb) -> Rgb {
-    rgb.map(|channel| channel.signum() * channel.abs().powf(1.0 / 2.4))
+    let table = table(true);
+    rgb.map(|channel| through(channel, table, 1.0 / 2.4))
 }
 
 fn from_display(rgb: Rgb) -> Rgb {
-    rgb.map(|channel| channel.signum() * channel.abs().powf(2.4))
+    let table = table(false);
+    rgb.map(|channel| through(channel, table, 2.4))
 }
 
 /// `by` added to a display-encoded colour, as far down as black and no
