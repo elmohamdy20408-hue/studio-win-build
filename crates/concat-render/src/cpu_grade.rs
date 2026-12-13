@@ -28,6 +28,8 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.sharpen"
             | "concat.vignette"
             | "concat.posterize"
+            | "concat.pixelate"
+            | "concat.threshold"
             | "concat.gaussian-blur"
             | "concat.emboss"
             | "concat.find-edges"
@@ -38,6 +40,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.corona"
             | "concat.lens-flare"
     ) || LOOKS.contains(&id)
+        || SOFT_LOOKS.contains(&id)
 }
 
 /// Whether this module can draw one pass of a chain: a point operation, or
@@ -619,6 +622,55 @@ impl Picture<'_> {
         ]
     }
 
+    /// The picture at `uv` as the display library's `sample_premultiplied`
+    /// reads it: encoded, then premultiplied by its alpha, mixed between
+    /// the four pixels it lies among as the device's sampler mixes them.
+    fn premultiplied_display(&self, uv: [f32; 2]) -> [f32; 4] {
+        let mixed = self.premultiplied(uv);
+        let alpha = mixed[3];
+        let straight = [
+            mixed[0] / alpha.max(1e-6),
+            mixed[1] / alpha.max(1e-6),
+            mixed[2] / alpha.max(1e-6),
+        ];
+        let encoded = to_display(straight);
+        // Four pixels as opaque as each other are the one fetch.
+        if (alpha - alpha.round()).abs() < 1e-4 {
+            return [
+                encoded[0] * alpha,
+                encoded[1] * alpha,
+                encoded[2] * alpha,
+                alpha,
+            ];
+        }
+        let x = uv[0] * self.width as f32 - 0.5;
+        let y = uv[1] * self.height as f32 - 0.5;
+        let first = [x.floor(), y.floor()];
+        let f = [x - first[0], y - first[1]];
+        let mut sum = [0.0f32; 4];
+        for down in 0..2 {
+            for right in 0..2 {
+                let px = (first[0] + right as f32).clamp(0.0, self.width as f32 - 1.0) as usize;
+                let py = (first[1] + down as f32).clamp(0.0, self.height as f32 - 1.0) as usize;
+                let at = (py * self.width + px) * 4;
+                let corner_alpha = f32::from(self.pixels[at + 3]) / 255.0;
+                let corner = to_display([
+                    linear(f32::from(self.pixels[at])),
+                    linear(f32::from(self.pixels[at + 1])),
+                    linear(f32::from(self.pixels[at + 2])),
+                ]);
+                let across = if right == 1 { f[0] } else { 1.0 - f[0] };
+                let along = if down == 1 { f[1] } else { 1.0 - f[1] };
+                let weight = across * along;
+                for channel in 0..3 {
+                    sum[channel] += corner[channel] * corner_alpha * weight;
+                }
+                sum[3] += corner_alpha * weight;
+            }
+        }
+        sum
+    }
+
     /// The picture at `uv`, in light and premultiplied by its alpha, mixed
     /// between the four pixels it lies among as the device's sampler mixes
     /// them: what the blur's `pair` reads.
@@ -697,6 +749,9 @@ enum Operation {
     /// One of the bundled looks, drawn from its own shader's helpers, with
     /// its knobs in the manifest's order.
     Look(&'static str, [f32; 4]),
+    /// One of the bundled looks that reads its neighbours as well as its
+    /// own pixel, drawn from the display library's `soften`.
+    SoftLook(&'static str, [f32; 4]),
     Aberration(f32),
     Halftone(f32),
     Vignette(f32),
@@ -827,8 +882,8 @@ impl Grade {
                     "concat.pixelate" => Operation::Pixelate(scalar(pass, 0)),
                     "concat.posterize" => Operation::Posterize(scalar(pass, 0)),
                     "concat.threshold" => Operation::Threshold(scalar(pass, 0)),
-                    other => match LOOKS.iter().copied().find(|look| *look == other) {
-                        Some(look) => Operation::Look(
+                    other => match SOFT_LOOKS.iter().copied().find(|look| *look == other) {
+                        Some(look) => Operation::SoftLook(
                             look,
                             [
                                 scalar(pass, 0),
@@ -837,7 +892,18 @@ impl Grade {
                                 scalar(pass, 3),
                             ],
                         ),
-                        None => return None,
+                        None => match LOOKS.iter().copied().find(|look| *look == other) {
+                            Some(look) => Operation::Look(
+                                look,
+                                [
+                                    scalar(pass, 0),
+                                    scalar(pass, 1),
+                                    scalar(pass, 2),
+                                    scalar(pass, 3),
+                                ],
+                            ),
+                            None => return None,
+                        },
                     },
                 };
                 Some(Grade {
@@ -941,6 +1007,19 @@ impl Grade {
                 let encoded = look(id, to_display(rgb), uv, params).unwrap_or(rgb);
                 return from_display(encoded);
             }
+            Operation::SoftLook(id, params) => {
+                // Drawn in the display encoding like a look, but read
+                // around its own pixel too; its answer goes back into light
+                // and is mixed over the picture there, as the display-space
+                // fragment does.
+                let encoded = soft_look(id, to_display(rgb), uv, params, picture)
+                    .unwrap_or_else(|| to_display(rgb));
+                let light = from_display(encoded);
+                return std::array::from_fn(|channel| {
+                    let mixed = rgb[channel] + (light[channel] - rgb[channel]) * self.strength;
+                    mixed.clamp(-65504.0, 65504.0)
+                });
+            }
             Operation::Halftone(size) => {
                 // Drawn in the display encoding: dots whose area goes as the
                 // darkness of the cell they sit in.
@@ -997,7 +1076,10 @@ impl Grade {
                             (corner[0] + (x as f32 + 0.5) * block / 4.0) / picture.width as f32,
                             (corner[1] + (y as f32 + 0.5) * block / 4.0) / picture.height as f32,
                         ];
-                        let sample = picture.at(at);
+                        let sample = picture.bilinear([
+                            at[0] / picture.width as f32,
+                            at[1] / picture.height as f32,
+                        ]);
                         for channel in 0..3 {
                             sum[channel] += sample[channel];
                         }
@@ -1577,6 +1659,119 @@ const LOOKS: [&str; 33] = [
     "concat.golden-hour",
     "concat.spooky",
 ];
+
+/// The looks that read their neighbours: a soft corner, a haze over the
+/// shadows, skin softened where it is skin. Each is drawn from the display
+/// library's `soften`, so each needs the picture beside its own pixel.
+const SOFT_LOOKS: [&str; 4] = [
+    "concat.polaroid",
+    "concat.dreamy",
+    "concat.night",
+    "concat.peach",
+];
+
+/// The shader's `soften`: the layer averaged over a square of taps `radius`
+/// pixels across, in the display encoding and premultiplied, so a
+/// transparent pixel's colour never bleeds into the picture beside it.
+fn soften(uv: [f32; 2], radius: f32, picture: &Picture<'_>) -> Rgb {
+    let tap = [
+        radius * 0.5 / picture.width as f32,
+        radius * 0.5 / picture.height as f32,
+    ];
+    let mut sum = [0.0f32; 4];
+    for y in -2..=2 {
+        for x in -2..=2 {
+            let at = [
+                uv[0] + x as f32 * tap[0],
+                uv[1] + y as f32 * tap[1],
+            ];
+            let sample = picture.premultiplied_display(at);
+            for channel in 0..4 {
+                sum[channel] += sample[channel];
+            }
+        }
+    }
+    let alpha = sum[3].max(1e-6);
+    [sum[0] / alpha, sum[1] / alpha, sum[2] / alpha]
+}
+
+/// A look that reads its neighbours, drawn from the display library's own
+/// helpers in the order its shader runs them. `rgb` is the picture at `uv`
+/// in the display encoding.
+fn soft_look(
+    id: &str,
+    rgb: Rgb,
+    uv: [f32; 2],
+    params: &[f32],
+    picture: &Picture<'_>,
+) -> Option<Rgb> {
+    let p = |slot: usize| params.get(slot).copied().unwrap_or(0.0);
+    let out = match id {
+        "concat.polaroid" => {
+            let f = p(0) / 100.0;
+            let w = p(1) / 100.0;
+            let out = look_matte(rgb, f * 0.1, 1.0 - f * 0.05);
+            let out = look_contrast(out, 1.0 - f * 0.1);
+            let out = look_saturation(out, 1.0 - f * 0.15);
+            let out = look_split_tone(
+                out,
+                [-0.06 * f, 0.05 * f, 0.08 * f],
+                [0.1 * w, 0.05 * w, -0.06 * w],
+                1.0,
+            );
+            let corner = (((uv[0] - 0.5) * (uv[0] - 0.5)
+                + (uv[1] - 0.5) * (uv[1] - 0.5))
+                .sqrt())
+                * 1.4142;
+            let amount = smoothstep(0.5, 1.0, corner) * f * 0.6;
+            let out = mix(out, soften(uv, 3.0, picture), amount);
+            look_vignette(out, uv, f * 0.3)
+        }
+        "concat.dreamy" => {
+            let soft = soften(uv, 3.0, picture);
+            let faded = look_fade(mix(rgb, soft, 0.4), 0.08);
+            look_saturation(faded, 0.9)
+        }
+        "concat.night" => {
+            let lift = p(0) / 100.0;
+            let soft = soften(uv, 3.0, picture);
+            let base = mix(rgb, soft, look_shadows(rgb) * p(1) / 100.0);
+            look_lift_gamma_gain(
+                base,
+                [lift * 0.05; 3],
+                [1.0 + lift * 0.45; 3],
+                [1.0; 3],
+            )
+        }
+        "concat.peach" => {
+            let glow = p(0) / 100.0;
+            let skin = look_hue_mask(rgb, 25.0, 40.0);
+            let out = mix(
+                rgb,
+                soften(uv, 4.0, picture),
+                skin * p(1) / 100.0 * 0.7,
+            );
+            let out = look_hsl_band(
+                out,
+                20.0,
+                45.0,
+                6.0 * glow,
+                1.0 + glow * 0.1,
+                1.0 + glow * 0.1,
+            );
+            let out = look_matte(out, glow * 0.06, 1.0);
+            let out = look_contrast(out, 1.0 - glow * 0.1);
+            look_split_tone(out, [0.0; 3], [0.05 * glow, 0.02 * glow, 0.0], glow)
+        }
+        _ => return None,
+    };
+    Some(out)
+}
+
+/// `a` mixed toward `b` by `amount`, channel by channel.
+fn mix(a: Rgb, b: Rgb, amount: f32) -> Rgb {
+    std::array::from_fn(|channel| a[channel] + (b[channel] - a[channel]) * amount)
+}
 
 fn look_saturation(rgb: Rgb, amount: f32) -> Rgb {
     let level = luma_of(rgb);
