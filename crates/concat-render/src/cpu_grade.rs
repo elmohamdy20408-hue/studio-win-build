@@ -1626,12 +1626,17 @@ fn look_hue(rgb: Rgb) -> f32 {
     } else {
         4.0 + (rgb[0] - rgb[1]) / span
     };
-    (turn / 6.0).fract().abs() * 360.0
+    // WGSL's `fract` is `x - floor(x)`, which is never negative; Rust's
+    // `fract` keeps the sign, so a red turned the other way would come out
+    // a different hue.
+    let sixth = turn / 6.0;
+    (sixth - sixth.floor()) * 360.0
 }
 
 fn look_hue_mask(rgb: Rgb, centre: f32, width: f32) -> f32 {
     let turned = (look_hue(rgb) - centre) / 360.0 + 0.5;
-    let d = ((turned.fract() * 360.0) - 180.0).abs();
+    let wrapped = turned - turned.floor();
+    let d = ((wrapped * 360.0) - 180.0).abs();
     (1.0 - smoothstep(width * 0.5, width, d)) * smoothstep(0.0, 0.25, look_chroma(rgb))
 }
 
