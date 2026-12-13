@@ -121,10 +121,10 @@ impl Grade {
             }),
             Operation::Saturation(amount) => {
                 // The shader grades the display encoding, then comes back.
-                let display = rgb.map(to_display);
+                let display = to_display(rgb);
                 let grey = luma(display);
                 let graded = display.map(|channel| grey * (1.0 - amount) + channel * amount);
-                graded.map(from_display)
+                from_display(graded)
             }
             Operation::Balance(adapt) => mul(adapt, rgb),
         };
