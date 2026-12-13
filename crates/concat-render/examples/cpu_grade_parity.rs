@@ -75,7 +75,7 @@ fn main() {
     assert_eq!((float(28), float(29), float(32), float(33)), (0.0, 0.0, 1.0, 1.0), "its ends");
     println!("LAYOUT adjust: temperature, tint, wheels and curves at their slots");
 
-    let cases: Vec<(&str, Vec<(&str, f64)>)> = [
+    let cases: Vec<(&str, Vec<(&str, f64)>)> = vec![
         ("concat.exposure", vec![("stops", 1.25)]),
         ("concat.contrast", vec![("amount", 62.0)]),
         ("concat.saturation", vec![("amount", 55.0)]),
