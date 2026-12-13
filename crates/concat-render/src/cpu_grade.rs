@@ -28,8 +28,6 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.sharpen"
             | "concat.vignette"
             | "concat.posterize"
-            | "concat.pixelate"
-            | "concat.threshold"
             | "concat.gaussian-blur"
             | "concat.emboss"
             | "concat.find-edges"
@@ -1685,7 +1683,7 @@ const LOOKS: [&str; 33] = [
 /// soften, a halation, an edge) or the frame's time (grain). Each is drawn
 /// from the display library's own helpers, in the order its shader runs
 /// them.
-const SOFT_LOOKS: [&str; 17] = [
+const SOFT_LOOKS: [&str; 16] = [
     "concat.polaroid",
     "concat.dreamy",
     "concat.night",
@@ -1701,7 +1699,6 @@ const SOFT_LOOKS: [&str; 17] = [
     "concat.daydream",
     "concat.marquee",
     "concat.rain",
-    "concat.retro-cartoon",
     "concat.falling-dust",
 ];
 

@@ -163,8 +163,6 @@ fn main() {
             ],
         ),
         ("concat.posterize", vec![("levels", 5.0)]),
-        ("concat.pixelate", vec![("size", 12.0)]),
-        ("concat.threshold", vec![("level", 45.0)]),
         ("concat.polaroid", vec![]),
         ("concat.dreamy", vec![]),
         ("concat.night", vec![]),
@@ -180,7 +178,6 @@ fn main() {
         ("concat.daydream", vec![]),
         ("concat.marquee", vec![]),
         ("concat.rain", vec![]),
-        ("concat.retro-cartoon", vec![]),
         ("concat.falling-dust", vec![]),
         ("concat.fisheye", vec![]),
         ("concat.spherize", vec![]),
@@ -214,7 +211,11 @@ fn main() {
     ];
     // Packages this module refuses by name: measured and printed, but not
     // counted, because the app will not draw them on the CPU at all.
-    let refused: Vec<(&str, Vec<(&str, f64)>)> = vec![];
+    let refused: Vec<(&str, Vec<(&str, f64)>)> = vec![
+        ("concat.pixelate", vec![("size", 12.0)]),
+        ("concat.threshold", vec![("level", 45.0)]),
+        ("concat.retro-cartoon", vec![]),
+    ];
     let mut failures = 0;
     for (id, changed) in cases {
         let package = catalogue.get(id).expect("a bundled colour control");
