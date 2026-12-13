@@ -68,7 +68,6 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "elmohamdy.liquid-warp"
             | "elmohamdy.mosaic-blocks"
             | "elmohamdy.page-peel"
-            | "elmohamdy.pixel-reveal"
             | "elmohamdy.radial-bars"
             | "elmohamdy.slice-shift"
             | "elmohamdy.spiral-wipe"
