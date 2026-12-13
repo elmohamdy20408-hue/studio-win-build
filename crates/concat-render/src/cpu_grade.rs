@@ -125,11 +125,7 @@ enum Operation {
     Saturation(f32),
     Balance(Mat),
     Vibrance(f32),
-    Wheels {
-        lift: Rgb,
-        gamma: Rgb,
-        gain: Rgb,
-    },
+    Wheels(Wheels),
     Curves {
         bright: Curve,
         red: Curve,
@@ -156,9 +152,7 @@ struct Panel {
     sharpen: f32,
     vignette: f32,
     fade: f32,
-    lift: Rgb,
-    gamma: Rgb,
-    gain: Rgb,
+    wheels: Wheels,
     bright: Curve,
     red: Curve,
     green: Curve,
@@ -201,11 +195,11 @@ impl Grades {
                         Operation::Balance(balance(scalar(pass, 0), scalar(pass, 1)))
                     }
                     "concat.vibrance" => Operation::Vibrance(scalar(pass, 0)),
-                    "concat.color-wheels" => Operation::Wheels {
-                        lift: wheel(pass, 0),
-                        gamma: wheel(pass, 4),
-                        gain: wheel(pass, 8),
-                    },
+                    "concat.color-wheels" => Operation::Wheels(Wheels::new(
+                        wheel(pass, 0),
+                        wheel(pass, 4),
+                        wheel(pass, 8),
+                    )),
                     "concat.curves" => Operation::Curves {
                         bright: curve(pass, 0),
                         red: curve(pass, 32),
@@ -237,9 +231,11 @@ impl Grades {
                         sharpen: scalar(pass, 10).clamp(0.0, 100.0),
                         vignette: scalar(pass, 11).clamp(0.0, 100.0),
                         fade: scalar(pass, 12).clamp(0.0, 100.0),
-                        lift: wheel(pass, 16),
-                        gamma: wheel(pass, 20),
-                        gain: wheel(pass, 24),
+                        wheels: Wheels::new(
+                            wheel(pass, 16),
+                            wheel(pass, 20),
+                            wheel(pass, 24),
+                        ),
                         bright: curve(pass, 28),
                         red: curve(pass, 60),
                         green: curve(pass, 92),
@@ -278,9 +274,7 @@ impl Grade {
                 });
                 from_display(mixed)
             }
-            Operation::Wheels { lift, gamma, gain } => {
-                from_display(grade_wheels(to_display(rgb), *lift, *gamma, *gain))
-            }
+            Operation::Wheels(wheels) => from_display(wheels.apply(to_display(rgb))),
             Operation::Curves {
                 bright,
                 red,
@@ -335,7 +329,7 @@ impl Panel {
         d = std::array::from_fn(|channel| {
             below[channel] * (1.0 - matte) + matte + (d[channel] - below[channel])
         });
-        d = grade_wheels(d, self.lift, self.gamma, self.gain);
+        d = self.wheels.apply(d);
         d = grade_curves(d, self.bright, self.red, self.green, self.blue);
         if self.sharpen > 0.0 {
             let texel = [
@@ -594,26 +588,53 @@ fn wheel_hue(wheel: Rgb) -> Rgb {
     chroma.map(|channel| channel / most.max(1e-6) * reach)
 }
 
-/// Lift, gamma and gain from three wheel knobs, on a display level.
-fn grade_wheels(level: Rgb, lift: Rgb, gamma: Rgb, gain: Rgb) -> Rgb {
-    let at_rest = |wheel: &Rgb| wheel.iter().all(|value| *value == 0.0);
-    if at_rest(&lift) && at_rest(&gamma) && at_rest(&gain) {
-        return level;
+/// Lift, gamma and gain from three wheel knobs, on a display level, with
+/// everything that does not change per pixel worked out once: the colour
+/// each wheel pushes towards, and the exponents its master makes.
+struct Wheels {
+    black: Rgb,
+    bend: Rgb,
+    scale: Rgb,
+    at_rest: bool,
+}
+
+impl Wheels {
+    fn new(lift: Rgb, gamma: Rgb, gain: Rgb) -> Self {
+        let at_rest = [&lift, &gamma, &gain]
+            .iter()
+            .all(|wheel| wheel.iter().all(|value| *value == 0.0));
+        let black = wheel_hue(lift).map(|channel| channel * 0.25 + lift[2] * 0.5);
+        let bend: Rgb = wheel_hue(gamma)
+            .map(|channel| channel * 0.5 + gamma[2])
+            .map(|bend| (-bend).exp2());
+        let scale: Rgb = wheel_hue(gain)
+            .map(|channel| channel * 0.5 + gain[2])
+            .map(|scale| scale.exp2());
+        Self {
+            black,
+            bend,
+            scale,
+            at_rest,
+        }
     }
-    let black = wheel_hue(lift).map(|channel| channel * 0.25 + lift[2] * 0.5);
-    let bend = wheel_hue(gamma).map(|channel| channel * 0.5 + gamma[2]);
-    let scale = wheel_hue(gain).map(|channel| channel * 0.5 + gain[2]);
-    let below = level.map(|channel| channel.min(1.0));
-    let mut graded: Rgb =
-        std::array::from_fn(|channel| below[channel] + black[channel] * (1.0 - below[channel]));
-    if bend.iter().any(|value| *value != 0.0) {
-        graded = std::array::from_fn(|channel| {
-            graded[channel].signum() * graded[channel].abs().powf((-bend[channel]).exp2())
+
+    fn apply(&self, level: Rgb) -> Rgb {
+        if self.at_rest {
+            return level;
+        }
+        let below = level.map(|channel| channel.min(1.0));
+        let mut graded: Rgb = std::array::from_fn(|channel| {
+            below[channel] + self.black[channel] * (1.0 - below[channel])
         });
+        if self.bend.iter().any(|value| *value != 1.0) {
+            graded = std::array::from_fn(|channel| {
+                graded[channel].signum() * graded[channel].abs().powf(self.bend[channel])
+            });
+        }
+        std::array::from_fn(|channel| {
+            (graded[channel] + (level[channel] - below[channel])) * self.scale[channel]
+        })
     }
-    std::array::from_fn(|channel| {
-        (graded[channel] + (level[channel] - below[channel])) * scale[channel].exp2()
-    })
 }
 
 /// A curve knob at `level`: the curve through its points between black and
