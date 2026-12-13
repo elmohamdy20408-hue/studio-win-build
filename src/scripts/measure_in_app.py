@@ -556,7 +556,11 @@ def main():
     global FFMPEG
     FFMPEG = find_ffmpeg(args.app)
 
-    work = args.out or tempfile.mkdtemp(prefix="measure-in-app-")
+    # Absolute, always: the app refuses to write outside the user's own
+    # folder, and it resolves a relative path against its own working
+    # directory - so a relative --out put every export outside it and the
+    # whole run stopped at the first one.
+    work = os.path.abspath(args.out or tempfile.mkdtemp(prefix="measure-in-app-"))
     os.makedirs(work, exist_ok=True)
     result = {"started": time.strftime("%Y-%m-%dT%H:%M:%S"), "app": args.app,
               "mode": args.mode, "render": args.render, "ffmpeg": FFMPEG,

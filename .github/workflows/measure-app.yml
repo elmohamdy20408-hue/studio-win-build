@@ -64,7 +64,7 @@ jobs:
           if (-not (Test-Path $exe)) { throw "no installed concat.exe" }
           # The app refuses to write outside the user's own folder, so the
           # frames and the JSON are made there and copied out afterwards.
-          $out = "$env:USERPROFILE\measure-${{ inputs.version }}"
+          $out = "$env:USERPROFILE\Documents\measure-${{ inputs.version }}"
           python src\scripts\measure_in_app.py `
             --app "$exe" `
             --packages "src\scripts\effects-drop.zip" `
