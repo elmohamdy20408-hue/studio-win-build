@@ -47,7 +47,7 @@ import zlib
 
 TOKEN = "measure-in-app-7f3a9c1e5b2d4f60"
 LISTEN = "127.0.0.1:7420"
-APP_FOLDER = "studio.elmohamdy.app"
+APP_FOLDER = "app.concat.editor"
 
 MIN_MEAN_DIFF = 2.0
 MIN_CHANGED_PCT = 0.5
@@ -602,7 +602,9 @@ def main():
             log(result["errors"][-1])
             if window:
                 window.terminate()
-            raise SystemExit(0)
+            # A run that measured nothing is a failure, and it still leaves
+            # its report behind so the reason travels with the artifact.
+            raise SystemExit(1)
 
     mcp = None
     try:
