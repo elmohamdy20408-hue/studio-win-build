@@ -300,9 +300,10 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "Could not decode $one" }
             }
             function Luma([string]$file) {
-              $out = & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -f lavfi -i "movie=$($file -replace '\\','/'):seek_point=1,signalstats" -show_entries frame_tags=lavfi.signalstats.YAVG -of csv=p=0
-              if ($LASTEXITCODE -ne 0 -or -not $out) { throw "Could not measure $file" }
-              return [double](($out -split "`n" | Where-Object { $_.Trim() -ne '' })[-1])
+              $lines = & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1 -i $file -frames:v 1 -vf "signalstats,metadata=print:file=-" -f null - 2>&1
+              $found = @($lines | Select-String 'lavfi\.signalstats\.YAVG=')
+              if ($found.Count -eq 0) { throw "Could not measure $file" }
+              return [double](($found[-1].Line -split '=')[-1])
             }
             $gradedLuma = Luma $graded
             $plainLuma = Luma $plain
