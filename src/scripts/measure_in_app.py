@@ -524,6 +524,20 @@ def non_neutral_params(package):
         if not isinstance(param, dict):
             continue
         key = param.get("key") or param.get("name")
+        # A wheel is two numbers and a curve is a list of points: a plain
+        # scalar under those keys is ignored by the app, which is what made
+        # the wheels and the curves look like they did nothing.
+        shape = param.get("type") or param.get("kind") or ""
+        if shape == "wheel" and key:
+            out[f"{key}.x"] = 0.35
+            out[f"{key}.y"] = 0.45
+            continue
+        if shape == "curve" and key:
+            out.update({f"{key}.0.x": 0.0, f"{key}.0.y": 0.0,
+                        f"{key}.1.x": 0.25, f"{key}.1.y": 0.18,
+                        f"{key}.2.x": 0.75, f"{key}.2.y": 0.84,
+                        f"{key}.3.x": 1.0, f"{key}.3.y": 1.0})
+            continue
         low, high = param.get("min"), param.get("max")
         default = param.get("default", param.get("value"))
         if not key or not isinstance(low, (int, float)) or not isinstance(high, (int, float)):
