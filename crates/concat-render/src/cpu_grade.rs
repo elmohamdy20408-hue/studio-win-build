@@ -27,9 +27,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.adjust"
             | "concat.sharpen"
             | "concat.vignette"
-            | "concat.pixelate"
             | "concat.posterize"
-            | "concat.threshold"
     )
 }
 
@@ -330,8 +328,10 @@ impl Grade {
                 sum.map(|value| value / 16.0)
             }
             Operation::Posterize(levels) => {
+                // The package draws in the display encoding, so the steps
+                // land where the eye sees them.
                 let steps = levels.round().max(2.0) - 1.0;
-                rgb.map(|channel| (channel * steps).round() / steps)
+                from_display(to_display(rgb).map(|channel| (channel * steps).round() / steps))
             }
             Operation::Threshold(level) => {
                 let luma = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
