@@ -2088,7 +2088,7 @@ fn render_picture(
                     })?));
                 }
             } else {
-                if frame_plan.layers.iter().any(|layer| layer.effects.iter().any(|pass| !concat_render::cpu_grade_supported(&pass.package) || pass.lut.is_some() || !pass.stages.is_empty()) || !layer.warp.is_none()) {
+                if frame_plan.layers.iter().any(|layer| layer.effects.iter().any(|pass| !concat_render::cpu_pass_supported(pass)) || !layer.warp.is_none()) {
                     return Err("CPU rendering cannot draw a shader in this frame.".into());
                 }
                 drawn.push(Drawn::Rgba(composite_treated(&mut cpu, &frame_plan, &treatments, &transitions)));
@@ -2903,7 +2903,7 @@ impl PreviewSources {
             if self.plan.output != Signal::Sdr {
                 return Err("CPU preview does not support HDR.".into());
             }
-            if self.plan.layers.iter().any(|layer| layer.effects.iter().any(|pass| !concat_render::cpu_grade_supported(&pass.package) || pass.lut.is_some() || !pass.stages.is_empty()) || !layer.warp.is_none())
+            if self.plan.layers.iter().any(|layer| layer.effects.iter().any(|pass| !concat_render::cpu_pass_supported(pass)) || !layer.warp.is_none())
                 || self.treatments.iter().any(|treatment| treatment.effects.iter().any(|effect| effect.enabled))
                 || self
                     .transitions

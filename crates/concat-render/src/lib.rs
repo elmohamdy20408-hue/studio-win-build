@@ -21,7 +21,7 @@
 pub mod compositor;
 mod cpu_grade;
 mod cpu_transition;
-pub use cpu_grade::cpu_grade_supported;
+pub use cpu_grade::{cpu_grade_supported, cpu_pass_supported};
 pub use cpu_transition::cpu_transition_supported;
 #[cfg(feature = "fault-trace")]
 mod fault_trace;

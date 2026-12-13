@@ -32,6 +32,15 @@ pub fn cpu_grade_supported(id: &str) -> bool {
     )
 }
 
+/// Whether this module can draw one pass of a chain: a point operation, or
+/// a package drawn in passes of its own that it draws the same way.
+pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
+    if pass.lut.is_some() {
+        return false;
+    }
+    Spread::new(pass).is_some() || (pass.stages.is_empty() && cpu_grade_supported(&pass.package))
+}
+
 /// A chain of native grades over one picture: what a layer's shader chain
 /// would have drawn, in light, before the layer is placed and blended.
 ///
@@ -41,11 +50,16 @@ pub fn cpu_grade_supported(id: &str) -> bool {
 pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
     let mut out = picture.clone();
     for pass in passes {
-        if pass.lut.is_some() || !pass.stages.is_empty() {
+        if pass.lut.is_some() {
             continue;
         }
+        // A package drawn in several passes is exactly what `Spread` draws,
+        // so it is asked first; anything else with stages is not ours.
         if let Some(spread) = Spread::new(pass) {
             out = spread.apply(&out);
+            continue;
+        }
+        if !pass.stages.is_empty() {
             continue;
         }
         if let Some(grade) = Grade::new(pass) {
