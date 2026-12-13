@@ -187,7 +187,7 @@ fn mix_at(
             } else {
                 (to.at(uv), in_k)
             };
-            from_display(to_display(base).map(|channel| channel * k))
+            base.map(|channel| channel * k)
         }
         "concat.dip-to-white" => {
             let hold = (params(0) * 0.01).clamp(0.0, 0.9) * 0.5;
@@ -198,26 +198,26 @@ fn mix_at(
             } else {
                 (to.at(uv), in_k)
             };
-            from_display(mix(to_display(base), [1.0; 3], k))
+            mix(base, [1.0; 3], k)
         }
         "concat.dip-to-color" => {
             let colour = [params(0) * 0.01, params(1) * 0.01, params(2) * 0.01];
             let k = 1.0 - (progress * 2.0 - 1.0).abs();
             let k = smoothstep(0.0, 1.0, k);
             let base = if progress < 0.5 { from.at(uv) } else { to.at(uv) };
-            from_display(mix(to_display(base), colour, k))
+            mix(base, colour, k)
         }
         "concat.additive-dissolve" => {
             // Both shots add their light at the middle of the cut.
-            let a = to_display(from.at(uv));
-            let b = to_display(to.at(uv));
+            let a = from.at(uv);
+            let b = to.at(uv);
             let k = 1.0 - (progress * 2.0 - 1.0).abs();
             let lift = params(0) * 0.01 * k * k;
             let base = mix(a, b, progress);
             let both: Rgb = std::array::from_fn(|channel| {
                 a[channel] * (1.0 - progress) + b[channel] * progress
             });
-            from_display(std::array::from_fn(|channel| base[channel] + both[channel] * lift))
+            std::array::from_fn(|channel| base[channel] + both[channel] * lift)
         }
         "concat.iris" => {
             // A circle in pixels, measured in half-diagonals so it reaches
@@ -230,7 +230,7 @@ fn mix_at(
             let radius = p * 1.15;
             let soft = (params(0) * 0.01).max(0.02);
             let m = smoothstep(radius - soft, radius + soft, d);
-            from_display(mix(to_display(to.at(uv)), to_display(from.at(uv)), m))
+            mix(to.at(uv), from.at(uv), m)
         }
         "concat.clock-wipe" => {
             // A hand sweeps clockwise from twelve, its edges a pixel soft.
@@ -247,20 +247,16 @@ fn mix_at(
             let r = (cx * cx + cy * cy).sqrt();
             let swept = ((p * std::f32::consts::TAU - a) * r + 0.5).clamp(0.0, 1.0);
             let started = (a * r + 0.5).clamp(0.0, 1.0);
-            from_display(mix(
-                to_display(from.at(uv)),
-                to_display(to.at(uv)),
-                swept * started,
-            ))
+            mix(from.at(uv), to.at(uv), swept * started)
         }
         "concat.flash" => {
             let k = (-((progress - 0.5) * 7.0).powi(2)).exp() * params(0) * 0.01;
             let base = mix(
-                to_display(from.at(uv)),
-                to_display(to.at(uv)),
+                from.at(uv),
+                to.at(uv),
                 smoothstep(0.42, 0.58, progress),
             );
-            from_display(base.map(|channel| channel + k * 2.0))
+            base.map(|channel| channel + k * 2.0)
         }
         "concat.split" => {
             // Each half slides out of the frame, the incoming shot showing
