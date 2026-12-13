@@ -28,7 +28,6 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.sharpen"
             | "concat.vignette"
             | "concat.posterize"
-            | "concat.gaussian-blur"
     )
 }
 
