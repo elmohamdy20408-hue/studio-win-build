@@ -35,6 +35,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.halftone"
             | "concat.glow"
             | "concat.edge-glow"
+            | "concat.corona"
     )
 }
 
@@ -44,7 +45,9 @@ pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
     if pass.lut.is_some() {
         return false;
     }
-    Spread::new(pass).is_some() || (pass.stages.is_empty() && cpu_grade_supported(&pass.package))
+    Spread::new(pass).is_some()
+        || Spiral::new(pass).is_some()
+        || (pass.stages.is_empty() && cpu_grade_supported(&pass.package))
 }
 
 /// A chain of native grades over one picture: what a layer's shader chain
@@ -63,6 +66,10 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
         // so it is asked first; anything else with stages is not ours.
         if let Some(spread) = Spread::new(pass) {
             out = spread.apply(&out);
+            continue;
+        }
+        if let Some(spiral) = Spiral::new(pass) {
+            out = spiral.apply(&out);
             continue;
         }
         if !pass.stages.is_empty() {
@@ -334,6 +341,146 @@ impl Spread {
                         pixel[at + 3] = (own_alpha * 255.0).round().clamp(0.0, 255.0) as u8;
                     }
                 }
+            }
+        }
+        out
+    }
+}
+
+/// A package that gathers light through a buffer of its own at half the
+/// picture's pixels, and reads it back in its last pass: the corona's
+/// twelve taps on a golden-angle spiral, drawn where its manifest says -
+/// `target = "bloom"`, `shrink = ["2", "2"]` - because a per-pixel version
+/// at the picture's own size is not the same picture (it measured a mean of
+/// fifteen code values away from the shader's).
+struct Spiral {
+    threshold: f32,
+    radius: f32,
+    amount: f32,
+    cool: f32,
+}
+
+impl Spiral {
+    fn new(pass: &ShaderPass) -> Option<Self> {
+        match pass.package.as_str() {
+            "concat.corona" => Some(Self {
+                threshold: scalar(pass, 0),
+                radius: scalar(pass, 1),
+                amount: scalar(pass, 2),
+                cool: scalar(pass, 3),
+            }),
+            _ => None,
+        }
+    }
+
+    fn apply(&self, picture: &Frame) -> Frame {
+        let width = picture.width() as usize;
+        let height = picture.height() as usize;
+        let size = [width as f32, height as f32];
+        let sigma = self.radius / 100.0 * size[0].max(size[1]) * 0.5;
+        let threshold = self.threshold / 100.0;
+        let source = Picture {
+            pixels: picture.pixels(),
+            width,
+            height,
+        };
+
+        // The gate: the picture's light where it is blown, in the display
+        // encoding, premultiplied by its alpha so a clear pixel adds none.
+        let gate = |at: [f32; 2]| -> [f32; 4] {
+            let premultiplied = source.premultiplied(at);
+            let alpha = premultiplied[3].max(0.0);
+            let light = [
+                premultiplied[0] / alpha.max(1e-6),
+                premultiplied[1] / alpha.max(1e-6),
+                premultiplied[2] / alpha.max(1e-6),
+            ];
+            let display = to_display(light.map(|channel| channel.max(0.0)));
+            let level = luma_of(display) * alpha;
+            let opened = smoothstep(threshold, (threshold + 0.3).min(1.0), level);
+            [
+                display[0] * opened * alpha,
+                display[1] * opened * alpha,
+                display[2] * opened * alpha,
+                alpha,
+            ]
+        };
+
+        // The bloom pass, at half the picture's pixels on each axis.
+        let bloom_width = width.div_ceil(2).max(1);
+        let bloom_height = height.div_ceil(2).max(1);
+        let mut bloom = vec![0.0f32; bloom_width * bloom_height * 4];
+        for row in 0..bloom_height {
+            let v = (row as f32 + 0.5) / bloom_height as f32;
+            for column in 0..bloom_width {
+                let u = (column as f32 + 0.5) / bloom_width as f32;
+                let mut sum = [0.0f32; 4];
+                let mut total = 0.0f32;
+                for tap in 0..12 {
+                    let fi = tap as f32 + 0.5;
+                    let angle = fi * 2.399_963_229_728_653;
+                    let reach = sigma * (fi / 12.0).sqrt() * 2.0;
+                    let weight = (-(reach * reach) / (2.0 * sigma * sigma)).exp();
+                    let seen = gate([
+                        u + angle.cos() * reach / size[0],
+                        v + angle.sin() * reach / size[1],
+                    ]);
+                    for channel in 0..4 {
+                        sum[channel] += seen[channel] * weight;
+                    }
+                    total += weight;
+                }
+                let at = (row * bloom_width + column) * 4;
+                let gathered = if total <= 0.0 {
+                    gate([u, v])
+                } else {
+                    [
+                        sum[0] / total,
+                        sum[1] / total,
+                        sum[2] / total,
+                        sum[3] / total,
+                    ]
+                };
+                bloom[at..at + 4].copy_from_slice(&gathered);
+            }
+        }
+
+        // The last pass reads that bloom back over the picture, between its
+        // pixels, and lays the corona's colour on with its light.
+        let bloom_picture = Samples {
+            pixels: &bloom,
+            width: bloom_width,
+            height: bloom_height,
+        };
+        let cool = (self.cool / 100.0).clamp(0.0, 1.0);
+        let tint = [
+            1.0 + (0.55 - 1.0) * cool,
+            1.0 + (0.78 - 1.0) * cool,
+            1.0,
+        ];
+        let mut out = picture.clone();
+        for y in 0..height {
+            let v = (y as f32 + 0.5) / height as f32;
+            for x in 0..width {
+                let u = (x as f32 + 0.5) / width as f32;
+                let glow = bloom_picture.at([u, v]);
+                let level = luma_of([glow[0].max(0.0), glow[1].max(0.0), glow[2].max(0.0)]);
+                let own = source.premultiplied([u, v]);
+                let alpha = own[3].clamp(0.0, 1.0);
+                let base = to_display([
+                    own[0] / alpha.max(1e-6),
+                    own[1] / alpha.max(1e-6),
+                    own[2] / alpha.max(1e-6),
+                ]);
+                let light = from_display(std::array::from_fn(|channel| {
+                    base[channel] + tint[channel] * level * (self.amount / 100.0) * 1.8
+                }));
+                let at = (y * width + x) * 4;
+                let pixel = out.pixels_mut();
+                for channel in 0..3 {
+                    pixel[at + channel] = encode_channel(light[channel]);
+                }
+                pixel[at + 3] = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
             }
         }
         out
