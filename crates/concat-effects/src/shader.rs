@@ -1875,6 +1875,7 @@ impl TransitionShader {
         lut: Option<Arc<Lut>>,
     ) -> TransitionPass {
         TransitionPass {
+            package: self.key.split('@').next().unwrap_or_default().to_owned(),
             key: self.key.clone(),
             source: Arc::clone(&self.source),
             params: self.params_bytes(values, params),

@@ -107,6 +107,9 @@ impl Stage {
 /// as the catalogue laid them out.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransitionPass {
+    /// The package's id, `author.name`: what a renderer without a shader
+    /// stage keys its own arithmetic for the package by.
+    pub package: String,
     /// What to cache the compiled pipeline under: the package's id and
     /// version, the same rule a [`ShaderPass`] follows.
     pub key: String,

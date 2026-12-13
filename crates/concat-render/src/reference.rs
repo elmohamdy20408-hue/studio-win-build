@@ -853,6 +853,7 @@ mod tests {
         let from = solid(8, 8, [255, 0, 0, 255]);
         let to = solid(8, 8, [0, 0, 255, 255]);
         let pass = |xfade: Option<&str>| TransitionPass {
+            package: "test.cut".to_owned(),
             key: "test.cut@1".to_owned(),
             source: Arc::from("not wgsl at all"),
             params: vec![0; 16],
