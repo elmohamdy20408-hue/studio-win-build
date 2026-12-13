@@ -1643,7 +1643,7 @@ fn balance(kelvin: f32, tint: f32) -> Mat {
 // not drawn here and stays refused.
 
 /// The looks drawn natively, by package id.
-const LOOKS: [&str; 45] = [
+const LOOKS: [&str; 46] = [
     "concat.autumn",
     "concat.bleach-bypass",
     "concat.bronze",
