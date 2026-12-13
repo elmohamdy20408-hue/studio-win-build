@@ -1720,7 +1720,7 @@ fn look_white_balance(rgb: Rgb, k: f32) -> Rgb {
     let base = look_kelvin(6500.0);
     let tint: Rgb = std::array::from_fn(|channel| warm[channel] / base[channel].max(0.001));
     let level = luma_of(tint).max(0.001);
-    rgb.map(|channel| channel * (tint[channel] / level))
+    std::array::from_fn(|channel| rgb[channel] * (tint[channel] / level))
 }
 
 /// One look, drawn from its own shader's formula. `params` are the pass's
