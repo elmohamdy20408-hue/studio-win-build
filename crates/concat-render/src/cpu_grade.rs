@@ -155,7 +155,7 @@ fn point_grade(picture: &Frame, grade: &Grade) -> Frame {
     let rows = height.div_ceil(threads).max(1);
     let stride = width * 4;
     let source = &source;
-    let grades = &grades;
+    let grades: &[Grade] = grades;
     std::thread::scope(|scope| {
         for (band, chunk) in out.pixels_mut().chunks_mut(rows * stride).enumerate() {
             let first = band * rows;
