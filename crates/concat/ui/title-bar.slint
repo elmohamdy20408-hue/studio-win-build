@@ -366,13 +366,14 @@ export component TitleBar inherits Rectangle {
     // Centre: the project name, placed against the whole strip rather than
     // laid out, so it stays centred in the window and not in whatever space
     // the menus leave over - but never over the menus themselves, and never
-    // under the window's buttons. On a narrow window there is no room for it
-    // at all, and it steps out rather than covering "Paper cut".
+    // under the window's buttons: it slides right of "Paper cut" rather than
+    // sitting on top of it.
     // The right-hand edge the name may not pass: the window's own buttons
     // when the strip carries them, the strip's edge when it does not.
+    // The name keeps its seat at every width; only the menu strip gives way.
     property <length> centre-edge: root.own-buttons ? right-buttons.x : parent.width;
     centre := HorizontalLayout {
-        visible: !root.minimal && centre-edge - paper-cut.x - paper-cut.width > self.preferred-width + 24px;
+        visible: !root.minimal;
         x: Math.max(paper-cut.x + paper-cut.width + 12px, Math.min((parent.width - self.preferred-width) / 2, centre-edge - self.preferred-width - 12px));
         y: 0;
         width: self.preferred-width;
