@@ -20,7 +20,6 @@ use concat_core::shader::{ShaderPass, TransitionPass};
 use concat_core::timeline::Blend;
 
 use crate::compositor::Compositor;
-use crate::cpu_grade::Grades;
 use crate::plan::{FramePlan, Geometry, PlannedLayer, PlannedTreatment, Shading};
 
 /// A straightforward CPU compositor.
@@ -96,13 +95,20 @@ fn draw(output: &mut Frame, plan: &FramePlan, layer: &PlannedLayer) {
             )
         };
 
+    // The chain over the picture, drawn here when the device is the CPU's:
+    // the shaders run before the layer is placed, as they do on a device.
+    let picture = if layer.effects.is_empty() {
+        picture
+    } else {
+        Cow::Owned(crate::cpu_grade::grade(&picture, &layer.effects))
+    };
+
     let weigh = Weighing {
         shading: layer.shading(),
         mask: layer.mask.as_deref(),
         shape: layer.shape_uniform(&geometry),
         opacity,
         blend: layer.blend,
-        grades: Grades::new(&layer.effects),
     };
     if geometry.is_aligned() && geometry.fits_source() && !flip_h && !flip_v {
         blend_aligned(output, &picture, &geometry, &weigh);
@@ -142,7 +148,6 @@ struct Weighing<'a> {
     shape: MaskUniform,
     opacity: f32,
     blend: Blend,
-    grades: Grades,
 }
 
 impl Weighing<'_> {
@@ -154,7 +159,7 @@ impl Weighing<'_> {
         // exact copy, even over transparency. Avoid a gamma round trip on
         // every pixel of ordinary footage. Masks and fades stay on the
         // general path below.
-        if self.grades.is_empty() && sample[3] >= 255.0
+        if sample[3] >= 255.0
             && self.opacity == 1.0
             && self.blend == Blend::Normal
             && self.mask.is_none()
@@ -192,9 +197,8 @@ impl Weighing<'_> {
         // ground and divides the coverage that results back out.
         let coverage = f32::from(under[3]) / 255.0;
         let covered = alpha + coverage * (1.0 - alpha);
-        let rgb = self.grades.apply([linear(sample[0]), linear(sample[1]), linear(sample[2])]);
         for channel in 0..3 {
-            let colour = self.shading.colour(channel, rgb[channel]);
+            let colour = self.shading.colour(channel, linear(sample[channel]));
             let ground = linear(f32::from(under[channel])) * coverage;
             under[channel] = encode_channel(mix(self.blend, colour, ground, alpha) / covered);
         }
@@ -204,7 +208,7 @@ impl Weighing<'_> {
 
 /// A stored eight-bit level, `0..=255`, as linear light `0..1`: BT.1886's
 /// 2.4 gamma, the GPU's upload.
-fn linear(level: f32) -> f32 {
+pub(crate) fn linear(level: f32) -> f32 {
     static INTEGRAL: std::sync::OnceLock<[f32; 256]> = std::sync::OnceLock::new();
     let at = level as usize;
     if at < 256 && level == at as f32 {
@@ -226,7 +230,7 @@ fn encoded(light: f32) -> f32 {
 /// Exact round-trip for 8-bit compositing: within a bucket that rounds to
 /// the same byte at both endpoints, monotonic gamma cannot change the
 /// intermediate result. Run the original expression near byte boundaries.
-fn encode_channel(light: f32) -> u8 {
+pub(crate) fn encode_channel(light: f32) -> u8 {
     const BUCKETS: usize = 16384;
     static EDGES: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     fn exact(light: f32) -> u8 {
@@ -385,7 +389,7 @@ fn blend_aligned(output: &mut Frame, picture: &Frame, geometry: &Geometry, weigh
 
     let src_pixels = picture.pixels();
     let dst_pixels = output.pixels_mut();
-    let direct = weigh.grades.is_empty() && weigh.opacity == 1.0
+    let direct = weigh.opacity == 1.0
         && weigh.blend == Blend::Normal
         && weigh.mask.is_none()
         && weigh.shape == MaskUniform::NONE
