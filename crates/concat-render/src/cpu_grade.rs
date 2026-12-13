@@ -1890,7 +1890,7 @@ fn soft_look(
             let out = look_contrast(out, 1.0 + f * 0.15);
             let out = look_split_tone(out, [0.0; 3], [-0.02, 0.04, 0.06], f);
             let soft = soften(uv, 2.0, picture);
-            let out = std::array::from_fn(|channel| {
+            let out: Rgb = std::array::from_fn(|channel| {
                 out[channel] + (rgb[channel] - soft[channel]) * (0.8 + f * 0.8)
             });
             let grain = grain_at(uv, p(1) / 100.0 * 0.14, picture);
@@ -2057,7 +2057,7 @@ fn soft_look(
             let out = look_split_tone(out, [0.0; 3], [0.12, 0.03, -0.08], leak);
             let away = ((uv[0] - 1.05) * (uv[0] - 1.05) + (uv[1] + 0.1) * (uv[1] + 0.1)).sqrt();
             let wash = (1.0 - smoothstep(0.0, 0.9, away)) * leak * 0.55;
-            let out = std::array::from_fn(|channel| {
+            let out: Rgb = std::array::from_fn(|channel| {
                 let tint = [1.0f32, 0.72, 0.4][channel] * wash;
                 1.0 - (1.0 - out[channel]) * (1.0 - tint)
             });
