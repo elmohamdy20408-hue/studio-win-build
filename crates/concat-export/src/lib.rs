@@ -1605,8 +1605,14 @@ fn cpu_picture_supported(request: &ExportRequest, visible: &[&ExportClip], trans
     if visible.iter().any(|clip| clip.stabilize.is_some()) {
         return Err("CPU rendering does not support stabilization. Turn it off or use a supported graphics device.".into());
     }
-    if !transitions.is_empty() {
-        return Err("CPU rendering does not support this transition. Remove it or use a supported graphics device.".into());
+    if let Some(span) = transitions
+        .iter()
+        .find(|span| !concat_render::cpu_transition_supported(&span.id))
+    {
+        return Err(format!(
+            "CPU rendering does not support the transition '{}'. Remove it or use a supported graphics device.",
+            span.id
+        ));
     }
     Ok(())
 }
@@ -2899,7 +2905,10 @@ impl PreviewSources {
             }
             if self.plan.layers.iter().any(|layer| layer.effects.iter().any(|pass| !concat_render::cpu_grade_supported(&pass.package) || pass.lut.is_some() || !pass.stages.is_empty()) || !layer.warp.is_none())
                 || self.treatments.iter().any(|treatment| treatment.effects.iter().any(|effect| effect.enabled))
-                || self.transitions.iter().any(|span| span.covers(self.plan.time))
+                || self
+                    .transitions
+                    .iter()
+                    .any(|span| span.covers(self.plan.time) && !concat_render::cpu_transition_supported(&span.id))
             {
                 return Err("CPU preview cannot draw a shader or transition in this frame.".into());
             }

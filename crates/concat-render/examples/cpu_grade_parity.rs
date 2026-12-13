@@ -166,6 +166,66 @@ fn main() {
             );
         }
     }
+    // The transitions: two pictures and a moment through the cut, drawn
+    // both ways.
+    let mut outgoing = Frame::black(side, side);
+    for (index, pixel) in outgoing.pixels_mut().chunks_exact_mut(4).enumerate() {
+        let x = (index % side as usize) as u8;
+        pixel.copy_from_slice(&[255 - x, x / 2, 40, 255]);
+    }
+    let mut incoming = Frame::black(side, side);
+    for (index, pixel) in incoming.pixels_mut().chunks_exact_mut(4).enumerate() {
+        let y = (index / side as usize) as u8;
+        pixel.copy_from_slice(&[20, 255 - y, y, 255]);
+    }
+    let cuts: [(&str, Vec<(&str, f64)>); 7] = [
+        ("concat.dissolve", vec![]),
+        ("concat.fade-black", vec![]),
+        ("concat.fade-white", vec![]),
+        ("concat.push", vec![("direction", 0.0)]),
+        ("concat.slide", vec![("direction", 2.0)]),
+        ("concat.linear-wipe", vec![("direction", 1.0), ("softness", 20.0)]),
+        ("concat.zoom-transition", vec![("direction", 0.0)]),
+    ];
+    for (id, knobs) in cuts {
+        let set: BTreeMap<String, f64> = knobs
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), *value))
+            .collect();
+        for progress in [0.25f64, 0.5, 0.75] {
+            let pass = catalogue
+                .transition_pass(id, &set, progress)
+                .expect("a bundled transition");
+            let ours = cpu
+                .combine(side, side, 0.0, &outgoing, &incoming, &pass)
+                .expect("the native transition");
+            let theirs = gpu
+                .combine(side, side, 0.0, &outgoing, &incoming, &pass)
+                .expect("the shader's transition");
+            assert!(!gpu.is_dead(), "the reference device was lost");
+            let mut errors: Vec<u8> = ours
+                .pixels()
+                .iter()
+                .zip(theirs.pixels())
+                .enumerate()
+                .filter(|(at, _)| at % 4 != 3)
+                .map(|(_, (ours, theirs))| ours.abs_diff(*theirs))
+                .collect();
+            errors.sort_unstable();
+            let mean =
+                errors.iter().map(|error| f64::from(*error)).sum::<f64>() / errors.len() as f64;
+            let tail = errors[errors.len() * 99 / 100];
+            let worst = *errors.last().expect("a measured pixel");
+            let passed = mean <= MEAN_LIMIT && tail <= TAIL_LIMIT && worst <= WORST_LIMIT;
+            if !passed {
+                failures += 1;
+            }
+            println!(
+                "PARITY {id} progress={progress:.2} mean={mean:.4} p99={tail} max={worst} {}",
+                if passed { "pass" } else { "FAIL" }
+            );
+        }
+    }
     println!("LIMITS mean<={MEAN_LIMIT} p99<={TAIL_LIMIT} max<={WORST_LIMIT}");
     assert_eq!(failures, 0, "{failures} control(s) outside the agreed difference");
 }
