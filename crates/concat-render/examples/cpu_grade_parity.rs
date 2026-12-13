@@ -114,6 +114,7 @@ fn main() {
         ("concat.find-edges", vec![("strength", 70.0)]),
         ("concat.chromatic-aberration", vec![("shift", 8.0)]),
         ("concat.halftone", vec![("size", 10.0)]),
+        ("concat.glow", vec![("amount", 45.0)]),
         ("concat.posterize", vec![("levels", 5.0)]),
         (
             "concat.adjust",

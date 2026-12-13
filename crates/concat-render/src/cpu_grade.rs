@@ -33,6 +33,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.find-edges"
             | "concat.chromatic-aberration"
             | "concat.halftone"
+            | "concat.glow"
     )
 }
 
@@ -73,17 +74,48 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass]) -> Frame {
     out
 }
 
+/// What the last pass does with the light it gathered: puts it in place of
+/// the picture, or screens it back over the picture by an amount.
+enum Finish {
+    Replace,
+    Screen(f32),
+}
+
 /// A package that reads its neighbours: drawn over the whole frame between
 /// the point operations around it, the way its own passes run.
 struct Spread {
     sigma: f32,
+    across_shrink: usize,
+    down_shrink: usize,
+    finish: Finish,
 }
 
 impl Spread {
     fn new(pass: &ShaderPass) -> Option<Self> {
         match pass.package.as_str() {
-            "concat.gaussian-blur" => Some(Self {
-                sigma: scalar(pass, 0).max(0.5),
+            "concat.gaussian-blur" => {
+                let sigma = scalar(pass, 0).max(0.5);
+                Some(Self {
+                    sigma,
+                    across_shrink: ((sigma as usize) / 3).max(1),
+                    down_shrink: if sigma < 6.0 {
+                        64
+                    } else {
+                        ((sigma as usize) / 3).max(1)
+                    },
+                    finish: Finish::Replace,
+                })
+            }
+            // The glow: the picture's light spread wide - a Gaussian of
+            // sixteen of its pixels, across and then down at a quarter of
+            // them - and screened back over the picture in the display
+            // encoding by the amount. A level past white is carried past it
+            // rather than bent back.
+            "concat.glow" => Some(Self {
+                sigma: 16.0,
+                across_shrink: 4,
+                down_shrink: 4,
+                finish: Finish::Screen(scalar(pass, 0) / 100.0),
             }),
             _ => None,
         }
@@ -99,12 +131,8 @@ impl Spread {
         let width = picture.width() as usize;
         let height = picture.height() as usize;
         let sigma = self.sigma;
-        let across_shrink = ((sigma as usize) / 3).max(1);
-        let down_shrink = if sigma < 6.0 {
-            64
-        } else {
-            ((sigma as usize) / 3).max(1)
-        };
+        let across_shrink = self.across_shrink;
+        let down_shrink = self.down_shrink;
         let across_width = width.div_ceil(across_shrink).max(1);
         let down_width = width.div_ceil(down_shrink).max(1);
         let down_height = height.div_ceil(down_shrink).max(1);
@@ -262,12 +290,49 @@ impl Spread {
                     }
                 }
                 let alpha = blurred[3].clamp(0.0, 1.0);
+                let gathered = [
+                    blurred[0] / alpha.max(1e-6),
+                    blurred[1] / alpha.max(1e-6),
+                    blurred[2] / alpha.max(1e-6),
+                ];
                 let at = (y * width + x) * 4;
                 let pixel = out.pixels_mut();
-                for channel in 0..3 {
-                    pixel[at + channel] = encode_channel(blurred[channel] / alpha.max(1e-6));
+                match self.finish {
+                    Finish::Replace => {
+                        for channel in 0..3 {
+                            pixel[at + channel] = encode_channel(gathered[channel]);
+                        }
+                        pixel[at + 3] = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
+                    }
+                    Finish::Screen(amount) => {
+                        // Screened over the picture itself, both in the
+                        // display encoding the glow was drawn in: light
+                        // added the way two projectors add it, and a level
+                        // past white carried on past it. The picture's own
+                        // alpha is kept - a glow adds light, not coverage.
+                        let own = source.premultiplied([u, v]);
+                        let own_alpha = own[3].clamp(0.0, 1.0);
+                        let base = to_display([
+                            own[0] / own_alpha.max(1e-6),
+                            own[1] / own_alpha.max(1e-6),
+                            own[2] / own_alpha.max(1e-6),
+                        ]);
+                        let over = to_display(gathered);
+                        let mut mixed = [0.0f32; 3];
+                        for channel in 0..3 {
+                            let b = base[channel].min(1.0);
+                            let screened =
+                                1.0 - (1.0 - b) * (1.0 - over[channel]) + (base[channel] - b);
+                            mixed[channel] =
+                                base[channel] + (screened - base[channel]) * amount;
+                        }
+                        let light = from_display(mixed);
+                        for channel in 0..3 {
+                            pixel[at + channel] = encode_channel(light[channel]);
+                        }
+                        pixel[at + 3] = (own_alpha * 255.0).round().clamp(0.0, 255.0) as u8;
+                    }
                 }
-                pixel[at + 3] = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
             }
         }
         out
