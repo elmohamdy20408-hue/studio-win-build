@@ -29,6 +29,10 @@ pub fn cpu_transition_supported(id: &str) -> bool {
             | "concat.clock-wipe"
             | "concat.flash"
             | "concat.split"
+            | "concat.luma-fade"
+            | "concat.mirror"
+            | "concat.soft-wipe"
+            | "concat.shape-wipe"
             | "concat.push"
             | "concat.slide"
             | "concat.linear-wipe"
@@ -128,6 +132,27 @@ impl<'a> Picture<'a> {
             top + (bottom - top) * fy
         })
     }
+}
+
+/// A parametric heart: r(theta) = sin(theta)*sqrt(|cos theta|)/(sin theta + 1.4),
+/// whose denominator never nears zero.
+fn heart_d(p: [f32; 2]) -> f32 {
+    let x = p[0];
+    let y = -p[1] - 0.1;
+    let r = (x * x + y * y).sqrt();
+    let theta = x.atan2(y);
+    let boundary = 0.55 * (theta.sin() * theta.cos().abs().sqrt() / (theta.sin() + 1.4) + 1.1);
+    r - boundary
+}
+
+/// A five-point shape, the radius snapped toward the nearest of five
+/// symmetric angles.
+fn star_d(p: [f32; 2]) -> f32 {
+    let r = (p[0] * p[0] + p[1] * p[1]).sqrt();
+    let a = p[1].atan2(p[0]);
+    let seg = std::f32::consts::TAU / 5.0;
+    let m = ((a / seg + 0.5).floor() * seg - a).cos() * 0.35 + 0.65;
+    r - 0.75 * m
 }
 
 /// One parameter of a transition's `Params`, four bytes a slot.
@@ -273,6 +298,62 @@ fn mix_at(
             } else {
                 to.at(uv)
             }
+        }
+        "concat.luma-fade" => {
+            // The incoming shot arrives first where it is brightest.
+            let a = from.at(uv);
+            let b = to.at(uv);
+            let l = (0.2126 * b[0] + 0.7152 * b[1] + 0.0722 * b[2]).clamp(0.0, 1.0);
+            let s = (params(0) * 0.01).max(0.01);
+            let t = progress * (1.0 + s) - s;
+            let inner = (1.0 - l) * (1.0 - s);
+            let m = if progress >= 1.0 {
+                1.0
+            } else {
+                ((t - inner) / s + 0.5).clamp(0.0, 1.0)
+            };
+            mix(a, b, m)
+        }
+        "concat.mirror" => {
+            // The incoming shot unfolds out of the centre line.
+            let p = smoothstep(0.0, 1.0, progress);
+            let x = (uv[0] - 0.5).abs();
+            if x < p * 0.5 {
+                to.at([0.5 + (uv[0] - 0.5) / p.max(0.001) * 0.5, uv[1]])
+            } else {
+                from.at([0.5 + (uv[0] - 0.5), uv[1]])
+            }
+        }
+        "concat.soft-wipe" => {
+            let a = params(1).to_radians();
+            let d = [a.cos(), a.sin()];
+            let s = params(0) * 0.01;
+            let along = (uv[0] - 0.5) * d[0] + (uv[1] - 0.5) * d[1] + 0.5;
+            let t = progress * (1.0 + s) - s;
+            let m = if progress >= 1.0 {
+                0.0
+            } else {
+                smoothstep(t, t + s, 1.0 - along).clamp(0.0, 1.0)
+            };
+            mix(to.at(uv), from.at(uv), m)
+        }
+        "concat.shape-wipe" => {
+            let p = smoothstep(0.0, 1.0, progress);
+            let unit = 0.5 * size[0].min(size[1]);
+            let c = [(uv[0] - 0.5) * size[0] / unit, (uv[1] - 0.5) * size[1] / unit];
+            let reach = (size[0] * size[0] + size[1] * size[1]).sqrt() / (2.0 * unit);
+            let shape = params(0);
+            let d = if shape < 0.5 {
+                (c[0] * c[0] + c[1] * c[1]).sqrt()
+            } else if shape < 1.5 {
+                heart_d(c)
+            } else {
+                star_d(c)
+            };
+            let threshold = p * (reach + 1.6) - 1.0;
+            let soft = (params(1) * 0.01).max(0.02) * 1.5;
+            let m = smoothstep(threshold - soft, threshold + soft, d);
+            mix(to.at(uv), from.at(uv), m)
         }
         "concat.fade-white" => {
             let base = if progress >= 0.5 { to.at(uv) } else { from.at(uv) };
