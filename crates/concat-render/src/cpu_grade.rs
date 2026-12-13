@@ -394,6 +394,18 @@ impl Picture<'_> {
         ]
     }
 
+    /// The picture at `uv`, in light, mixed between the four pixels it
+    /// lies among as the device's sampler mixes them.
+    fn bilinear(&self, uv: [f32; 2]) -> Rgb {
+        let premultiplied = self.premultiplied(uv);
+        let alpha = premultiplied[3].max(1e-6);
+        [
+            premultiplied[0] / alpha,
+            premultiplied[1] / alpha,
+            premultiplied[2] / alpha,
+        ]
+    }
+
     /// The picture at `uv`, in light and premultiplied by its alpha, mixed
     /// between the four pixels it lies among as the device's sampler mixes
     /// them: what the blur's `pair` reads.
@@ -655,7 +667,7 @@ impl Grade {
                     ((at[0] / cell).floor() + 0.5) * cell,
                     ((at[1] / cell).floor() + 0.5) * cell,
                 ];
-                let seen = luma_of(to_display(picture.at([
+                let seen = luma_of(to_display(picture.bilinear([
                     middle[0] / picture.width as f32,
                     middle[1] / picture.height as f32,
                 ])));
