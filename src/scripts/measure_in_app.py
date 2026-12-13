@@ -448,6 +448,7 @@ def render_frame(mcp, project, moment, out_png, method, work, tag):
         "width": 480, "height": 270})
     if not ok:
         return False, "export", f"export_start refused: {text[:300]}"
+    log(f"export_start said: {str(text)[:200]}")
     # An export job is "j1", "j2"...; the other ids this reads are clips,
     # media and tracks.
     job = dig_id(None, text, prefixes=("j", "m", "c", "t")) or ""
