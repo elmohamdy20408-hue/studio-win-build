@@ -29,6 +29,9 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.vignette"
             | "concat.posterize"
             | "concat.gaussian-blur"
+            | "concat.emboss"
+            | "concat.find-edges"
+            | "concat.chromatic-aberration"
     )
 }
 
@@ -457,6 +460,9 @@ enum Operation {
     /// works, as its own shader runs them.
     Adjust(Box<Panel>),
     Sharpen(f32),
+    Emboss(f32, f32),
+    Edges(f32, f32),
+    Aberration(f32),
     Vignette(f32),
     Pixelate(f32),
     Posterize(f32),
@@ -565,6 +571,13 @@ impl Grade {
                         blue: curve_table(curve(pass, 124)),
                     })),
                     "concat.sharpen" => Operation::Sharpen(scalar(pass, 0)),
+                    "concat.emboss" => Operation::Emboss(scalar(pass, 0), scalar(pass, 1)),
+                    "concat.find-edges" => {
+                        Operation::Edges(scalar(pass, 0), scalar(pass, 1))
+                    }
+                    "concat.chromatic-aberration" => {
+                        Operation::Aberration(scalar(pass, 0))
+                    }
                     "concat.vignette" => Operation::Vignette(scalar(pass, 0)),
                     "concat.pixelate" => Operation::Pixelate(scalar(pass, 0)),
                     "concat.posterize" => Operation::Posterize(scalar(pass, 0)),
@@ -611,6 +624,38 @@ impl Grade {
             } => from_display(curves(to_display(rgb), bright, red, green, blue)),
             Operation::Adjust(panel) => panel.apply(rgb, uv, picture),
             Operation::Sharpen(amount) => sharpen(rgb, uv, picture, *amount),
+            Operation::Emboss(depth, angle) => {
+                let a = angle.to_radians();
+                let step = [a.cos() / picture.width as f32 * 1.5, a.sin() / picture.height as f32 * 1.5];
+                let hi = luma_of(picture.at([uv[0] + step[0], uv[1] + step[1]]));
+                let lo = luma_of(picture.at([uv[0] - step[0], uv[1] - step[1]]));
+                let relief = 0.5 + (hi - lo) * depth * 0.04;
+                [relief; 3]
+            }
+            Operation::Edges(strength, invert) => {
+                let dx = 1.0 / picture.width as f32;
+                let dy = 1.0 / picture.height as f32;
+                let gx = luma_of(picture.at([uv[0] + dx, uv[1]]))
+                    - luma_of(picture.at([uv[0] - dx, uv[1]]));
+                let gy = luma_of(picture.at([uv[0], uv[1] + dy]))
+                    - luma_of(picture.at([uv[0], uv[1] - dy]));
+                let e = ((gx * gx + gy * gy).sqrt() * strength * 0.1).clamp(0.0, 1.0);
+                let v = if *invert > 0.5 { e } else { 1.0 - e };
+                [v; 3]
+            }
+            Operation::Aberration(shift) => {
+                let scale = shift / (0.5 * picture.width as f32);
+                let from_middle = [uv[0] - 0.5, uv[1] - 0.5];
+                let red = picture.at([
+                    0.5 + from_middle[0] / (1.0 + scale),
+                    0.5 + from_middle[1] / (1.0 + scale),
+                ]);
+                let blue = picture.at([
+                    0.5 + from_middle[0] / (1.0 - scale).max(0.01),
+                    0.5 + from_middle[1] / (1.0 - scale).max(0.01),
+                ]);
+                [red[0], rgb[1], blue[2]]
+            }
             Operation::Vignette(strength) => {
                 let dx = (uv[0] - 0.5) * 2.0;
                 let dy = (uv[1] - 0.5) * 2.0;
@@ -659,6 +704,11 @@ impl Grade {
             mixed.clamp(-65504.0, 65504.0)
         })
     }
+}
+
+/// The shader's `luma`: the light of a colour, weighted as Rec. 709 does.
+fn luma_of(rgb: Rgb) -> f32 {
+    0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
 }
 
 /// The unsharp mask: the picture's difference from a small Gaussian of it,

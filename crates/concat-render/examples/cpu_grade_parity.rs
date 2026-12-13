@@ -110,6 +110,9 @@ fn main() {
         ("concat.sharpen", vec![("amount", 1.4)]),
         ("concat.vignette", vec![("strength", 70.0)]),
         ("concat.gaussian-blur", vec![("radius", 6.0)]),
+        ("concat.emboss", vec![("depth", 80.0), ("angle", 45.0)]),
+        ("concat.find-edges", vec![("strength", 70.0)]),
+        ("concat.chromatic-aberration", vec![("shift", 8.0)]),
         ("concat.posterize", vec![("levels", 5.0)]),
         (
             "concat.adjust",
