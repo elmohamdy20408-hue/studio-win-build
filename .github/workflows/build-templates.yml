@@ -182,14 +182,24 @@ jobs:
             $p = Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru `
               -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow
             Write-Host "exit: $($p.ExitCode)"
-            if (Test-Path $out) { Get-Content $out -TotalCount 5 | Write-Host }
-            if ((Test-Path $err) -and (Get-Item $err).Length -gt 0) { Get-Content $err -TotalCount 10 | Write-Host }
+            if (Test-Path $out) { Get-Content $out -TotalCount 80 | Write-Host }
+            if ((Test-Path $err) -and (Get-Item $err).Length -gt 0) { Get-Content $err -TotalCount 40 | Write-Host }
             return [int]$p.ExitCode
           }
+          # A packaged build has no console: what went wrong is in the app's
+          # own log under the user's app data, so print the newest one when a
+          # run exits non-zero. Without it the only evidence is an exit code.
+          function Show-Log {
+            Get-ChildItem -Path $env:APPDATA, $env:LOCALAPPDATA -Recurse -Filter 'concat-*.log' -ErrorAction SilentlyContinue |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 1 | ForEach-Object {
+                Write-Host "== $($_.FullName)"
+                Get-Content $_.FullName -Tail 80 | Write-Host
+              }
+          }
           $v = Run-App @("--version")
-          if ($v -ne 0) { throw "concat --version exited $v" }
+          if ($v -ne 0) { Show-Log; throw "concat --version exited $v" }
           $s = Run-App @("--smoke")
-          if ($s -ne 0) { throw "concat --smoke exited $s" }
+          if ($s -ne 0) { Show-Log; throw "concat --smoke exited $s" }
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -199,3 +209,5 @@ jobs:
             stage/
             build.log
             out/
+            app-out.txt
+            app-err.txt
