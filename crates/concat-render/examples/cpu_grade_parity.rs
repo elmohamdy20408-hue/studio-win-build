@@ -115,6 +115,16 @@ fn main() {
         ("concat.chromatic-aberration", vec![("shift", 8.0)]),
         ("concat.halftone", vec![("size", 10.0)]),
         ("concat.glow", vec![("amount", 45.0)]),
+        ("concat.edge-glow", vec![("amount", 50.0), ("width", 3.0)]),
+        (
+            "concat.corona",
+            vec![
+                ("threshold", 60.0),
+                ("radius", 18.0),
+                ("amount", 55.0),
+                ("cool", 50.0),
+            ],
+        ),
         ("concat.posterize", vec![("levels", 5.0)]),
         (
             "concat.adjust",
