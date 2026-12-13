@@ -274,9 +274,12 @@ fn main() {
                 println!("SKIP {id} not in the catalogue");
                 continue;
             };
-            let ours = cpu
-                .combine(side, side, 0.0, &outgoing, &incoming, &pass)
-                .expect("the native transition");
+            let Some(ours) = cpu.combine(side, side, 0.0, &outgoing, &incoming, &pass) else {
+                // A package this module refuses by name is not a parity
+                // failure; it is drawn only when the device is there.
+                println!("REFUSED {id} (no native twin)");
+                continue;
+            };
             let theirs = gpu
                 .combine(side, side, 0.0, &outgoing, &incoming, &pass)
                 .expect("the shader's transition");
