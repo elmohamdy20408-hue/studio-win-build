@@ -1643,7 +1643,7 @@ fn balance(kelvin: f32, tint: f32) -> Mat {
 // not drawn here and stays refused.
 
 /// The looks drawn natively, by package id.
-const LOOKS: [&str; 33] = [
+const LOOKS: [&str; 45] = [
     "concat.autumn",
     "concat.bleach-bypass",
     "concat.bronze",
@@ -1677,6 +1677,19 @@ const LOOKS: [&str; 33] = [
     "concat.tropical",
     "concat.golden-hour",
     "concat.spooky",
+    "elmohamdy.look-bleach-soft",
+    "elmohamdy.look-brown-shadows",
+    "elmohamdy.look-curve-gentle",
+    "elmohamdy.look-cyan-shadows",
+    "elmohamdy.look-deep-contrast",
+    "elmohamdy.look-emerald-shadows",
+    "elmohamdy.look-fade-soft",
+    "elmohamdy.look-film-matte",
+    "elmohamdy.look-milky-fade",
+    "elmohamdy.look-mono-neutral",
+    "elmohamdy.look-shadow-crush",
+    "elmohamdy.look-teal-shadows",
+    "elmohamdy.look-violet-shadows",
 ];
 
 /// The looks that read more than their own pixel: their neighbours (a
@@ -2175,6 +2188,21 @@ fn mix(a: Rgb, b: Rgb, amount: f32) -> Rgb {
     std::array::from_fn(|channel| a[channel] + (b[channel] - a[channel]) * amount)
 }
 
+/// The drop looks' `soft_knee`: anything above `start` folded into the room
+/// left before white, so a highlight never clips.
+fn look_soft_knee(rgb: Rgb, start: f32) -> Rgb {
+    rgb.map(|channel| {
+        let over = (channel - start).max(0.0);
+        let span = 1.0 - start;
+        channel.min(start) + over / (1.0 + over / span)
+    })
+}
+
+/// The drop looks end by holding their colour to black and white.
+fn look_held(rgb: Rgb) -> Rgb {
+    look_soft_knee(rgb, 0.90).map(|channel| channel.clamp(0.0, 1.0))
+}
+
 fn look_saturation(rgb: Rgb, amount: f32) -> Rgb {
     let level = luma_of(rgb);
     rgb.map(|channel| level + (channel - level) * amount)
@@ -2579,6 +2607,84 @@ fn look(id: &str, rgb: Rgb, uv: [f32; 2], params: &[f32]) -> Option<Rgb> {
             let out = look_contrast(out, 1.0 + dread * 0.2);
             let out = look_tint_midtones(out, [-0.08, 0.1, 0.06], dread);
             look_vignette(out, uv, dread * 0.85)
+        }
+        "elmohamdy.look-bleach-soft" => look_held(look_fade(
+            look_contrast(look_saturation(rgb, 0.820), 1.070),
+            0.0220,
+        )),
+        "elmohamdy.look-brown-shadows" => {
+            let level = luma(rgb);
+            let warm = 1.0 - smoothstep(0.10, 0.36, level);
+            look_held(std::array::from_fn(|channel| {
+                rgb[channel] + [0.0150f32, 0.0080, -0.0030][channel] * warm
+            }))
+        }
+        "elmohamdy.look-curve-gentle" => look_held(look_saturation(
+            look_s_curve(rgb, 0.140),
+            0.940,
+        )),
+        "elmohamdy.look-cyan-shadows" => {
+            let level = luma(rgb);
+            let cool = 1.0 - smoothstep(0.10, 0.38, level);
+            look_held(std::array::from_fn(|channel| {
+                rgb[channel] + [-0.0140f32, 0.0100, 0.0440][channel] * cool
+            }))
+        }
+        "elmohamdy.look-deep-contrast" => look_held(look_contrast(
+            look_saturation(look_s_curve(rgb, 0.080), 0.900),
+            1.040,
+        )),
+        "elmohamdy.look-emerald-shadows" => {
+            let level = luma(rgb);
+            let green = 1.0 - smoothstep(0.10, 0.36, level);
+            look_held(std::array::from_fn(|channel| {
+                rgb[channel] + [-0.0080f32, 0.0350, 0.0060][channel] * green
+            }))
+        }
+        "elmohamdy.look-fade-soft" => {
+            let level = luma(rgb);
+            let lift = 0.0550 * (1.0 - smoothstep(0.12, 0.44, level));
+            look_held(look_fade(rgb, lift))
+        }
+        "elmohamdy.look-film-matte" => {
+            let level = luma(rgb);
+            let lift = 0.0450 * (1.0 - smoothstep(0.12, 0.44, level));
+            look_held(look_fade(
+                look_contrast(look_saturation(rgb, 0.920), 0.980),
+                lift,
+            ))
+        }
+        "elmohamdy.look-milky-fade" => {
+            let level = luma(rgb);
+            let lift = 0.0750 * (1.0 - smoothstep(0.12, 0.44, level));
+            look_held(look_fade(
+                look_saturation(look_s_curve(rgb, 0.120), 0.950),
+                lift,
+            ))
+        }
+        "elmohamdy.look-mono-neutral" => look_held(look_contrast(
+            look_saturation(rgb, 0.000),
+            1.030,
+        )),
+        "elmohamdy.look-shadow-crush" => {
+            let level = luma(rgb);
+            let deep = 1.0 - smoothstep(0.08, 0.34, level);
+            let out: Rgb = std::array::from_fn(|channel| rgb[channel] - 0.0300 * deep);
+            look_held(look_saturation(out, 0.990))
+        }
+        "elmohamdy.look-teal-shadows" => {
+            let level = luma(rgb);
+            let cool = 1.0 - smoothstep(0.10, 0.36, level);
+            look_held(std::array::from_fn(|channel| {
+                rgb[channel] + [-0.0100f32, -0.0040, 0.0450][channel] * cool
+            }))
+        }
+        "elmohamdy.look-violet-shadows" => {
+            let level = luma(rgb);
+            let violet = 1.0 - smoothstep(0.10, 0.38, level);
+            look_held(std::array::from_fn(|channel| {
+                rgb[channel] + [0.0120f32, -0.0080, 0.0420][channel] * violet
+            }))
         }
         _ => return None,
     };
