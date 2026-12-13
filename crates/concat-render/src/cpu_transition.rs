@@ -29,9 +29,17 @@ pub fn cpu_transition_supported(id: &str) -> bool {
     )
 }
 
+/// Whether this module can draw the package at all - the guard's list plus
+/// the dip to white, which is measured but not yet offered.
+fn native(id: &str) -> bool {
+    cpu_transition_supported(id) || id == "concat.fade-white"
+}
+
 /// `from` and `to` combined as the package's shader would combine them.
 pub(crate) fn combine(from: &Frame, to: &Frame, pass: &TransitionPass) -> Option<Frame> {
-    if !cpu_transition_supported(&pass.package) {
+    // The dip to white is drawn here too, so it can be measured against
+    // the shader while it is still refused by `cpu_transition_supported`.
+    if !native(&pass.package) {
         return None;
     }
     if from.width() != to.width()
