@@ -173,6 +173,34 @@ def write_test_png(path, width=640, height=360):
                      + chunk(b"IEND", b""))
 
 
+def write_test_png_b(path, width=480, height=270):
+    """A second still, unlike the first, so a blend has two different
+    pictures to mix. Saturated bars: no pixel value here matches the
+    first clip's, which is what makes a dissolve visible."""
+    bars = [(230, 30, 40), (30, 200, 60), (40, 60, 220), (240, 220, 40),
+            (30, 200, 220), (220, 40, 200), (245, 245, 245), (25, 25, 25)]
+    rows = []
+    for y in range(height):
+        row = bytearray(b"\x00")
+        for x in range(width):
+            r, g, b = bars[min(len(bars) - 1, x * len(bars) // width)]
+            if y > height * 0.75:
+                r, g, b = 255 - r, 255 - g, 255 - b
+            row += bytes((r, g, b))
+        rows.append(bytes(row))
+    raw = b"".join(rows)
+
+    def chunk(tag, data):
+        return (struct.pack(">I", len(data)) + tag + data
+                + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+
+    with open(path, "wb") as handle:
+        handle.write(b"\x89PNG\r\n\x1a\n"
+                     + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(raw, 6))
+                     + chunk(b"IEND", b""))
+
+
 def write_wav(path, seconds=2.0, rate=44100):
     import math
     frames = int(seconds * rate)
@@ -487,6 +515,70 @@ def render_frame(mcp, project, moment, out_png, method, work, tag):
 FFMPEG = ""
 
 
+def non_neutral_params(package):
+    """A value for every numeric parameter that is not the default, so a
+    filter that only ever shows its default is not mistaken for one that
+    does nothing. Ranges and defaults come from the app's own listing."""
+    out = {}
+    for param in package.get("params") or []:
+        if not isinstance(param, dict):
+            continue
+        key = param.get("key") or param.get("name")
+        low, high = param.get("min"), param.get("max")
+        default = param.get("default", param.get("value"))
+        if not key or not isinstance(low, (int, float)) or not isinstance(high, (int, float)):
+            continue
+        if high <= low:
+            continue
+        if not isinstance(default, (int, float)):
+            default = (low + high) / 2.0
+        span = high - low
+        if abs(default - low) < 1e-9:
+            value = low + 0.6 * span
+        elif abs(default - high) < 1e-9:
+            value = high - 0.6 * span
+        elif (high - default) >= (default - low):
+            value = default + 0.5 * (high - default)
+        else:
+            value = default - 0.5 * (default - low)
+        step = param.get("step")
+        if isinstance(step, (int, float)) and step > 0:
+            value = low + round((value - low) / step) * step
+        if all(isinstance(item, int) for item in (low, high, default)):
+            value = int(round(value))
+        else:
+            value = round(float(value), 4)
+        out[key] = value
+    return out
+
+
+def find_clip_timing(text, structured, clip_id):
+    """Where the named clip starts and how long it is, from timeline_read."""
+    found = {}
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("id") == clip_id or node.get("clipId") == clip_id:
+                for start_key in ("start", "startSeconds", "start_s"):
+                    if isinstance(node.get(start_key), (int, float)):
+                        found["start"] = float(node[start_key])
+                        break
+                for length_key in ("duration", "durationSeconds", "length"):
+                    if isinstance(node.get(length_key), (int, float)):
+                        found["duration"] = float(node[length_key])
+                        break
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(structured if structured is not None else {})
+    if not found:
+        walk(read_json(structured, text))
+    return found.get("start"), found.get("duration")
+
+
 def verdict_for(diff, changed, note):
     if diff is None:
         return "failed", note or "could not compare frames"
@@ -496,17 +588,25 @@ def verdict_for(diff, changed, note):
                       f"{changed:.2f}% of pixels moved)")
 
 
-def measure_one(mcp, project, clip_id, package, baseline, work, index, method):
+def measure_one(mcp, project, clip_id, package, baseline, work, index, method, join=None):
     pid = package["id"]
     kind = package.get("kind", "")
     record = {"id": pid, "kind": kind, "applied": False, "rendered": False,
               "method": "", "mean_diff": None, "changed_pct": None,
               "verdict": "failed", "reason": "", "note": ""}
     created = None
+    moment = 0.5
+    against = baseline
     if kind == "transition":
+        # At the join between two different pictures, halfway through, so a
+        # blend or a wipe has something to mix and something to move over.
+        if join:
+            moment = join["moment"]
+            against = join["baseline"]
         ok, text, _, structured = mcp.call("edit_apply", {
             "path": project,
-            "command": {"op": "addTransitionClip", "start": 0.0, "duration": 1.0,
+            "command": {"op": "addTransitionClip", "start": max(0.0, moment - 0.5),
+                        "duration": 1.0,
                         "transitionId": pid, "name": pid}})
         created = dig_id(structured, text) if ok else None
     elif kind == "audio":
@@ -515,20 +615,22 @@ def measure_one(mcp, project, clip_id, package, baseline, work, index, method):
             "effectId": pid, "name": pid, "sound": True})
         created = dig_id(structured, text) if ok else None
     else:
+        params = non_neutral_params(package)
+        record["params"] = params
         ok, text, _, _ = mcp.call("clip_update", {
             "path": project, "clipId": clip_id,
-            "patch": {"videoEffects": [{"id": pid, "params": {}}]}})
+            "patch": {"videoEffects": [{"id": pid, "params": params}]}})
     record["applied"] = ok
     if not ok:
         record["reason"] = f"the app refused it: {text[:400]}"
         return record
 
     after = os.path.join(work, f"frame-{index:03d}.png")
-    ok, used, why = render_frame(mcp, project, 0.5, after, method, work, f"{index:03d}")
+    ok, used, why = render_frame(mcp, project, moment, after, method, work, f"{index:03d}")
     record["method"] = used
     record["rendered"] = ok
     if ok:
-        diff, changed, error = compare_pngs(baseline, after)
+        diff, changed, error = compare_pngs(against, after)
         record["mean_diff"] = None if diff is None else round(diff, 3)
         record["changed_pct"] = None if changed is None else round(changed, 3)
         verdict, why2 = verdict_for(diff, changed, error)
@@ -724,6 +826,45 @@ def main():
                 raise SystemExit(0)
             log(f"clip placed: {clip_id} on {track_id}")
 
+            # A second clip, a different picture, end to end with the first:
+            # a transition at that join blends or wipes between two real
+            # frames instead of between a frame and itself.
+            join = None
+            still_b = os.path.join(work, "test-clip-b.png")
+            write_test_png_b(still_b)
+            ok_b, text_b, _, st_b = mcp.call("media_import", {"path": project, "file": still_b})
+            b_media = dig_id(st_b, text_b) if ok_b else ""
+            ok_t, text_t, _, st_t = mcp.call("timeline_read", {"path": project})
+            first_start, first_len = find_clip_timing(text_t, st_t, clip_id)
+            if not first_len:
+                first_len = 5.0
+            join_at = (first_start or 0.0) + first_len
+            if not (1.0 <= join_at <= 20.0):
+                # timeline_read may count in frames, not seconds: a join the
+                # first clip cannot reach is no use, so keep the still's
+                # documented 5 seconds.
+                log(f"join time {join_at} looks wrong; using 5.0s")
+                join_at = 5.0
+            b_clip = ""
+            if b_media:
+                ok_c, text_c, _, st_c = mcp.call("clip_add", {
+                    "path": project, "mediaId": b_media, "trackId": track_id,
+                    "start": join_at})
+                b_clip = dig_id(st_c, text_c, prefixes=("c",)) if ok_c else ""
+                if not ok_c:
+                    log(f"second clip not placed ({text_c[:140]}); transitions measured "
+                        "against the head of the timeline only")
+            if b_clip:
+                join_png = os.path.join(work, "frame-baseline-join.png")
+                ok_j, used_j, why_j = render_frame(mcp, project, join_at, join_png,
+                                                   args.render, work, "baseline-join")
+                if ok_j:
+                    join = {"moment": join_at, "baseline": join_png, "clip": b_clip}
+                    log(f"join baseline at {join_at:.2f}s by {used_j}")
+                else:
+                    log(f"join baseline failed by {used_j}: {why_j[:200]}")
+            result["join"] = {"at": join_at, "clip": b_clip, "ready": bool(join)}
+
             if not args.clip:
                 ok_w, text_w, _, st_w = mcp.call("media_import", {"path": project, "file": wav})
                 wav_id = dig_id(st_w, text_w) if ok_w else ""
@@ -748,7 +889,7 @@ def main():
 
             for index, package in enumerate(measurable):
                 record = measure_one(mcp, project, clip_id, package, baseline,
-                                     work, index, args.render)
+                                     work, index, args.render, join=join)
                 records.append(record)
                 log(f"{index + 1}/{len(measurable)} {record['id']}: {record['verdict']}"
                     + (f" - {record['reason'][:110]}" if record["reason"] else ""))
