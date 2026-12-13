@@ -37,7 +37,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.edge-glow"
             | "concat.corona"
             | "concat.lens-flare"
-    )
+    ) || LOOKS.contains(&id)
 }
 
 /// Whether this module can draw one pass of a chain: a point operation, or
@@ -694,6 +694,9 @@ enum Operation {
         y: f32,
         power: f32,
     },
+    /// One of the bundled looks, drawn from its own shader's helpers, with
+    /// its knobs in the manifest's order.
+    Look(&'static str, [f32; 4]),
     Aberration(f32),
     Halftone(f32),
     Vignette(f32),
@@ -824,7 +827,18 @@ impl Grade {
                     "concat.pixelate" => Operation::Pixelate(scalar(pass, 0)),
                     "concat.posterize" => Operation::Posterize(scalar(pass, 0)),
                     "concat.threshold" => Operation::Threshold(scalar(pass, 0)),
-                    _ => return None,
+                    other => match LOOKS.iter().copied().find(|look| *look == other) {
+                        Some(look) => Operation::Look(
+                            look,
+                            [
+                                scalar(pass, 0),
+                                scalar(pass, 1),
+                                scalar(pass, 2),
+                                scalar(pass, 3),
+                            ],
+                        ),
+                        None => return None,
+                    },
                 };
                 Some(Grade {
                     op,
@@ -918,6 +932,7 @@ impl Grade {
                     rgb[2] + light * 0.75,
                 ]
             }
+            Operation::Look(id, params) => return look(id, rgb, uv, params).unwrap_or(rgb),
             Operation::Halftone(size) => {
                 // Drawn in the display encoding: dots whose area goes as the
                 // darkness of the cell they sit in.
@@ -1508,4 +1523,396 @@ fn balance(kelvin: f32, tint: f32) -> Mat {
     });
     let normal = luma(mul(adapted, [1.0; 3]));
     adapted.map(|column| column.map(|value| value / normal))
+}
+
+// ── the looks ────────────────────────────────────────────────────────────
+//
+// The bundled filters are short compositions of a dozen shared helpers,
+// and those helpers are the shader library's own, formula for formula
+// (crates/concat-effects/src/shader.rs). A look that is only these runs as
+// a point operation; one that reads its neighbours or the frame's time is
+// not drawn here and stays refused.
+
+/// The looks drawn natively, by package id.
+const LOOKS: [&str; 25] = [
+    "concat.autumn",
+    "concat.bleach-bypass",
+    "concat.bronze",
+    "concat.clean",
+    "concat.cool",
+    "concat.cool-blue",
+    "concat.contrast-pop",
+    "concat.fair",
+    "concat.fresh",
+    "concat.high-contrast-mono",
+    "concat.ivory",
+    "concat.lagoon",
+    "concat.landscape-pop",
+    "concat.matcha",
+    "concat.milk",
+    "concat.moody",
+    "concat.natural",
+    "concat.noir",
+    "concat.rosy",
+    "concat.sage",
+    "concat.silver",
+    "concat.teal-orange",
+    "concat.umber",
+    "concat.warm",
+    "concat.winter-cool",
+];
+
+fn look_saturation(rgb: Rgb, amount: f32) -> Rgb {
+    let level = luma_of(rgb);
+    rgb.map(|channel| level + (channel - level) * amount)
+}
+
+fn look_contrast(rgb: Rgb, amount: f32) -> Rgb {
+    rgb.map(|channel| (channel - 0.5) * amount + 0.5)
+}
+
+fn look_shadows(rgb: Rgb) -> f32 {
+    1.0 - smoothstep(0.0, 0.6, luma_of(rgb))
+}
+
+fn look_highlights(rgb: Rgb) -> f32 {
+    smoothstep(0.4, 1.0, luma_of(rgb))
+}
+
+fn look_midtones(rgb: Rgb) -> f32 {
+    1.0 - ((luma_of(rgb) - 0.5).abs() * 2.0).min(1.0)
+}
+
+fn look_split_tone(rgb: Rgb, shadow: Rgb, highlight: Rgb, amount: f32) -> Rgb {
+    let low = look_shadows(rgb);
+    let high = look_highlights(rgb);
+    std::array::from_fn(|channel| {
+        rgb[channel] + (shadow[channel] * low + highlight[channel] * high) * amount
+    })
+}
+
+fn look_tint_midtones(rgb: Rgb, tint: Rgb, amount: f32) -> Rgb {
+    let middle = look_midtones(rgb);
+    std::array::from_fn(|channel| rgb[channel] + tint[channel] * middle * amount)
+}
+
+fn look_matte(rgb: Rgb, black: f32, white: f32) -> Rgb {
+    rgb.map(|channel| channel * (white - black) + black)
+}
+
+fn look_chroma(rgb: Rgb) -> f32 {
+    rgb[0].max(rgb[1]).max(rgb[2]) - rgb[0].min(rgb[1]).min(rgb[2])
+}
+
+fn look_hue(rgb: Rgb) -> f32 {
+    let most = rgb[0].max(rgb[1]).max(rgb[2]);
+    let least = rgb[0].min(rgb[1]).min(rgb[2]);
+    let span = most - least;
+    if span < 0.0001 {
+        return 0.0;
+    }
+    let turn = if most == rgb[0] {
+        (rgb[1] - rgb[2]) / span
+    } else if most == rgb[1] {
+        2.0 + (rgb[2] - rgb[0]) / span
+    } else {
+        4.0 + (rgb[0] - rgb[1]) / span
+    };
+    (turn / 6.0).fract().abs() * 360.0
+}
+
+fn look_hue_mask(rgb: Rgb, centre: f32, width: f32) -> f32 {
+    let turned = (look_hue(rgb) - centre) / 360.0 + 0.5;
+    let d = ((turned.fract() * 360.0) - 180.0).abs();
+    (1.0 - smoothstep(width * 0.5, width, d)) * smoothstep(0.0, 0.25, look_chroma(rgb))
+}
+
+fn look_hue_rotate(rgb: Rgb, degrees: f32) -> Rgb {
+    let a = degrees.to_radians();
+    let y = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+    let i = 0.596 * rgb[0] - 0.274 * rgb[1] - 0.322 * rgb[2];
+    let q = 0.211 * rgb[0] - 0.523 * rgb[1] + 0.312 * rgb[2];
+    let i2 = i * a.cos() - q * a.sin();
+    let q2 = i * a.sin() + q * a.cos();
+    [
+        y + 0.956 * i2 + 0.621 * q2,
+        y - 0.272 * i2 - 0.647 * q2,
+        y - 1.106 * i2 + 1.703 * q2,
+    ]
+}
+
+fn look_hsl_band(rgb: Rgb, centre: f32, width: f32, turn: f32, sat: f32, lum: f32) -> Rgb {
+    let mask = look_hue_mask(rgb, centre, width);
+    let out = look_saturation(look_hue_rotate(rgb, turn), sat).map(|channel| channel * lum);
+    std::array::from_fn(|channel| rgb[channel] + (out[channel] - rgb[channel]) * mask)
+}
+
+fn look_film_curve(rgb: Rgb, toe: f32, shoulder: f32) -> Rgb {
+    let c = rgb.map(|channel| channel.clamp(0.0, 1.0));
+    std::array::from_fn(|channel| {
+        let toe_amount = toe * (1.0 - c[channel]);
+        let t = c[channel] + (c[channel] * c[channel] - c[channel]) * toe_amount;
+        let shoulder_amount = shoulder * t;
+        let curved = t + ((1.0 - (1.0 - t) * (1.0 - t)) - t) * shoulder_amount;
+        curved + (rgb[channel] - c[channel])
+    })
+}
+
+fn look_s_curve(rgb: Rgb, amount: f32) -> Rgb {
+    let c = rgb.map(|channel| channel.clamp(0.0, 1.0));
+    std::array::from_fn(|channel| {
+        let smoothed = c[channel] * c[channel] * (3.0 - 2.0 * c[channel]);
+        c[channel] + (smoothed - c[channel]) * amount + (rgb[channel] - c[channel])
+    })
+}
+
+fn look_lift_gamma_gain(rgb: Rgb, lift: Rgb, gamma: Rgb, gain: Rgb) -> Rgb {
+    std::array::from_fn(|channel| {
+        let lifted = rgb[channel] * (1.0 - lift[channel]) + lift[channel];
+        let gained = (lifted * gain[channel]).max(0.0);
+        gained.powf(1.0 / gamma[channel].max(0.01))
+    })
+}
+
+fn look_fade(rgb: Rgb, lift: f32) -> Rgb {
+    rgb.map(|channel| channel * (1.0 - lift) + lift)
+}
+
+fn look_mono(rgb: Rgb, weights: Rgb) -> Rgb {
+    let total = (weights[0] + weights[1] + weights[2]).max(0.001);
+    let level = (rgb[0] * weights[0] + rgb[1] * weights[1] + rgb[2] * weights[2]) / total;
+    [level; 3]
+}
+
+fn look_vignette(rgb: Rgb, uv: [f32; 2], amount: f32) -> Rgb {
+    let d = ((uv[0] - 0.5) * (uv[0] - 0.5) + (uv[1] - 0.5) * (uv[1] - 0.5)).sqrt() * 1.4142;
+    let shade = 1.0 - smoothstep(0.35, 1.1, d) * amount;
+    rgb.map(|channel| channel * shade)
+}
+
+fn look_vibrance(rgb: Rgb, amount: f32) -> Rgb {
+    let span = rgb[0].max(rgb[1]).max(rgb[2]) - rgb[0].min(rgb[1]).min(rgb[2]);
+    look_saturation(rgb, 1.0 + amount * (1.0 - span).max(0.0))
+}
+
+fn look_kelvin(k: f32) -> Rgb {
+    let t = k.clamp(1000.0, 40000.0) / 100.0;
+    if t <= 66.0 {
+        let r = 1.0;
+        let g = ((99.4708 * t.ln() - 161.1196) / 255.0).clamp(0.0, 1.0);
+        let b = if t <= 19.0 {
+            0.0
+        } else {
+            ((138.5177 * (t - 10.0).ln() - 305.0448) / 255.0).clamp(0.0, 1.0)
+        };
+        [r, g, b]
+    } else {
+        [
+            (329.6987 * (t - 60.0).powf(-0.1332) / 255.0).clamp(0.0, 1.0),
+            (288.1222 * (t - 60.0).powf(-0.0755) / 255.0).clamp(0.0, 1.0),
+            1.0,
+        ]
+    }
+}
+
+fn look_white_balance(rgb: Rgb, k: f32) -> Rgb {
+    let warm = look_kelvin(k);
+    let base = look_kelvin(6500.0);
+    let tint: Rgb = std::array::from_fn(|channel| warm[channel] / base[channel].max(0.001));
+    let level = luma_of(tint).max(0.001);
+    rgb.map(|channel| channel * (tint[channel] / level))
+}
+
+/// One look, drawn from its own shader's formula. `params` are the pass's
+/// knobs in the manifest's order, as the shader's `params` struct holds
+/// them.
+fn look(id: &str, rgb: Rgb, uv: [f32; 2], params: &[f32]) -> Option<Rgb> {
+    let p = |slot: usize| params.get(slot).copied().unwrap_or(0.0);
+    let out = match id {
+        "concat.autumn" => {
+            let toned = look_split_tone(rgb, [0.0; 3], [0.1, 0.04, -0.08], 1.0);
+            look_saturation(toned, 1.1)
+        }
+        "concat.bleach-bypass" => {
+            let desaturated = look_saturation(rgb, 0.35);
+            look_contrast(look_film_curve(desaturated, 0.15, 0.25), 1.25)
+        }
+        "concat.bronze" => {
+            let tone = p(0) / 100.0;
+            let out = look_saturation(rgb, 1.0 - tone * 0.9);
+            let out = look_tint_midtones(out, [0.12, 0.04, -0.12], tone);
+            let out = look_split_tone(out, [0.0; 3], [0.04, 0.01, -0.04], tone);
+            look_s_curve(out, p(1) / 100.0 * 0.6)
+        }
+        "concat.clean" => {
+            let amount = p(0) / 100.0;
+            let out = look_s_curve(rgb, amount * 0.3);
+            let out = look_saturation(out, 1.0 + amount * 0.1);
+            look_hsl_band(out, 10.0, 40.0, 0.0, 1.0 - amount * 0.12, 1.0)
+        }
+        "concat.cool" | "concat.warm" => look_white_balance(rgb, p(0)),
+        "concat.cool-blue" => {
+            let chill = p(0) / 100.0 * (1.0 - look_hue_mask(rgb, 25.0, 40.0) * 0.7);
+            let out = look_split_tone(rgb, [-0.08, 0.0, 0.25], [0.0; 3], chill);
+            let out = look_tint_midtones(out, [0.0, 0.0, 0.1], chill);
+            look_s_curve(out, p(1) / 100.0 * 0.7)
+        }
+        "concat.contrast-pop" => {
+            let amount = p(0) - 1.0;
+            let out = look_contrast(rgb, 1.0 + amount * 0.7);
+            look_film_curve(out, amount * 0.5, amount * 0.5)
+        }
+        "concat.fair" => {
+            let brighten = p(0) / 100.0;
+            let even = p(1) / 100.0;
+            let out = look_hsl_band(
+                rgb,
+                20.0,
+                45.0,
+                4.0 * even,
+                1.0 - even * 0.15,
+                1.0 + brighten * 0.18,
+            );
+            look_lift_gamma_gain(out, [0.0; 3], [1.0 + brighten * 0.08; 3], [1.0; 3])
+        }
+        "concat.fresh" => {
+            let pop = p(0) / 100.0;
+            let out = look_lift_gamma_gain(
+                rgb,
+                [0.0; 3],
+                [1.0 + p(1) / 100.0 * 0.25; 3],
+                [1.0; 3],
+            );
+            let out = look_vibrance(out, pop * 0.9);
+            look_split_tone(out, [0.0; 3], [0.0, 0.05, 0.03], pop)
+        }
+        "concat.high-contrast-mono" => {
+            let grey = look_mono(rgb, [0.33; 3]);
+            look_contrast(grey, 1.6).map(|channel| channel - 0.03)
+        }
+        "concat.ivory" => {
+            let matte = p(0) / 100.0;
+            let warmth = p(1) / 100.0;
+            let out = look_lift_gamma_gain(rgb, [0.0; 3], [1.0 + matte * 0.18; 3], [1.0; 3]);
+            let out = look_matte(out, matte * 0.12, 1.0 - matte * 0.04);
+            let out = look_saturation(out, 1.0 - matte * 0.18);
+            let out = look_split_tone(out, [0.0; 3], [0.08, 0.03, -0.06], warmth);
+            look_tint_midtones(out, [0.04, 0.0, -0.04], warmth)
+        }
+        "concat.lagoon" => {
+            let water = p(0) / 100.0;
+            let out = look_lift_gamma_gain(
+                rgb,
+                [0.0; 3],
+                [1.0 + p(1) / 100.0 * 0.2; 3],
+                [1.0; 3],
+            );
+            let out = look_hsl_band(
+                out,
+                225.0,
+                60.0,
+                -25.0 * water,
+                1.0 + water * 0.4,
+                1.0 + water * 0.12,
+            );
+            let out = look_hsl_band(
+                out,
+                185.0,
+                50.0,
+                0.0,
+                1.0 + water * 0.5,
+                1.0 + water * 0.08,
+            );
+            look_saturation(out, 1.0 + water * 0.06)
+        }
+        "concat.landscape-pop" => {
+            let green = look_hsl_band(rgb, 120.0, 60.0, 0.0, 1.35, 1.05);
+            let blue = look_hsl_band(green, 210.0, 50.0, 0.0, 1.25, 1.0);
+            look_contrast(blue, 1.12)
+        }
+        "concat.matcha" => {
+            let amount = p(0) / 100.0;
+            let keep = 1.0 - look_hue_mask(rgb, 25.0, 40.0) * 0.5;
+            let out = look_matte(rgb, amount * 0.06, 1.0 - amount * 0.03);
+            let out = look_saturation(out, 1.0 - amount * 0.25);
+            let out = look_tint_midtones(out, [-0.03, 0.08, 0.0], amount * keep);
+            look_split_tone(out, [0.0; 3], [0.0, 0.06, -0.03], amount)
+        }
+        "concat.milk" => {
+            let matte = p(0) / 100.0;
+            let out = look_lift_gamma_gain(rgb, [0.0; 3], [1.0 + matte * 0.25; 3], [1.0; 3]);
+            let out = look_matte(out, matte * 0.14, 1.0 - matte * 0.05);
+            let out = look_saturation(out, 1.0 - matte * 0.25);
+            look_split_tone(out, [0.0; 3], [-0.03, 0.0, 0.06], p(1) / 100.0)
+        }
+        "concat.moody" => {
+            let depth = p(0) / 100.0;
+            let out = look_film_curve(rgb, depth * 0.9, 0.0)
+                .map(|channel| channel * (1.0 - depth * 0.06));
+            let out = look_saturation(out, 1.0 - depth * 0.4);
+            let out = look_tint_midtones(out, [0.1, 0.03, -0.08], p(1) / 100.0);
+            let out = look_split_tone(out, [0.0, 0.0, 0.06], [0.0; 3], depth);
+            look_vignette(out, uv, depth * 0.7)
+        }
+        "concat.natural" => {
+            let balanced = look_white_balance(rgb, 5600.0);
+            look_contrast(look_saturation(balanced, 1.05), 1.04)
+        }
+        "concat.noir" => {
+            let grey = look_mono(rgb, [0.3, 0.3, 0.4]);
+            let toned = look_tint_midtones(grey, [-0.02, 0.0, 0.05], 1.0);
+            look_contrast(look_vignette(toned, uv, 0.35), 1.3)
+        }
+        "concat.rosy" => {
+            let toned = look_split_tone(rgb, [0.0; 3], [0.08, 0.02, 0.03], 1.0);
+            look_saturation(toned, 1.08)
+        }
+        "concat.sage" => {
+            let amount = p(0) / 100.0;
+            let keep = 1.0 - look_hue_mask(rgb, 25.0, 40.0) * 0.8;
+            let out = look_saturation(rgb, 1.0 - amount * 0.3);
+            let out = look_tint_midtones(out, [-0.04, 0.06, 0.04], amount * keep);
+            look_matte(
+                look_film_curve(out, 0.3 * amount, 0.3 * amount),
+                0.02 * amount,
+                1.0 - 0.02 * amount,
+            )
+        }
+        "concat.silver" => {
+            let grey = look_mono(rgb, [0.3, 0.33, 0.37]);
+            let faded = look_fade(grey, 0.05);
+            look_tint_midtones(faded, [-0.02, 0.0, 0.03], 1.0)
+        }
+        "concat.teal-orange" => {
+            let keep = 1.0 - look_hue_mask(rgb, 25.0, 40.0) * p(2) / 100.0;
+            let out = look_split_tone(
+                rgb,
+                [-0.12, 0.04, 0.16],
+                [0.16, 0.04, -0.12],
+                p(0) / 100.0 * keep,
+            );
+            look_film_curve(out, p(1) / 100.0 * 0.6, p(1) / 100.0 * 0.5)
+        }
+        "concat.umber" => {
+            let warmth = p(0) / 100.0;
+            let soften = p(1) / 100.0;
+            let out = look_tint_midtones(rgb, [0.1, 0.03, -0.1], warmth);
+            let out = look_split_tone(out, [0.04, 0.0, -0.04], [0.0; 3], warmth);
+            let out = look_hsl_band(
+                out,
+                110.0,
+                60.0,
+                -20.0 * warmth,
+                1.0 - warmth * 0.3,
+                1.0 - warmth * 0.08,
+            );
+            look_matte(look_contrast(out, 1.0 - soften * 0.12), soften * 0.05, 1.0)
+        }
+        "concat.winter-cool" => {
+            let balanced = look_white_balance(rgb, 8800.0);
+            look_saturation(look_fade(balanced, 0.06), 0.8)
+        }
+        _ => return None,
+    };
+    Some(out)
 }
