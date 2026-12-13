@@ -41,6 +41,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.lens-flare"
     ) || LOOKS.contains(&id)
         || SOFT_LOOKS.contains(&id)
+        || WARPS.contains(&id)
 }
 
 /// Whether this module can draw one pass of a chain: a point operation, or
@@ -757,6 +758,9 @@ enum Operation {
     /// One of the bundled looks that reads its neighbours as well as its
     /// own pixel, drawn from the display library's `soften`.
     SoftLook(&'static str, [f32; 4]),
+    /// A lens: a package that reads the picture somewhere other than under
+    /// its own pixel, in light.
+    Warp(&'static str, [f32; 4]),
     Aberration(f32),
     Halftone(f32),
     Vignette(f32),
@@ -887,9 +891,9 @@ impl Grade {
                     "concat.pixelate" => Operation::Pixelate(scalar(pass, 0)),
                     "concat.posterize" => Operation::Posterize(scalar(pass, 0)),
                     "concat.threshold" => Operation::Threshold(scalar(pass, 0)),
-                    other => match SOFT_LOOKS.iter().copied().find(|look| *look == other) {
-                        Some(look) => Operation::SoftLook(
-                            look,
+                    other => match WARPS.iter().copied().find(|warp| *warp == other) {
+                        Some(warp) => Operation::Warp(
+                            warp,
                             [
                                 scalar(pass, 0),
                                 scalar(pass, 1),
@@ -897,8 +901,8 @@ impl Grade {
                                 scalar(pass, 3),
                             ],
                         ),
-                        None => match LOOKS.iter().copied().find(|look| *look == other) {
-                            Some(look) => Operation::Look(
+                        None => match SOFT_LOOKS.iter().copied().find(|look| *look == other) {
+                            Some(look) => Operation::SoftLook(
                                 look,
                                 [
                                     scalar(pass, 0),
@@ -907,7 +911,18 @@ impl Grade {
                                     scalar(pass, 3),
                                 ],
                             ),
-                            None => return None,
+                            None => match LOOKS.iter().copied().find(|look| *look == other) {
+                                Some(look) => Operation::Look(
+                                    look,
+                                    [
+                                        scalar(pass, 0),
+                                        scalar(pass, 1),
+                                        scalar(pass, 2),
+                                        scalar(pass, 3),
+                                    ],
+                                ),
+                                None => return None,
+                            },
                         },
                     },
                 };
@@ -1025,6 +1040,7 @@ impl Grade {
                     mixed.clamp(-65504.0, 65504.0)
                 });
             }
+            Operation::Warp(id, params) => warp(id, uv, params, picture).unwrap_or(rgb),
             Operation::Halftone(size) => {
                 // Drawn in the display encoding: dots whose area goes as the
                 // darkness of the cell they sit in.
@@ -1688,6 +1704,88 @@ const SOFT_LOOKS: [&str; 17] = [
     "concat.retro-cartoon",
     "concat.falling-dust",
 ];
+
+/// The lenses drawn natively: each reads the picture somewhere other than
+/// under its own pixel, in light.
+const WARPS: [&str; 4] = [
+    "concat.fisheye",
+    "concat.spherize",
+    "concat.motion-tile",
+    "concat.radial-blur",
+];
+
+/// A lens's colour at `uv`: the picture read where the lens looks.
+fn warp(id: &str, uv: [f32; 2], params: &[f32], picture: &Picture<'_>) -> Option<Rgb> {
+    let p = |slot: usize| params.get(slot).copied().unwrap_or(0.0);
+    let aspect = picture.width as f32 / (picture.height as f32).max(1.0);
+    let out = match id {
+        "concat.fisheye" => {
+            let s = p(0) / 100.0 * 0.6;
+            let from_middle = [(uv[0] - 0.5) * aspect, uv[1] - 0.5];
+            let corner = ((aspect * 0.5) * (aspect * 0.5) + 0.25).sqrt();
+            let r = (from_middle[0] * from_middle[0] + from_middle[1] * from_middle[1]).sqrt()
+                / corner;
+            let pulled = (1.0 - s) + s * r * r;
+            picture.bilinear([
+                0.5 + from_middle[0] * pulled / aspect,
+                0.5 + from_middle[1] * pulled,
+            ])
+        }
+        "concat.spherize" => {
+            let c = [(uv[0] - 0.5) * aspect, uv[1] - 0.5];
+            let r = (c[0] * c[0] + c[1] * c[1]).sqrt();
+            let k = p(0) * 0.01;
+            let mut s = 1.0;
+            if r < 0.5 && r > 0.0 {
+                let n = r / 0.5;
+                s = n.powf(1.0 - 0.6 * k) / n;
+            }
+            let q = [c[0] * s / aspect + 0.5, c[1] * s + 0.5];
+            picture.bilinear([q[0].clamp(0.0, 1.0), q[1].clamp(0.0, 1.0)])
+        }
+        "concat.motion-tile" => {
+            let n = p(0).floor().max(1.0);
+            let t = [uv[0] * n, uv[1] * n];
+            let mut f = [fract(t[0]), fract(t[1])];
+            if p(1) > 0.5 {
+                let i = [t[0].floor(), t[1].floor()];
+                let flip = [
+                    i[0] - (i[0] / 2.0).floor() * 2.0,
+                    i[1] - (i[1] / 2.0).floor() * 2.0,
+                ];
+                for axis in 0..2 {
+                    let turned = 1.0 - f[axis];
+                    f[axis] = f[axis] + (turned - f[axis]) * flip[axis];
+                }
+            }
+            picture.bilinear([f[0].clamp(0.0, 1.0), f[1].clamp(0.0, 1.0)])
+        }
+        "concat.radial-blur" => {
+            let k = p(0) * 0.01 * 0.12;
+            let d = [uv[0] - 0.5, uv[1] - 0.5];
+            let mut sum = [0.0f32; 3];
+            for i in 0..12 {
+                let t = i as f32 / 11.0 - 0.5;
+                let q = if p(1) < 0.5 {
+                    let a = t * k * 6.0;
+                    [
+                        d[0] * a.cos() - d[1] * a.sin() + 0.5,
+                        d[0] * a.sin() + d[1] * a.cos() + 0.5,
+                    ]
+                } else {
+                    [0.5 + d[0] * (1.0 - t * k * 2.0), 0.5 + d[1] * (1.0 - t * k * 2.0)]
+                };
+                let sample = picture.bilinear([q[0].clamp(0.0, 1.0), q[1].clamp(0.0, 1.0)]);
+                for channel in 0..3 {
+                    sum[channel] += sample[channel];
+                }
+            }
+            sum.map(|value| value / 12.0)
+        }
+        _ => return None,
+    };
+    Some(out)
+}
 
 /// The shader's `soften`: the layer averaged over a square of taps `radius`
 /// pixels across, in the display encoding and premultiplied, so a
