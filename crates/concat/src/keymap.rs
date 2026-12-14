@@ -125,6 +125,12 @@ pub const ACTIONS: &[Action] = &[
         id: "delete-right",
         defaults: &["w"],
     },
+    // Cut silences: the selected take's quiet stretches, measured by the
+    // engine and closed in one step, so one undo brings the whole take back.
+    Action {
+        id: "cut-silences",
+        defaults: &["ctrl+shift+x"],
+    },
     Action {
         id: "split-tool",
         defaults: &["b"],
@@ -220,6 +226,7 @@ pub fn name(id: &str) -> String {
         "freeze" => i18n::t("timelinePane.freeze"),
         "delete-left" => i18n::t("shortcuts.deleteLeft"),
         "delete-right" => i18n::t("shortcuts.deleteRight"),
+        "cut-silences" => i18n::t("studio.cutSilences"),
         "split-tool" => i18n::t("shortcuts.splitTool"),
         "mute" => i18n::t("studio.mute"),
         "pan" => i18n::t("shortcuts.pan"),

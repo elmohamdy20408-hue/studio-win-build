@@ -951,5 +951,6 @@
   "studio.silencesCut": "اتقص {0} صمت · أقصر بـ{1} ثانية",
   "studio.noSilenceFound": "مفيش صمت طويل كفاية يتقص",
   "studio.silenceUnreadable": "مش قادر أقرا صوت المقطع",
-  "studio.selectOneClip": "اختار مقطع واحد الأول"
+  "studio.selectOneClip": "اختار مقطع واحد الأول",
+  "studio.cutSilences": "قص الصمت"
 }

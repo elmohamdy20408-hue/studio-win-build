@@ -952,5 +952,6 @@
   "studio.silencesCut": "Cut {0} silences · {1} s shorter",
   "studio.noSilenceFound": "No silence long enough to cut",
   "studio.silenceUnreadable": "Could not read this clip's sound",
-  "studio.selectOneClip": "Select one clip first"
+  "studio.selectOneClip": "Select one clip first",
+  "studio.cutSilences": "Cut silences"
 }
