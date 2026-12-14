@@ -35,6 +35,18 @@ impl Studio {
             }
             // Q / W, as in CapCut: the clip loses what is left, or right,
             // of the playhead.
+            // The tray's Cut silences: the take that is selected, or the one
+            // clip there is. A whole pass, so it is one step of undo.
+            "cut-silences" => {
+                let target = self.sole_selection().or_else(|| {
+                    let clips = self.project().active().clips.clone();
+                    (clips.len() == 1).then(|| clips[0].id.clone())
+                });
+                match target {
+                    Some(id) => self.cut_silences(&id),
+                    None => self.notify(&t("studio.selectOneClip"), true),
+                }
+            }
             "delete-left" => self.delete_to_playhead(PlayheadSide::Left),
             "delete-right" => self.delete_to_playhead(PlayheadSide::Right),
             "select-all" => self.select_all(),

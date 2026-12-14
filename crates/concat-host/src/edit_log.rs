@@ -63,7 +63,7 @@ impl EditLog {
             .and_then(|op| op.as_str())
             .unwrap_or("unknown")
             .to_owned();
-        let auto = op.starts_with("assemble");
+        let auto = is_automatic(&op);
         let now = SystemTime::now();
         let mut last = match self.last_auto.lock() {
             Ok(last) => last,
@@ -93,6 +93,13 @@ impl EditLog {
             log::warn!("edit log: {error}");
         }
     }
+}
+
+/// Whether `op` is one of the program's own passes rather than a person's
+/// edit: the montage it assembles, and the two cuts it makes from a take's
+/// sound. Everything after one of those is measured from it.
+fn is_automatic(op: &str) -> bool {
+    op.starts_with("assemble") || op == "cutSilences" || op == "cutPauses"
 }
 
 /// Every clip a command names, by the field names the commands use.

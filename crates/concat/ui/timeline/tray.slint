@@ -323,6 +323,17 @@ export component TimelineTray inherits Rectangle {
             icon-size: 16px;
             clicked => { root.merge(); }
         }
+        // Cut silences: the selected take's quiet stretches, measured by the
+        // engine and closed in one step, so one undo brings the whole take
+        // back. The threshold and the padding are the engine's defaults until
+        // a dialog asks for others.
+        TrayButton {
+            glyph: Glyph.waveform;
+            label: I18n.t("tray.cutSilences");
+            icon-size: 16px;
+            enabled: root.selected-count > 0;
+            clicked => { Editor.shortcut("cut-silences"); }
+        }
         TrayButton {
             glyph: Glyph.trash;
             label: I18n.t("tray.deleteSelected");

@@ -946,5 +946,10 @@
   "voices.styles": "الأنماط",
   "voices.stylesHint": "النمط صوت عليه مؤثرات. اختر واحدًا لتكتب به: توضع المؤثرات على مقطع الكلام، حيث يمكنك تغييرها.",
   "voices.voices": "الأصوات البشرية",
-  "voices.yours": "أصواتك"
+  "voices.yours": "أصواتك",
+  "tray.cutSilences": "قص الصمت",
+  "studio.silencesCut": "اتقص {0} صمت · أقصر بـ{1} ثانية",
+  "studio.noSilenceFound": "مفيش صمت طويل كفاية يتقص",
+  "studio.silenceUnreadable": "مش قادر أقرا صوت المقطع",
+  "studio.selectOneClip": "اختار مقطع واحد الأول"
 }

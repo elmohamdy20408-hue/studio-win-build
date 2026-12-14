@@ -62,6 +62,7 @@ mod placing;
 mod elmohamdy_working_titles;
 mod project_files;
 mod publish;
+mod silence;
 mod speech;
 mod stage;
 mod text;

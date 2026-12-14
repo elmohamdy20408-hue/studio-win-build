@@ -947,5 +947,10 @@
   "voices.styles": "Styles",
   "voices.stylesHint": "A style is a voice with effects on it. Pick one to write in it: the effects go on the speech clip, where you can change them.",
   "voices.voices": "Voices",
-  "voices.yours": "Your voices"
+  "voices.yours": "Your voices",
+  "tray.cutSilences": "Cut silences",
+  "studio.silencesCut": "Cut {0} silences · {1} s shorter",
+  "studio.noSilenceFound": "No silence long enough to cut",
+  "studio.silenceUnreadable": "Could not read this clip's sound",
+  "studio.selectOneClip": "Select one clip first"
 }
