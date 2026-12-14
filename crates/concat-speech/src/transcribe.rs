@@ -284,6 +284,24 @@ unsafe extern "C" fn abort_when_set(user_data: *mut std::ffi::c_void) -> bool {
 /// Only those folders are searched - not the working directory, which ggml
 /// would otherwise also look in. ggml logs which module it chose.
 ///
+/// What whisper's own build says it is: the instruction sets it was
+/// compiled with and the GPU backends it carries, as ggml reports them.
+/// A run that reads sound ten times slower than it plays is answered here
+/// first - AVX2 or the scalar baseline, CUDA or none.
+pub fn system_info() -> String {
+    use whisper_rs::whisper_rs_sys as sys;
+
+    // SAFETY: a C string whisper owns for the life of the process; copied
+    // here and not kept.
+    unsafe {
+        let info = sys::whisper_print_system_info();
+        if info.is_null() {
+            return "unknown".to_owned();
+        }
+        std::ffi::CStr::from_ptr(info).to_string_lossy().into_owned()
+    }
+}
+
 /// Called once per process; later calls answer from the first.
 pub fn cpu_backend() -> Result<String, String> {
     use whisper_rs::whisper_rs_sys as sys;
@@ -857,6 +875,21 @@ impl Transcriber {
         let threads = std::thread::available_parallelism()
             .map(|count| count.get().saturating_sub(2).clamp(1, 8))
             .unwrap_or(4);
+        // What this machine is, and what whisper was built as: the one line
+        // that tells a slow run from a slow machine. `system_info` is
+        // whisper's own answer about the instruction sets and the GPU
+        // backends compiled in, and the thread count is what a run is
+        // handed, next to what the machine actually has.
+        log::info!(
+            "transcribe: whisper is {} · cpu backend {} · {} thread(s) asked of {} the machine has · gpu {}",
+            system_info(),
+            cpu_backend().unwrap_or_else(|error| format!("unavailable ({error})")),
+            threads,
+            std::thread::available_parallelism()
+                .map(|count| count.get())
+                .unwrap_or(0),
+            if recipe.gpu { "asked for" } else { "off" }
+        );
 
         // Where the speech is; see `VAD_MODEL`. Whisper hears only that,
         // and the captions are timed by it. A clip in which Silero hears no
@@ -992,7 +1025,15 @@ impl Transcriber {
             params.set_abort_callback(Some(abort_when_set));
             params.set_abort_callback_user_data(Arc::as_ptr(&cancel) as *mut std::ffi::c_void);
         }
+        let started = std::time::Instant::now();
+        let mut windows = 0u32;
         params.set_progress_callback_safe(move |percent: i32| {
+            windows += 1;
+            log::info!(
+                "transcribe: window {} at {percent}% after {:.1} s",
+                windows,
+                started.elapsed().as_secs_f64()
+            );
             let done = (percent as f32 / 100.0).clamp(0.0, 1.0);
             progress(JobStage::Working {
                 done,
@@ -1001,6 +1042,13 @@ impl Transcriber {
         });
 
         let run = state.full(params, &reel.samples);
+        log::info!(
+            "transcribe: whisper read {:.1} s of sound in {:.1} s ({:.2}x realtime) on {} thread(s)",
+            reel.seconds(),
+            started.elapsed().as_secs_f64(),
+            reel.seconds() / started.elapsed().as_secs_f64().max(0.001),
+            threads
+        );
 
         // An abort ends whisper's run as an error of its own - "failed to
         // encode", -6 - so a Cancel read as a failure, and the person was
