@@ -1,0 +1,66 @@
+name: catalogue-count
+# Ask the installed app, on a clean profile with nothing seeded, what its
+# effects panel lists. This is the number a person can count for themselves.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: "Run id holding the tested-windows-setup artifact (a gui-export run)"
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  count:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: reused-setup
+
+      - name: Install the app on a clean profile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $bundles = @(Get-ChildItem reused-setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'The installer artifact must hold exactly one setup file' }
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          if (Test-Path $installed) { throw "Install destination is not clean" }
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
+          if (-not (Test-Path "$installed\concat.exe")) { throw 'Missing installed executable' }
+          "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
+          python .github\catalogue_count.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          if (Test-Path "$env:APPDATA\app.concat.editor\effects") { throw 'The profile must have no seeded packages' }
+
+      - name: Ask the app what it lists
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "$env:STUDIO_INSTALLED\concat.exe"
+          $gui = Start-Process -FilePath $app -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          try {
+            python .github\catalogue_count.py count "$env:GITHUB_WORKSPACE\out" 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            if ($LASTEXITCODE -ne 0) { throw 'The count stopped early' }
+          } finally {
+            if (-not $gui.HasExited) { Stop-Process -Id $gui.Id; $gui.WaitForExit() }
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalogue-count-out
+          path: out/
+          if-no-files-found: warn
