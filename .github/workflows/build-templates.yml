@@ -7,7 +7,7 @@ on:
       source_ref:
         description: Studio source branch
         type: choice
-        options: [templates, windows-cpu]
+        options: [templates, windows-cpu, windows-cpu-threads]
         default: templates
 
 permissions:
@@ -56,6 +56,7 @@ jobs:
           Expand-Archive ort.zip -DestinationPath .
 
       - name: Vulkan SDK for whisper
+        if: inputs.source_ref == 'windows-cpu'
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -109,6 +110,7 @@ jobs:
             ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
 
       - uses: actions/checkout@v4
+        if: inputs.source_ref != 'windows-cpu-threads'
         with:
           ref: ${{ github.sha }}
           path: win-ci-packaging
@@ -116,6 +118,7 @@ jobs:
           persist-credentials: false
 
       - name: Package the Vulkan loader and optional software driver
+        if: inputs.source_ref != 'windows-cpu-threads'
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
