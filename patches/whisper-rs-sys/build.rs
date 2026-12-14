@@ -212,9 +212,12 @@ fn main() {
     // Off said outright otherwise: the forwarding below only passes what
     // the environment holds, and an OUT_DIR configured with them on keeps
     // them in its CMake cache, which then refuses the static build.
-    if backend_dl {
-        config.define("GGML_NATIVE", "OFF");
-    } else {
+    // Never tuned to the machine it is built on: a build machine with AVX-512
+    // that hands the binary to one without it crashes with an illegal
+    // instruction the moment whisper starts, which is what happened on a
+    // Windows runner that built on one host and ran on another.
+    config.define("GGML_NATIVE", "OFF");
+    if !backend_dl {
         config.define("GGML_BACKEND_DL", "OFF");
         config.define("GGML_CPU_ALL_VARIANTS", "OFF");
     }
