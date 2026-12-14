@@ -54,7 +54,8 @@ use concat_project::model::{ClipKind, VideoSettings};
 
 pub use message::{
     API_VERSION, ApiError, Dirs, Done, ErrorCode, Event, ExportSpec, Fill, JobState, JobStatus,
-    PackageInfo, ParamInfo, Picture, Reply, Request, Response, SilenceCutReport, Span, Started,
+    CaptionsReport, PackageInfo, ParamInfo, Picture, Reply, Request, Response, SilenceCutReport, Span,
+    Started,
     VersionInfo, Written,
 };
 
@@ -472,6 +473,9 @@ impl Api {
                 min_silence,
                 padding,
             ),
+            Request::CaptionsRun { path, clip_id, model_id, language } => Ok(Reply::Captions(
+                self.captions(&path, clip_id.as_deref(), model_id.as_deref(), language.as_deref())?,
+            )),
             Request::MediaProbe { path } => {
                 Ok(Reply::Media(media::probe(&path).map_err(ApiError::failed)?))
             }
@@ -523,6 +527,115 @@ impl Api {
                 capabilities
             },
         }
+    }
+
+    /// [`Request::CaptionsRun`]: transcribe a clip's sound and lay the words
+    /// on the timeline as captions, as one undo step.
+    ///
+    /// The model downloads itself on first use into the app's data folder and
+    /// the reply says so, so a caller can tell a first run from a warm one.
+    /// The words land above the picture, one title per thing said, in the
+    /// same style the captions sheet writes.
+    pub fn captions(
+        &mut self,
+        path: &str,
+        clip_id: Option<&str>,
+        model_id: Option<&str>,
+        language: Option<&str>,
+    ) -> Result<CaptionsReport, ApiError> {
+        let model = model_id.unwrap_or("large-v3-turbo-q5_0").to_owned();
+        let (clip_id, file, start, source_start, speed, window, stream) = {
+            let session = self.session(path)?;
+            let project = session.project();
+            let active = project.active();
+            let clip = match clip_id {
+                Some(id) => active.clips.iter().find(|c| c.id == id),
+                None => active.clips.iter().find(|c| c.kind == ClipKind::Video),
+            }
+            .ok_or_else(|| {
+                ApiError::new(ErrorCode::NotFound, "no clip with that id is on the timeline".to_owned())
+            })?;
+            let media = project.media_by_id(&clip.media_id).ok_or_else(|| {
+                ApiError::new(ErrorCode::NotFound, "that clip has no media behind it".to_owned())
+            })?;
+            let speed = if clip.speed.abs() < 1e-6 { 1.0 } else { clip.speed };
+            (
+                clip.id.clone(),
+                media.path.clone(),
+                clip.start,
+                clip.source_start,
+                speed,
+                clip.duration * speed,
+                clip.audio_stream,
+            )
+        };
+
+        let dirs = self.dirs.clone();
+        let model_path = dirs.data.join("whisper-models").join(format!("ggml-{model}.bin"));
+        let downloaded = !model_path.is_file();
+        let transcriber = concat_speech::Transcriber::new();
+        if downloaded {
+            log::info!("captions: downloading the transcriber model {model}");
+            transcriber
+                .download_model(&dirs, &model, |_progress| {})
+                .map_err(ApiError::failed)?;
+        }
+        let request = concat_speech::transcribe::TranscribeRequest {
+            path: file.clone(),
+            audio_stream: stream,
+            source_start,
+            window,
+            model_id: model.clone(),
+            language: language
+                .map(str::to_owned)
+                .or_else(|| (!concat_speech::transcribe::english_only(&model)).then(|| "auto".to_owned())),
+        };
+        let segments = transcriber
+            .transcribe(&dirs, &request, |_stage| {})
+            .map_err(ApiError::failed)?;
+
+        // One title per thing said, in the captions sheet's own style: the
+        // bundled face at the middle size, a little above the bottom edge.
+        let mut commands = Vec::new();
+        let mut text = Vec::new();
+        for segment in &segments {
+            let said = segment.text.trim().to_owned();
+            if said.is_empty() {
+                continue;
+            }
+            text.push(said.clone());
+            let style = concat_project::model::TextStyle {
+                content: said,
+                font_family: "Hanken Grotesk".to_owned(),
+                font_size: 0.05,
+                font_weight: 600.0,
+                ..Default::default()
+            };
+            commands.push(Command::AddTextClip {
+                track_id: None,
+                above: true,
+                start: start + segment.start / speed,
+                style: Some(style),
+                duration: Some(((segment.end - segment.start) / speed).max(0.2)),
+                offset_y: Some(0.0),
+            });
+        }
+        let captions = commands.len();
+        let view = if commands.is_empty() {
+            self.session(path)?.view()
+        } else {
+            self.apply(path, Command::Batch { commands })?
+        };
+        Ok(CaptionsReport {
+            clip_id,
+            file,
+            model,
+            downloaded,
+            segments: segments.len(),
+            captions,
+            text,
+            view: Box::new(view),
+        })
     }
 
     /// [`Request::SilenceCut`]: measure a clip's sound and cut the silence

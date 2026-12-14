@@ -166,6 +166,26 @@ pub enum Request {
         padding: Option<f64>,
     },
 
+    /// Transcribes a clip's sound and lays the words on the timeline as
+    /// captions, one undo step. The model is downloaded on first use if it is
+    /// not on disk, and the reply says whether it had to be.
+    #[serde(rename = "captions.run")]
+    CaptionsRun {
+        /// The project folder.
+        path: String,
+        /// The clip to transcribe; the first video clip when absent.
+        #[serde(default)]
+        clip_id: Option<String>,
+        /// The whisper model id. `large-v3-turbo-q5_0` when absent: the one
+        /// that hears Arabic and English well enough to be worth the size.
+        #[serde(default)]
+        model_id: Option<String>,
+        /// The language to hear, by whisper's code. Absent lets whisper
+        /// decide.
+        #[serde(default)]
+        language: Option<String>,
+    },
+
     /// Reports what is inside a media file without touching any project.
     #[serde(rename = "media.probe")]
     MediaProbe {
@@ -353,6 +373,8 @@ pub enum Reply {
     Started(Started),
     /// [`Request::SilenceCut`]: what was cut, and what it saved.
     Silence(SilenceCutReport),
+    /// [`Request::CaptionsRun`]: what was heard, and what it wrote.
+    Captions(CaptionsReport),
     /// [`Request::ExportStatus`].
     Job(JobStatus),
     /// [`Request::PreviewFrame`] with an output: the file written.
@@ -412,6 +434,31 @@ pub struct Written {
     pub width: u32,
     /// Its picture size.
     pub height: u32,
+}
+
+/// What [`Request::CaptionsRun`] heard and wrote.
+///
+/// Carries the project as the reply's `view`, on the same terms
+/// [`SilenceCutReport`] does.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptionsReport {
+    /// The clip that was transcribed.
+    pub clip_id: String,
+    /// The file that was read.
+    pub file: String,
+    /// The model that heard it.
+    pub model: String,
+    /// True when this run had to download the model first.
+    pub downloaded: bool,
+    /// How many things were said.
+    pub segments: usize,
+    /// How many captions were laid on the timeline.
+    pub captions: usize,
+    /// The words, in order, for a caller that wants to read them.
+    pub text: Vec<String>,
+    /// The project after the captions went on.
+    pub view: Box<EditorView>,
 }
 
 /// What [`Request::SilenceCut`] cut, and what it saved.
