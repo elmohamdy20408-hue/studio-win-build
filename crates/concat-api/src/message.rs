@@ -414,12 +414,9 @@ pub struct Written {
     pub height: u32,
 }
 
-/// A job the API has begun. Every event about it carries `job`.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 /// What [`Request::SilenceCut`] cut, and what it saved.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SilenceCutReport {
     /// The clip the silence was measured in.
@@ -457,6 +454,9 @@ pub struct Span {
     pub end: f64,
 }
 
+/// A job the API has begun. Every event about it carries `job`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Started {
     /// The job's name, unique for the life of the API: "j1", "j2", ...
     pub job: String,
