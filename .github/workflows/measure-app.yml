@@ -1,6 +1,7 @@
 name: measure-app
-# The number, from a build that already exists: take the staged app, seed its
-# own package folder with the 66 drop-in packages, start the window, and let
+# The number, from a build that already exists: take the staged app, start the
+# window with an untouched profile (nothing seeded on the side - what the
+# program lists is what gets measured), and let
 # the harness ask the window to apply each one to a real clip.
 on:
   workflow_dispatch:
@@ -67,7 +68,6 @@ jobs:
           $out = "$env:USERPROFILE\Documents\measure-${{ inputs.version }}"
           python src\scripts\measure_in_app.py `
             --app "$exe" `
-            --packages "src\scripts\effects-drop.zip" `
             --app-args=--software `
             --out $out
           "exit: $LASTEXITCODE"
