@@ -529,13 +529,14 @@ impl Api {
         }
     }
 
-    /// [`Request::CaptionsRun`]: transcribe a clip's sound and lay the words
+    /// [`Request::CaptionsRun`]: transcribe a clip's take and lay the words
     /// on the timeline as captions, as one undo step.
     ///
-    /// The model downloads itself on first use into the app's data folder and
-    /// the reply says so, so a caller can tell a first run from a warm one.
-    /// The words land above the picture, one title per thing said, in the
-    /// same style the captions sheet writes.
+    /// The take is the media behind the clip, read once, and every piece of
+    /// that media on the timeline gets the lines that fall in it: after a
+    /// silence cut the take is many clips, and a line has to land where its
+    /// piece sits, not where the file has it. The model downloads itself on
+    /// first use into the app's data folder and the reply says so.
     pub fn captions(
         &mut self,
         path: &str,
@@ -544,7 +545,7 @@ impl Api {
         language: Option<&str>,
     ) -> Result<CaptionsReport, ApiError> {
         let model = model_id.unwrap_or("large-v3-turbo-q5_0").to_owned();
-        let (clip_id, file, start, source_start, speed, window, stream) = {
+        let (clip_id, file, stream, pieces) = {
             let session = self.session(path)?;
             let project = session.project();
             let active = project.active();
@@ -558,17 +559,25 @@ impl Api {
             let media = project.media_by_id(&clip.media_id).ok_or_else(|| {
                 ApiError::new(ErrorCode::NotFound, "that clip has no media behind it".to_owned())
             })?;
-            let speed = if clip.speed.abs() < 1e-6 { 1.0 } else { clip.speed };
-            (
-                clip.id.clone(),
-                media.path.clone(),
-                clip.start,
-                clip.source_start,
-                speed,
-                clip.duration * speed,
-                clip.audio_stream,
-            )
+            // Every piece of the same media, in timeline order: where each
+            // stretch of the file is heard.
+            let mut pieces: Vec<(f64, f64, f64, f64)> = active
+                .clips
+                .iter()
+                .filter(|c| c.media_id == clip.media_id && c.kind == ClipKind::Video)
+                .map(|c| {
+                    let speed = if c.speed.abs() < 1e-6 { 1.0 } else { c.speed };
+                    (c.start, c.source_start, c.duration, speed)
+                })
+                .collect();
+            pieces.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+            (clip.id.clone(), media.path.clone(), clip.audio_stream, pieces)
         };
+        if pieces.is_empty() {
+            return Err(ApiError::new(ErrorCode::NotFound, "the clip covers no time".to_owned()));
+        }
+        let file_from = pieces.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+        let file_to = pieces.iter().map(|p| p.1 + p.2 * p.3).fold(0.0_f64, f64::max);
 
         let dirs = self.dirs.clone();
         let model_path = dirs.data.join("whisper-models").join(format!("ggml-{model}.bin"));
@@ -580,24 +589,23 @@ impl Api {
                 .download_model(&dirs, &model, |_progress| {})
                 .map_err(ApiError::failed)?;
         }
-        // Half a minute at a time, the way whisper reads: one long request
-        // over a take that repeats itself came back as a single line, where
-        // the same sound asked for in windows came back as the lines it
-        // holds.
-        let heard = language
+        let heard_language = language
             .map(str::to_owned)
             .or_else(|| (!concat_speech::transcribe::english_only(&model)).then(|| "auto".to_owned()));
+
+        // Half a minute at a time, the way whisper reads: one long request
+        // over a take that repeats itself came back as a single line.
         let mut segments = Vec::new();
-        let mut offset = 0.0_f64;
-        while offset < window - 1e-6 {
-            let span = (window - offset).min(30.0);
+        let mut offset = file_from;
+        while offset < file_to - 1e-6 {
+            let span = (file_to - offset).min(30.0);
             let request = concat_speech::transcribe::TranscribeRequest {
                 path: file.clone(),
                 audio_stream: stream,
-                source_start: source_start + offset,
+                source_start: offset,
                 window: span,
                 model_id: model.clone(),
-                language: heard.clone(),
+                language: heard_language.clone(),
             };
             let heard_here = transcriber
                 .transcribe(&dirs, &request, |_stage| {})
@@ -608,15 +616,16 @@ impl Api {
                 segments.push(segment);
             }
             log::info!(
-                "captions: window {offset:.1}s..{:.1}s heard {} line(s)",
+                "captions: {offset:.1}s..{:.1}s of the take heard {} line(s) so far",
                 offset + span,
                 segments.len()
             );
             offset += span;
         }
 
-        // One title per thing said, in the captions sheet's own style: the
-        // bundled face at the middle size, a little above the bottom edge.
+        // One title per line per piece it falls in, in the captions sheet's
+        // own style: the bundled face at the middle size, at the middle
+        // height. A line that straddles a cut is cut with it.
         let mut commands = Vec::new();
         let mut text = Vec::new();
         for segment in &segments {
@@ -624,22 +633,33 @@ impl Api {
             if said.is_empty() {
                 continue;
             }
-            text.push(said.clone());
-            let style = concat_project::model::TextStyle {
-                content: said,
-                font_family: "Hanken Grotesk".to_owned(),
-                font_size: 0.05,
-                font_weight: 600.0,
-                ..Default::default()
-            };
-            commands.push(Command::AddTextClip {
-                track_id: None,
-                above: true,
-                start: start + segment.start / speed,
-                style: Some(style),
-                duration: Some(((segment.end - segment.start) / speed).max(0.2)),
-                offset_y: Some(0.0),
-            });
+            for (timeline_start, source_start, duration, speed) in &pieces {
+                let piece_from = *source_start;
+                let piece_to = source_start + duration * speed;
+                let from = segment.start.max(piece_from);
+                let to = segment.end.min(piece_to);
+                if to - from < 0.05 {
+                    continue;
+                }
+                let at = timeline_start + (from - piece_from) / speed;
+                let length = ((to - from) / speed).max(0.2);
+                let style = concat_project::model::TextStyle {
+                    content: said.clone(),
+                    font_family: "Hanken Grotesk".to_owned(),
+                    font_size: 0.05,
+                    font_weight: 600.0,
+                    ..Default::default()
+                };
+                commands.push(Command::AddTextClip {
+                    track_id: None,
+                    above: true,
+                    start: at,
+                    style: Some(style),
+                    duration: Some(length),
+                    offset_y: Some(0.0),
+                });
+                text.push(said.clone());
+            }
         }
         let captions = commands.len();
         let view = if commands.is_empty() {
