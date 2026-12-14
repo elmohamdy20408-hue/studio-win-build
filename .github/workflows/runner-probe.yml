@@ -1,6 +1,6 @@
 name: runner-probe
-# What the build machine can offer a GPU build: is there a CUDA toolkit, a
-# Vulkan SDK, a GPU at all. Read only; builds nothing.
+# Can this build machine get a Vulkan SDK at all - headers, glslc and the
+# loader - and from where. Read only; installs nothing.
 on:
   workflow_dispatch:
 
@@ -12,37 +12,37 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
-      - name: CUDA toolkit
+      - name: Chocolatey
         shell: pwsh
         run: |
-          Write-Host "== nvcc on PATH"
-          $nvcc = Get-Command nvcc -ErrorAction SilentlyContinue
-          if ($nvcc) { Write-Host "nvcc: $($nvcc.Source)" } else { Write-Host "nvcc: not found" }
-          Write-Host "== CUDA toolkit folders"
-          if (Test-Path 'C:\Program Files\NVIDIA GPU Computing Toolkit') {
-            Get-ChildItem 'C:\Program Files\NVIDIA GPU Computing Toolkit' -Recurse -Depth 1 | ForEach-Object { Write-Host "found $($_.FullName)" }
-          } else {
-            Write-Host "no CUDA toolkit folder"
+          Write-Host "== choco search vulkan"
+          choco search vulkan 2>$null | Select-Object -First 15 | ForEach-Object { Write-Host $_ }
+          Write-Host "== choco info vulkan-sdk"
+          choco info vulkan-sdk 2>$null | Select-Object -First 20 | ForEach-Object { Write-Host $_ }
+      - name: LunarG direct
+        shell: pwsh
+        run: |
+          foreach ($url in @(
+            'https://sdk.lunarg.com/sdk/download/latest/windows/vulkan_sdk.exe',
+            'https://sdk.lunarg.com/sdk/download/1.4.363.0/windows/vulkan_sdk.exe',
+            'https://sdk.lunarg.com/sdk/download/latest/windows/config/vksdk_version.txt'
+          )) {
+            $code = (curl.exe -s -o NUL -w "%{http_code} %{size_download}" -L --max-time 60 $url)
+            Write-Host "$code  $url"
           }
-          Write-Host "CUDA_PATH=$env:CUDA_PATH"
-      - name: Vulkan SDK
+      - name: shaderc and headers releases
         shell: pwsh
         run: |
-          Write-Host "VULKAN_SDK=$env:VULKAN_SDK"
-          if (Test-Path 'C:\VulkanSDK') { Get-ChildItem 'C:\VulkanSDK' | ForEach-Object { Write-Host "found $($_.FullName)" } } else { Write-Host "no C:\VulkanSDK" }
-          $glslc = Get-Command glslc -ErrorAction SilentlyContinue
-          if ($glslc) { Write-Host "glslc: $($glslc.Source)" } else { Write-Host "glslc: not found" }
-      - name: GPU
+          Write-Host "== google/shaderc latest assets"
+          try {
+            $r = Invoke-RestMethod -Headers @{ 'User-Agent' = 'probe' } 'https://api.github.com/repos/google/shaderc/releases/latest'
+            Write-Host "tag: $($r.tag_name)"
+            $r.assets | ForEach-Object { Write-Host "asset: $($_.name) $($_.size)" }
+          } catch { Write-Host "shaderc api failed: $_" }
+      - name: cmake and 7zip
         shell: pwsh
         run: |
-          Write-Host "== nvidia-smi"
-          if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) { nvidia-smi } else { Write-Host "no nvidia-smi" }
-          Write-Host "== video controllers"
-          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, AdapterRAM | Format-List
-          Write-Host "== cpu"
-          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Format-List
-      - name: Packages worth knowing
-        shell: pwsh
-        run: |
-          choco list 2>$null | Select-String -Pattern 'cuda|vulkan|nvidia' | ForEach-Object { Write-Host $_ }
-          Get-PSDrive C | Select-Object Used, Free | Format-List
+          (Get-Command cmake).Source
+          cmake --version | Select-Object -First 1
+          Test-Path 'C:\Program Files\7-Zip\7z.exe'
+          (Get-Command ninja -ErrorAction SilentlyContinue).Source
