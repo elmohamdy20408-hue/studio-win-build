@@ -15,7 +15,7 @@
 
 use std::path::Path;
 
-use concat_media::samples::{AudioOptions, SampleFormat, Samples};
+use concat_media::samples::{AudioDecoder, AudioOptions, SampleFormat};
 
 /// A stretch of the file, in the file's own seconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -102,7 +102,7 @@ pub fn detect(path: &Path, settings: SilenceSettings) -> Result<Vec<Span>, Strin
     if !settings.is_sane() {
         return Err("silence settings out of range".to_owned());
     }
-    let mut reader = Samples::open(
+    let mut reader = AudioDecoder::open(
         path,
         &AudioOptions {
             start: None,
