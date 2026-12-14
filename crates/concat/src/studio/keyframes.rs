@@ -1927,6 +1927,16 @@ impl Studio {
                 "",
                 self.merge_blocked().is_none(),
             ),
+            // The tray's Cut silences, here too: a right-click on the take is
+            // where someone looks for it, and on a phone this menu is the only
+            // way to reach it.
+            action(
+                "cut-silences",
+                t("studio.cutSilences"),
+                Glyph::Waveform,
+                &keymap::label(&self.prefs, "cut-silences"),
+                !locked,
+            ),
             action(
                 "freeze",
                 t("studio.freezeFrame"),

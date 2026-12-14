@@ -209,6 +209,11 @@ impl Studio {
                 self.transition_selected = None;
                 self.inspector_jump = (self.inspector_jump.0 + 1, "Video", "Enhance");
             }
+            "cut-silences" => {
+                self.flush_commit();
+                self.selection = vec![id.to_owned()];
+                self.cut_silences(id);
+            }
             "export-audio" => self.export_clip_audio(id),
             "detach" => self.detach_audio(&clip),
             "reattach" => {
