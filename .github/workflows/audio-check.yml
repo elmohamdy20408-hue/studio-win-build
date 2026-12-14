@@ -17,7 +17,7 @@ permissions:
 jobs:
   audio:
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +30,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: reused-setup
 
-      - name: Install the app and make a clip with a tone and a sweep
+      - name: Install the app and make a clip with a tone, a rumble and a hiss
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -61,29 +61,15 @@ jobs:
           python .github\audio_check.py enable
           if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
 
-      - name: Seed the project through the app
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $app = "$env:STUDIO_INSTALLED\concat.exe"
-          $prep = Start-Process -FilePath $app -PassThru -RedirectStandardOutput out\prep-out.txt -RedirectStandardError out\prep-err.txt
-          try {
-            python .github\audio_check.py seed $env:CLIP 2>&1 | Tee-Object -FilePath out\run.txt -Append
-            if ($LASTEXITCODE -ne 0) { throw 'Could not seed the project' }
-          } finally {
-            if (-not $prep.HasExited) { Stop-Process -Id $prep.Id; $prep.WaitForExit() }
-          }
-          [System.IO.File]::Delete("$env:LOCALAPPDATA\app.concat.editor\startup\running")
-
       - name: Apply every audio package, export, and read the sound back
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $app = "$env:STUDIO_INSTALLED\concat.exe"
-          $project = "$env:USERPROFILE\audio-check\Audio Test"
-          $gui = Start-Process -FilePath $app -ArgumentList '--project', ('"'+$project+'"') -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          # No project on the command line: the window must not hold the
+          # project the harness is about to make through the API.
+          $gui = Start-Process -FilePath $app -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           try {
-            Start-Sleep -Seconds 8
             python .github\audio_check.py test $env:CLIP "$env:STUDIO_INSTALLED\ffmpeg.exe" "$env:GITHUB_WORKSPACE\out" 2>&1 | Tee-Object -FilePath out\run.txt -Append
             if ($LASTEXITCODE -ne 0) { throw 'The audio measurement stopped early' }
           } finally {

@@ -10,9 +10,14 @@ low and high band levels, in dBFS, with the change each package made.
 
 A package that moves any of those by half a decibel or more did something; one
 that moves nothing is counted as no change, whatever the layer said.
+
+The app is already running with its Automation server on when this starts; the
+project is made through that server, so the window on screen is never the one
+being edited.
 """
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -28,7 +33,7 @@ AUDIBLE_DB = 0.5
 
 
 def connect():
-    for _ in range(80):
+    for _ in range(120):
         try:
             return socket.create_connection((HOST, PORT), timeout=1)
         except OSError:
@@ -41,7 +46,7 @@ class Api:
         token = json.loads(SETTINGS.read_text(encoding='utf-8'))['server']['token']
         self.sock = connect()
         self.wire = self.sock.makefile('rwb')
-        self.sock.settimeout(120)
+        self.sock.settimeout(180)
         self.request_id = 0
         self.call('auth', token=token)
 
@@ -130,32 +135,6 @@ def export(api, output):
     return False, 'the export never finished'
 
 
-def seed(clip):
-    api = Api()
-    LOCATION.mkdir(parents=True, exist_ok=True)
-    import shutil
-    if PROJECT.exists():
-        shutil.rmtree(PROJECT)
-    api.call('project.create', location=str(LOCATION), name=PROJECT.name)
-    api.call('media.import', path=str(PROJECT), file=clip)
-    bin_items = (view(api).get('project') or {}).get('media') or []
-    if not bin_items:
-        raise RuntimeError('the clip did not land in the bin')
-    media = bin_items[-1]['id']
-    track = api.call('edit.apply', path=str(PROJECT),
-                     command={'op': 'addTrack', 'bottom': True})['createdId']
-    api.call('edit.apply', path=str(PROJECT),
-             command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})
-    api.call('project.setVideo', path=str(PROJECT),
-             video={'width': 640, 'height': 360, 'rateNum': 30, 'rateDen': 1})
-    made = clips(api)
-    if not made:
-        raise RuntimeError('the clip did not land on the timeline')
-    api.call('project.close', path=str(PROJECT), save=True)
-    print(f'seeded {PROJECT} with a clip of {made[0].get("duration")}s')
-    return 0
-
-
 def main():
     if sys.argv[1] == 'enable':
         if SETTINGS.exists():
@@ -165,20 +144,36 @@ def main():
         SETTINGS.write_text(json.dumps({'server': {'enabled': True, 'listen': f'{HOST}:{PORT}',
                                                    'token': secrets.token_urlsafe(32)}}), encoding='utf-8')
         return 0
-    if sys.argv[1] == 'seed':
-        return seed(sys.argv[2])
 
     clip, ffmpeg, work = sys.argv[2], sys.argv[3], sys.argv[4]
     os.makedirs(work, exist_ok=True)
     api = Api()
+
+    LOCATION.mkdir(parents=True, exist_ok=True)
+    if PROJECT.exists():
+        shutil.rmtree(PROJECT)
+    api.call('project.create', location=str(LOCATION), name=PROJECT.name,
+             video={'width': 640, 'height': 360, 'rateNum': 30, 'rateDen': 1})
+    api.call('media.import', path=str(PROJECT), file=clip)
+    bin_items = (view(api).get('project') or {}).get('media') or []
+    if not bin_items:
+        raise RuntimeError('the clip did not land in the bin')
+    media = bin_items[-1]['id']
+    track = api.call('edit.apply', path=str(PROJECT),
+                     command={'op': 'addTrack', 'bottom': True})['createdId']
+    api.call('edit.apply', path=str(PROJECT),
+             command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})
+    made = clips(api)
+    if not made:
+        raise RuntimeError('the clip did not land on the timeline')
+    span = max(float(c.get('duration', 3.0)) for c in made)
+    print(f'seeded {PROJECT} with a clip of {span}s')
 
     listed = api.call('catalogue.list', kind='audio')
     packages = [p for p in (listed or []) if isinstance(p, dict) and p.get('id')]
     print(f'{len(packages)} audio packages listed')
     if not packages:
         raise RuntimeError('the catalogue listed no audio package')
-
-    span = max((float(c.get('duration', 3.0)) for c in clips(api)), default=3.0)
 
     reference, why = profile(ffmpeg, clip, work, 'source')
     if reference is None:
@@ -193,10 +188,10 @@ def main():
                   'profile': None, 'delta': None}
         layer = ''
         try:
-            made = api.call('edit.apply', path=str(PROJECT),
-                            command={'op': 'addLayerClip', 'start': 0.0, 'duration': span,
-                                     'effectId': pid, 'name': pid, 'sound': True})
-            layer = (made or {}).get('createdId') or ''
+            made_layer = api.call('edit.apply', path=str(PROJECT),
+                                  command={'op': 'addLayerClip', 'start': 0.0, 'duration': span,
+                                           'effectId': pid, 'name': pid, 'sound': True})
+            layer = (made_layer or {}).get('createdId') or ''
         except RuntimeError as refusal:
             record['reason'] = f'the app refused it: {refusal}'[:300]
             records.append(record)

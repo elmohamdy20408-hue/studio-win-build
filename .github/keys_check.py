@@ -96,10 +96,30 @@ def view(api):
     return api.call('project.get', path=str(PROJECT))
 
 
-def timeline(api):
-    """The active timeline's clips, as the app itself reports them."""
-    raw = view(api)
-    project = raw.get('project') or {}
+def document(settle=True):
+    """The project as the window last saved it.
+
+    The window keeps its own project and the Automation server keeps its own
+    sessions, so the server cannot read the project on screen. The window
+    saves 1.5 seconds after every change, so the honest way to see what a
+    keystroke did is the document the window wrote.
+    """
+    path = PROJECT / 'concat.json'
+    if settle:
+        time.sleep(3.0)
+    for _ in range(40):
+        if path.is_file():
+            try:
+                return json.loads(path.read_text(encoding='utf-8'))
+            except ValueError:
+                pass
+        time.sleep(0.25)
+    raise RuntimeError('the window wrote no concat.json')
+
+
+def timeline(doc=None):
+    """The active timeline's clips, from the document the window wrote."""
+    project = doc if doc is not None else document()
     timelines = project.get('timelines') or []
     active = project.get('activeTimelineId')
     chosen = next((t for t in timelines if t.get('id') == active), timelines[0] if timelines else {})
@@ -134,7 +154,7 @@ def seed(clip):
              command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})
     api.call('project.setVideo', path=str(PROJECT),
              video={'width': 1920, 'height': 1080, 'rateNum': 30, 'rateDen': 1})
-    seeded = timeline(api)
+    seeded = timeline(view(api))
     if len(seeded) != 1:
         raise RuntimeError(f'expected one clip after seeding, found {len(seeded)}')
     api.call('project.close', path=str(PROJECT), save=True)
@@ -144,10 +164,9 @@ def seed(clip):
 def test(out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    api = Api()
     report = {'project': str(PROJECT), 'steps': []}
 
-    before = timeline(api)
+    before = timeline()
     report['clips_before'] = before
     shot(out, '10-before')
 
@@ -155,15 +174,15 @@ def test(out):
     # one-and-a-half second mark, well inside the only clip.
     send('{RIGHT 45}')
     send('^k')
-    after_split = timeline(api)
+    after_split = timeline()
     report['clips_after_ctrl_k'] = after_split
     shot(out, '11-after-ctrl-k')
 
     # Into the second clip, then trim its head to the playhead.
     send('{RIGHT 15}')
-    before_trim = timeline(api)
+    before_trim = after_split
     send('+t')
-    after_trim = timeline(api)
+    after_trim = timeline()
     report['clips_before_shift_t'] = before_trim
     report['clips_after_shift_t'] = after_trim
     shot(out, '12-after-shift-t')
@@ -173,7 +192,7 @@ def test(out):
     send('-')
     send('=')
     send('^z')
-    after_undo = timeline(api)
+    after_undo = timeline()
     report['clips_after_ctrl_z'] = after_undo
     shot(out, '13-after-ctrl-z')
 
