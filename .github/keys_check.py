@@ -63,11 +63,38 @@ def powershell(script):
 
 
 def shot(out, name):
+    """The window itself, sized so the timeline is inside the picture.
+
+    A maximized window on a 1024x768 runner puts its timeline under the
+    taskbar, which is how the first screenshots showed a playhead and no
+    clips. The window is placed above the taskbar and the capture is its own
+    rectangle, so what is in the picture is the program.
+    """
     powershell(f'''Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class Win {{
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT {{ public int Left; public int Top; public int Right; public int Bottom; }}
+}}
+"@
+$p = Get-Process concat -ErrorAction Stop | Where-Object {{ $_.MainWindowHandle -ne 0 }} | Select-Object -First 1
+$h = $p.MainWindowHandle
+[Win]::ShowWindow($h, 9) | Out-Null
+[Win]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, 1024, 700, 0x0040) | Out-Null
+[Win]::SetForegroundWindow($h) | Out-Null
+Start-Sleep -Milliseconds 800
+$r = New-Object Win+RECT
+[Win]::GetWindowRect($h, [ref]$r) | Out-Null
+$w = $r.Right - $r.Left
+$ht = $r.Bottom - $r.Top
+$bmp = New-Object System.Drawing.Bitmap $w, $ht
 $g = [System.Drawing.Graphics]::FromImage($bmp)
-$g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+$g.CopyFromScreen($r.Left, $r.Top, 0, 0, (New-Object System.Drawing.Size $w, $ht))
 $bmp.Save("{out}\\{name}.png")
 $g.Dispose(); $bmp.Dispose()''')
 
