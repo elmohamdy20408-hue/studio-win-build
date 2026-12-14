@@ -102,6 +102,21 @@ def main():
                              'trackId': track, 'start': 0})['createdId']
     print('imported: ' + clip)
 
+    # A vertical project with landscape media fills the frame: covered and
+    # cut at the edges, never stretched, which is what a reel looks like.
+    frame = api.call('project.get', path=str(project)).get('project', {})
+    video = frame.get('video') or {}
+    width, height = float(video.get('width') or 0), float(video.get('height') or 0)
+    probe = api.call('media.probe', path=source).get('media') or {}
+    media_w, media_h = float(probe.get('width') or 0), float(probe.get('height') or 0)
+    if width and height and media_w and media_h:
+        portrait_project = height > width
+        landscape_media = media_w > media_h
+        if portrait_project and landscape_media:
+            api.call('edit.apply', path=str(project),
+                     command={'op': 'frameClip', 'clipId': clip, 'framing': 'fill', 'at': 0})
+            print('framing: fill')
+
     before = seconds(ffprobe, source)
     cut = api.call('silence.cut', path=str(project), clipId=clip)
     print('silence.cut: ' + json.dumps({k: cut[k] for k in ('count', 'removedSeconds', 'durationAfter')}))
