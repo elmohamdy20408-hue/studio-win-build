@@ -146,9 +146,18 @@ if (Vulkan_FOUND)
         message(STATUS "vulkan-shaders-gen toolchain file: ${HOST_CMAKE_TOOLCHAIN_FILE}")
     endif()
 
+    # Match the Windows host toolchain selected by the parent VS build.
+    # Otherwise the nested configure inherits the generator but may select
+    # a different platform from the one MSBuild put in its environment.
+    set(VULKAN_SHADER_GEN_GENERATOR_ARGS "")
+    if (NOT CMAKE_CROSSCOMPILING AND CMAKE_GENERATOR MATCHES "Visual Studio" AND CMAKE_GENERATOR_PLATFORM)
+        list(APPEND VULKAN_SHADER_GEN_GENERATOR_ARGS CMAKE_GENERATOR_PLATFORM "${CMAKE_GENERATOR_PLATFORM}")
+    endif()
+
     ExternalProject_Add(
         vulkan-shaders-gen
         SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vulkan-shaders
+        ${VULKAN_SHADER_GEN_GENERATOR_ARGS}
         CMAKE_ARGS -DCMAKE_INSTALL_PREFIX=${CMAKE_BINARY_DIR}/$<CONFIG>
                    -DCMAKE_INSTALL_BINDIR=.
                    -DCMAKE_BUILD_TYPE=$<CONFIG>
