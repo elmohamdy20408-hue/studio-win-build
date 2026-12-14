@@ -60,6 +60,28 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: reused-setup
 
+      - name: Build the MSI from the installed app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          if (-not (Test-Path "$installed\concat.exe")) { throw 'no installed app to package' }
+          $stage = "$env:GITHUB_WORKSPACE\stage\Elmohamdy-studio-0.2.9-windows-x86_64"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          # The uninstaller belongs to the .exe installer, not to a package
+          # that an administrator deploys.
+          Get-ChildItem $installed -Recurse -File | Where-Object { $_.Name -notlike 'unins*' } | ForEach-Object {
+            $rel = $_.FullName.Substring($installed.Length + 1)
+            $dest = Join-Path $stage $rel
+            New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+            Copy-Item $_.FullName $dest
+          }
+          dotnet tool install --global wix --version 6.0.2 | Out-Null
+          wix build -arch x64 -pdbtype none "-d" "Version=0.2.9" "-d" "Root=$env:GITHUB_WORKSPACE" "-d" "Stage=$stage" -o "$env:GITHUB_WORKSPACE\out\Elmohamdy-studio-0.2.9-windows-x86_64.msi" assets\windows\concat.wxs
+          if ($LASTEXITCODE -ne 0) { throw "WiX failed with $LASTEXITCODE" }
+          if (-not (Test-Path "out\Elmohamdy-studio-0.2.9-windows-x86_64.msi")) { throw 'the msi is not there' }
+          Get-FileHash out\Elmohamdy-studio-0.2.9-windows-x86_64.msi -Algorithm SHA256 | Format-List
+
       - name: Build setup.exe from the Windows-verified stage and install it
         env:
           QA_MODE: ${{ inputs.mode }}
@@ -288,6 +310,7 @@ jobs:
             out/*.png
             out/*.txt
             out/*.mp4
+            out/*.msi
 
       - uses: actions/upload-artifact@v4
         if: always() && inputs.mode == 'export' && inputs.installer_run_id == ''
