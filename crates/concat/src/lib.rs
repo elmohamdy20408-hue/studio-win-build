@@ -2852,6 +2852,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                             let at = state.playhead;
                             state.split_at(at, true);
                         }
+                        "trim" => state.trim_to_playhead(),
                         "save" => state.save(true),
                         _ => {}
                     }

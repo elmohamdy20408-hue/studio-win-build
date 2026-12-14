@@ -91,7 +91,13 @@ pub const ACTIONS: &[Action] = &[
     },
     Action {
         id: "split",
-        defaults: &["ctrl+b"],
+        defaults: &["ctrl+b", "ctrl+k"],
+    },
+    // Trim to the playhead: the selected clip's nearer edge comes to
+    // where the playhead stands, as dragging that edge would.
+    Action {
+        id: "trim",
+        defaults: &["shift+t"],
     },
     Action {
         id: "delete",
@@ -144,11 +150,11 @@ pub const ACTIONS: &[Action] = &[
     },
     Action {
         id: "zoom-in",
-        defaults: &["ctrl+=", "ctrl+plus"],
+        defaults: &["ctrl+=", "ctrl+plus", "=", "plus"],
     },
     Action {
         id: "zoom-out",
-        defaults: &["ctrl+-"],
+        defaults: &["ctrl+-", "-"],
     },
     // The playhead.
     Action {
@@ -208,6 +214,7 @@ pub fn name(id: &str) -> String {
         "paste" => i18n::t("studio.paste"),
         "duplicate" => i18n::t("studio.duplicate"),
         "split" => i18n::t("studio.splitAtPlayhead"),
+        "trim" => i18n::t("studio.trimToPlayhead"),
         "delete" => i18n::t("common.delete"),
         "ripple-delete" => i18n::t("shortcuts.rippleDelete"),
         "freeze" => i18n::t("timelinePane.freeze"),

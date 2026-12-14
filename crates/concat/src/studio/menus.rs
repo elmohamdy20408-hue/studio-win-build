@@ -3,6 +3,7 @@
 //! Edits from the menus and the tray.
 
 use super::*;
+use concat_project::commands::TrimEdge;
 
 impl Studio {
     // ── edits from menus and the tray ──
@@ -30,6 +31,64 @@ impl Studio {
                 time: at,
             });
         }
+    }
+
+    /// Trim to the playhead: each selected clip - or the one clip the
+    /// playhead runs through when nothing is selected - has its nearer
+    /// edge come to where the playhead stands, as dragging that edge
+    /// there would. The whole thing is one undo step.
+    pub fn trim_to_playhead(&mut self) {
+        let at = f64::from(self.playhead);
+        let edge = f64::from(MIN_DURATION);
+        let under: Vec<String> = self
+            .timeline()
+            .clips
+            .iter()
+            .filter(|clip| {
+                clip.start + edge < at
+                    && at < clip.start + clip.duration - edge
+                    && !self.locked(&clip.track_id)
+            })
+            .map(|clip| clip.id.clone())
+            .collect();
+        let targets: Vec<String> = if self.selection.is_empty() {
+            if under.len() > 1 {
+                self.notify(&t("studio.selectClipToCut"), true);
+                return;
+            }
+            under
+        } else {
+            under
+                .into_iter()
+                .filter(|id| self.selection.contains(id))
+                .collect()
+        };
+        if targets.is_empty() {
+            self.notify(&t("studio.parkPlayheadInsideClip"), true);
+            return;
+        }
+        let ripple = self.closes_gap(&targets);
+        let mut commands = Vec::new();
+        for id in &targets {
+            let Some(clip) = self.clip(id) else { continue };
+            let end = clip.start + clip.duration;
+            let (edge_side, delta) = if at - clip.start <= end - at {
+                (TrimEdge::Start, at - clip.start)
+            } else {
+                (TrimEdge::End, at - end)
+            };
+            commands.push(Command::TrimClip {
+                clip_id: id.clone(),
+                edge: edge_side,
+                delta,
+                ripple,
+            });
+        }
+        if commands.is_empty() {
+            return;
+        }
+        self.flush_commit();
+        self.apply(Command::Batch { commands });
     }
 
     /// Delete Left / Delete Right, CapCut's Q and W: the selected clips the
