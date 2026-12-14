@@ -44,6 +44,7 @@ pub mod record;
 pub mod reverse;
 mod route;
 pub mod session;
+pub mod silence;
 pub mod sounds;
 pub mod stabilize;
 pub mod templates;

@@ -36,6 +36,7 @@ pub mod info_cards;
 pub mod canvas_layouts;
 pub mod count_up;
 pub mod pause_cut;
+pub mod silence_cut;
 pub mod canvas_template;
 pub mod kinetic_captions;
 pub mod muscle_plate;
@@ -486,6 +487,11 @@ pub enum Command {
     CutPauses {
         /// The take's clips and the word times.
         spec: pause_cut::PauseCutSpec,
+    },
+    /// Cut measured stretches of silence out of a take, closing the gaps.
+    CutSilences {
+        /// The take's clips and the silent spans to remove.
+        spec: silence_cut::SilenceCutSpec,
     },
     /// A count-up counter pill from a typed start value to a typed end value.
     InsertCountUp {
@@ -1349,6 +1355,7 @@ impl Command {
             Command::InsertCanvasTemplate { spec } => spec.has_non_finite(),
             Command::InsertCountUp { spec } => spec.has_non_finite(),
             Command::CutPauses { spec } => spec.has_non_finite(),
+            Command::CutSilences { spec } => spec.has_non_finite(),
             Command::Batch { commands } => commands.iter().any(Command::has_non_finite),
             Command::AddMedia { item }
             | Command::FillSlot { item, .. }
@@ -1582,6 +1589,7 @@ pub fn apply_with_preflight(
         Command::InsertCanvasTemplate { spec } => canvas_template::apply(project, mint, spec),
         Command::InsertCountUp { spec } => count_up::apply(project, mint, spec),
         Command::CutPauses { spec } => pause_cut::apply(project, mint, spec),
+        Command::CutSilences { spec } => silence_cut::apply(project, mint, spec),
         Command::Batch { commands } => {
             // All or nothing: apply to a staged copy and commit only a fully
             // successful run, so one bad command cannot leave a half-applied
