@@ -73,6 +73,8 @@ impl Host {
     pub fn start(gpu: Option<Gpu>) -> Result<Host, String> {
         let dirs = AppDirs::locate()?;
         let _ = std::fs::create_dir_all(&dirs.config);
+        // `dirs` moves into the struct below; the log needs the same folders.
+        let dirs_for_log = AppDirs { config: dirs.config.clone(), data: dirs.data.clone() };
         Ok(Host {
             titles: concat_host::Titles::new(&dirs),
             cutouts: Arc::new(concat_host::Cutouts::new(&dirs.data)),
@@ -91,7 +93,7 @@ impl Host {
             speech: Arc::new(Speech::new()),
             server: None,
             open_projects: concat_api::OpenProjects::default(),
-            edit_log: concat_host::edit_log::EditLog::open(&dirs),
+            edit_log: concat_host::edit_log::EditLog::open(&dirs_for_log),
         })
     }
 }
