@@ -1631,7 +1631,7 @@ fn balance(kelvin: f32, tint: f32) -> Mat {
 // not drawn here and stays refused.
 
 /// The looks drawn natively, by package id.
-const LOOKS: [&str; 46] = [
+const LOOKS: [&str; 48] = [
     "concat.autumn",
     "concat.bleach-bypass",
     "concat.bronze",
@@ -1678,13 +1678,15 @@ const LOOKS: [&str; 46] = [
     "elmohamdy.look-shadow-crush",
     "elmohamdy.look-teal-shadows",
     "elmohamdy.look-violet-shadows",
+    "concat.classic-chrome",
+    "concat.cloudless-sky",
 ];
 
 /// The looks that read more than their own pixel: their neighbours (a
 /// soften, a halation, an edge) or the frame's time (grain). Each is drawn
 /// from the display library's own helpers, in the order its shader runs
 /// them.
-const SOFT_LOOKS: [&str; 24] = [
+const SOFT_LOOKS: [&str; 26] = [
     "concat.polaroid",
     "concat.dreamy",
     "concat.night",
@@ -1709,15 +1711,19 @@ const SOFT_LOOKS: [&str; 24] = [
     "elmohamdy.fx-paper-grain",
     "elmohamdy.fx-prism-split",
     "elmohamdy.fx-rolling-shutter",
+    "concat.mono",
+    "concat.vivid",
 ];
 
 /// The lenses drawn natively: each reads the picture somewhere other than
 /// under its own pixel, in light.
-const WARPS: [&str; 4] = [
+const WARPS: [&str; 6] = [
     "concat.fisheye",
     "concat.spherize",
     "concat.motion-tile",
     "concat.radial-blur",
+    "concat.camera-shake",
+    "concat.strobe",
 ];
 
 /// A lens's colour at `uv`: the picture read where the lens looks.
@@ -1765,6 +1771,26 @@ fn warp(id: &str, uv: [f32; 2], params: &[f32], picture: &Picture<'_>) -> Option
                 }
             }
             picture.bilinear([f[0].clamp(0.0, 1.0), f[1].clamp(0.0, 1.0)])
+        }
+        "concat.camera-shake" => {
+            let t = picture.time * p(1);
+            let step = t.floor();
+            let f = smoothstep(0.0, 1.0, fract(t));
+            let a = [hash([step, 1.0], 2.0) - 0.5, hash([step, 5.0], 3.0) - 0.5];
+            let b = [hash([step + 1.0, 1.0], 2.0) - 0.5, hash([step + 1.0, 5.0], 3.0) - 0.5];
+            let off = [
+                mix([a[0], 0.0, 0.0], [b[0], 0.0, 0.0], f)[0] * p(0) * 0.001,
+                mix([a[1], 0.0, 0.0], [b[1], 0.0, 0.0], f)[0] * p(0) * 0.001,
+            ];
+            picture.bilinear([
+                (uv[0] + off[0]).clamp(0.0, 1.0),
+                (uv[1] + off[1]).clamp(0.0, 1.0),
+            ])
+        }
+        "concat.strobe" => {
+            let on = if fract(picture.time * p(0)) <= 0.12 { 1.0 } else { 0.0 };
+            let k = on * p(1) * 0.01;
+            mix(rgb, [1.0; 3], k)
         }
         "concat.radial-blur" => {
             let k = p(0) * 0.01 * 0.12;
@@ -2289,6 +2315,25 @@ fn soft_look(
             let corrected: Rgb =
                 std::array::from_fn(|channel| (c[channel] + shift[channel]).clamp(0.0, 1.0));
             mix(corrected, c, original)
+        }
+        "concat.mono" => {
+            let colour = p(0) / 100.0;
+            let red = 0.3 + 0.35 * colour;
+            let blue = 0.11 - 0.05 * colour;
+            let out = look_mono(rgb, [red, 1.0 - red - blue, blue]);
+            let out = look_s_curve(out, p(1) / 100.0 * 0.8);
+            let grain = grain_at(uv, p(2) / 100.0 * 0.1, picture);
+            std::array::from_fn(|channel| out[channel] + grain[channel])
+        }
+        "concat.vivid" => {
+            let punch = p(1) / 100.0;
+            let keep = 1.0 - look_hue_mask(rgb, 25.0, 40.0) * 0.6;
+            let out = look_s_curve(rgb, punch * 0.7);
+            let out = mix(out, look_vibrance(out, p(0) / 100.0 * 1.4), keep);
+            let soft = soften(uv, 2.0, picture);
+            std::array::from_fn(|channel| {
+                out[channel] + (rgb[channel] - soft[channel]) * punch * 0.7
+            })
         }
         "elmohamdy.fx-scanlines" => {
             let line = 0.5 + 0.5 * (uv[1] * 3.14159265 * 720.0).sin();
@@ -2833,6 +2878,15 @@ fn look(id: &str, rgb: Rgb, uv: [f32; 2], params: &[f32]) -> Option<Rgb> {
             let out = look_contrast(out, 1.0 + dread * 0.2);
             let out = look_tint_midtones(out, [-0.08, 0.1, 0.06], dread);
             look_vignette(out, uv, dread * 0.85)
+        }
+        "concat.classic-chrome" => {
+            look_saturation(look_film_curve(rgb, 0.1, 0.35), 0.9)
+        }
+        "concat.cloudless-sky" => {
+            let sky = p(0) / 100.0;
+            let greens = p(1) / 100.0;
+            let out = look_hsl_band(rgb, 210.0, 70.0, -6.0 * sky, 1.0 + sky * 0.55, 1.0 - sky * 0.08);
+            look_hsl_band(out, 105.0, 60.0, 12.0 * greens, 1.0 - greens * 0.2, 1.0)
         }
         "elmohamdy.look-bleach-soft" => look_held(look_fade(
             look_contrast(look_saturation(rgb, 0.820), 1.070),
