@@ -17,11 +17,14 @@ being edited.
 """
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 HOST = '127.0.0.1'
@@ -30,6 +33,53 @@ SETTINGS = Path(os.environ['APPDATA']) / 'app.concat.editor' / 'settings.json'
 LOCATION = Path(os.environ['USERPROFILE']) / 'audio-check'
 PROJECT = LOCATION / 'Audio Test'
 AUDIBLE_DB = 0.5
+REPO = Path(__file__).resolve().parents[1]
+
+
+def seed_packages(config, source):
+    """Copy every package folder in `source` into the app's effects folder.
+
+    The build ships some audio packages inside the program and the rest in
+    the drop beside the harness; the app only lists what is in its folder, so
+    a measurement that skipped this would quietly leave them out.
+    """
+    target = os.path.join(config, 'effects')
+    os.makedirs(target, exist_ok=True)
+    seeded = []
+    staging = None
+    if source and os.path.isfile(source) and zipfile.is_zipfile(source):
+        staging = tempfile.mkdtemp(prefix='packages-')
+        with zipfile.ZipFile(source) as archive:
+            archive.extractall(staging)
+        source = staging
+    if source and os.path.isdir(source):
+        for root, dirs, files in os.walk(source):
+            if 'effect.toml' in files or 'preset.toml' in files:
+                name = os.path.basename(root)
+                destination = os.path.join(target, name)
+                if os.path.isdir(destination):
+                    shutil.rmtree(destination)
+                shutil.copytree(root, destination)
+                seeded.append(name)
+                dirs[:] = []
+    if staging:
+        shutil.rmtree(staging, ignore_errors=True)
+    print(f'seeded {len(seeded)} package folders into {target}')
+    return sorted(set(seeded))
+
+
+def expected_audio(root):
+    """Every audio package id the source tree carries."""
+    ids = set()
+    for dirpath, _dirs, files in os.walk(root):
+        if 'effect.toml' not in files:
+            continue
+        text = Path(dirpath, 'effect.toml').read_text(encoding='utf-8', errors='replace')
+        kind = re.search(r'^kind\s*=\s*"([^"]+)"', text, re.M)
+        pid = re.search(r'^id\s*=\s*"([^"]+)"', text, re.M)
+        if kind and pid and kind.group(1) == 'audio':
+            ids.add(pid.group(1))
+    return ids
 
 
 def connect():
@@ -100,10 +150,11 @@ def profile(ffmpeg, media, work, tag):
         return None, (done.stderr or '').strip()[:200] or 'no sound in the file'
 
     def stats(chain):
-        args = [ffmpeg, '-v', 'info', '-y', '-i', wav]
-        if chain:
-            args += ['-af', chain]
-        args += ['-f', 'null', '-']
+        # astats is what prints "RMS level dB" and "Peak level dB"; a chain
+        # without it reports nothing, which is how the first run came back
+        # with four nulls and still called itself a measurement.
+        filters = f'{chain},astats' if chain else 'astats'
+        args = [ffmpeg, '-v', 'info', '-y', '-i', wav, '-af', filters, '-f', 'null', '-']
         run = subprocess.run(args, capture_output=True, text=True, timeout=300)
         return level(run.stderr, 'RMS level dB'), level(run.stderr, 'Peak level dB')
 
@@ -143,6 +194,8 @@ def main():
         import secrets
         SETTINGS.write_text(json.dumps({'server': {'enabled': True, 'listen': f'{HOST}:{PORT}',
                                                    'token': secrets.token_urlsafe(32)}}), encoding='utf-8')
+        if len(sys.argv) > 2 and sys.argv[2]:
+            seed_packages(str(SETTINGS.parent), sys.argv[2])
         return 0
 
     clip, ffmpeg, work = sys.argv[2], sys.argv[3], sys.argv[4]
@@ -171,7 +224,8 @@ def main():
 
     listed = api.call('catalogue.list', kind='audio')
     packages = [p for p in (listed or []) if isinstance(p, dict) and p.get('id')]
-    print(f'{len(packages)} audio packages listed')
+    expected = expected_audio(REPO)
+    print(f'{len(packages)} audio packages listed, {len(expected)} in the source tree')
     if not packages:
         raise RuntimeError('the catalogue listed no audio package')
 
@@ -181,6 +235,12 @@ def main():
     print('reference ' + json.dumps(reference))
 
     records = []
+    listed_ids = {p['id'] for p in packages}
+    for pid in sorted(expected - listed_ids):
+        records.append({'id': pid, 'name': '', 'applied': False, 'exported': False,
+                        'verdict': 'failed', 'reason': 'the app did not list it',
+                        'profile': None, 'delta': None})
+        print(f"  fail {pid} the app did not list it")
     for index, package in enumerate(packages):
         pid = package['id']
         record = {'id': pid, 'name': package.get('name', ''), 'applied': False,
@@ -228,6 +288,8 @@ def main():
         else:
             record['reason'] = why_export or 'the export wrote no file'
 
+        if os.path.isfile(video):
+            os.remove(video)
         try:
             api.call('edit.apply', path=str(PROJECT),
                      command={'op': 'removeClips', 'clipIds': [layer]})
@@ -239,6 +301,8 @@ def main():
     passed = sum(1 for r in records if r['verdict'] == 'passed')
     report = {'reference': reference, 'audible_db': AUDIBLE_DB,
               'counts': {'passed': passed, 'failed': len(records) - passed},
+              'listed': len(listed_ids), 'expected_in_source': len(expected),
+              'missing_from_catalogue': sorted(expected - listed_ids),
               'packages': records}
     (Path(work) / 'audio-check.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(f'AUDIO {passed}/{len(records)} moved the sound by {AUDIBLE_DB} dB or more')

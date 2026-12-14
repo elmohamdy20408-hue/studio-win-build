@@ -154,7 +154,7 @@ def seed(clip):
              command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})
     api.call('project.setVideo', path=str(PROJECT),
              video={'width': 1920, 'height': 1080, 'rateNum': 30, 'rateDen': 1})
-    seeded = timeline(view(api))
+    seeded = timeline(view(api).get('project') or {})
     if len(seeded) != 1:
         raise RuntimeError(f'expected one clip after seeding, found {len(seeded)}')
     api.call('project.close', path=str(PROJECT), save=True)

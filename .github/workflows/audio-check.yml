@@ -58,7 +58,7 @@ jobs:
             -map 0:v -map "[a]" -c:v libopenh264 -b:v 3M -pix_fmt yuv420p -c:a aac -b:a 192k -shortest -y $clip
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clip)) { throw 'Fixture clip failed' }
           "CLIP=$clip" | Out-File -Append $env:GITHUB_ENV
-          python .github\audio_check.py enable
+          python .github\audio_check.py enable src\scripts\effects-drop.zip
           if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
 
       - name: Apply every audio package, export, and read the sound back
@@ -66,14 +66,19 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $app = "$env:STUDIO_INSTALLED\concat.exe"
+          # The API only writes inside the user's own folder, so the exports
+          # are made there and copied out afterwards.
+          $work = "$env:USERPROFILE\audio-check\work"
+          New-Item -ItemType Directory -Force $work | Out-Null
           # No project on the command line: the window must not hold the
           # project the harness is about to make through the API.
           $gui = Start-Process -FilePath $app -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           try {
-            python .github\audio_check.py test $env:CLIP "$env:STUDIO_INSTALLED\ffmpeg.exe" "$env:GITHUB_WORKSPACE\out" 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            python .github\audio_check.py test $env:CLIP "$env:STUDIO_INSTALLED\ffmpeg.exe" $work 2>&1 | Tee-Object -FilePath out\run.txt -Append
             if ($LASTEXITCODE -ne 0) { throw 'The audio measurement stopped early' }
           } finally {
             if (-not $gui.HasExited) { Stop-Process -Id $gui.Id; $gui.WaitForExit() }
+            if (Test-Path $work) { Copy-Item "$work\*" out\ -Recurse -Force }
           }
 
       - uses: actions/upload-artifact@v4
