@@ -50,11 +50,12 @@ use concat_host::stabilize::{StabilizeRequest, Stabilizers};
 use concat_host::templates::{self, SlotFill};
 use concat_host::{ProjectInfo, Session, Titles, lock, media, projects};
 use concat_project::Command;
-use concat_project::model::VideoSettings;
+use concat_project::model::{ClipKind, VideoSettings};
 
 pub use message::{
     API_VERSION, ApiError, Dirs, Done, ErrorCode, Event, ExportSpec, Fill, JobState, JobStatus,
-    PackageInfo, ParamInfo, Picture, Reply, Request, Response, Started, VersionInfo, Written,
+    PackageInfo, ParamInfo, Picture, Reply, Request, Response, SilenceCutReport, Span, Started,
+    VersionInfo, Written,
 };
 
 /// The export sheet's middle quality, and what an export gets when the
@@ -458,6 +459,19 @@ impl Api {
             Request::EditApply { path, command } => view(self.apply(&path, *command)?),
             Request::EditUndo { path } => view(self.session_mut(&path)?.undo()),
             Request::EditRedo { path } => view(self.session_mut(&path)?.redo()),
+            Request::SilenceCut {
+                path,
+                clip_id,
+                threshold_db,
+                min_silence,
+                padding,
+            } => self.silence_cut(
+                &path,
+                clip_id.as_deref(),
+                threshold_db,
+                min_silence,
+                padding,
+            ),
             Request::MediaProbe { path } => {
                 Ok(Reply::Media(media::probe(&path).map_err(ApiError::failed)?))
             }
@@ -509,6 +523,114 @@ impl Api {
                 capabilities
             },
         }
+    }
+
+    /// [`Request::SilenceCut`]: measure a clip's sound and cut the silence
+    /// out of the take, as one undo step.
+    ///
+    /// The measurement is the file's own sound, read through the same
+    /// decoder the waveform uses; the cut is [`Command::CutSilences`], which
+    /// splits each span's ends, removes what lies between and closes the
+    /// hole. Nothing is cut outside the clip, and a clip with no sound is
+    /// reported as such rather than cut.
+    pub fn silence_cut(
+        &mut self,
+        path: &str,
+        clip_id: Option<&str>,
+        threshold_db: Option<f64>,
+        min_silence: Option<f64>,
+        padding: Option<f64>,
+    ) -> Result<Reply, ApiError> {
+        let settings = concat_host::silence::SilenceSettings {
+            threshold_db: threshold_db.unwrap_or(-35.0),
+            min_silence: min_silence.unwrap_or(0.5),
+            padding: padding.unwrap_or(0.1),
+        };
+        if !settings.is_sane() {
+            return Err(ApiError::new(
+                ErrorCode::Invalid,
+                "thresholdDb -90 to 0, minSilence 0.05 to 10, padding 0 to 1".to_owned(),
+            ));
+        }
+        let (clip_id, file, start, duration, source_start, speed, before) = {
+            let session = self.session(path)?;
+            let project = session.project();
+            let active = project.active();
+            let clip = match clip_id {
+                Some(id) => active.clips.iter().find(|c| c.id == id),
+                None => active.clips.iter().find(|c| c.kind == ClipKind::Video),
+            }
+            .ok_or_else(|| {
+                ApiError::new(
+                    ErrorCode::NotFound,
+                    "no clip with that id is on the timeline".to_owned(),
+                )
+            })?;
+            let media = project.media_by_id(&clip.media_id).ok_or_else(|| {
+                ApiError::new(
+                    ErrorCode::NotFound,
+                    "that clip has no media behind it".to_owned(),
+                )
+            })?;
+            (
+                clip.id.clone(),
+                media.path.clone(),
+                clip.start,
+                clip.duration,
+                clip.source_start,
+                if clip.speed.abs() < 1e-6 { 1.0 } else { clip.speed },
+                active
+                    .clips
+                    .iter()
+                    .map(|c| c.start + c.duration)
+                    .fold(0.0_f64, f64::max),
+            )
+        };
+        let measured = concat_host::silence::detect(std::path::Path::new(&file), settings)
+            .map_err(|why| ApiError::new(ErrorCode::Failed, why))?;
+        // The file's seconds are the timeline's: a clip that starts 3 s in and
+        // begins 2 s into its file maps file second 2 to timeline second 3.
+        let end = start + duration;
+        let mut spans = Vec::new();
+        for span in measured {
+            let a = start + (span.start - source_start) / speed;
+            let b = start + (span.end - source_start) / speed;
+            let a = a.max(start);
+            let b = b.min(end);
+            if b - a >= 0.05 {
+                spans.push(concat_project::commands::silence_cut::SilentSpan { start: a, end: b });
+            }
+        }
+        let count = spans.len();
+        let removed_seconds: f64 = spans.iter().map(|s| s.end - s.start).sum();
+        let spec = concat_project::commands::silence_cut::SilenceCutSpec {
+            clip_ids: vec![clip_id.clone()],
+            spans: spans.clone(),
+        };
+        let view = self.apply(path, Command::CutSilences { spec })?;
+        let after = view
+            .project
+            .active()
+            .clips
+            .iter()
+            .map(|c| c.start + c.duration)
+            .fold(0.0_f64, f64::max);
+        Ok(Reply::Silence(SilenceCutReport {
+            clip_id,
+            file,
+            threshold_db: settings.threshold_db,
+            min_silence: settings.min_silence,
+            padding: settings.padding,
+            spans: spans
+                .iter()
+                .map(|s| Span { start: s.start, end: s.end })
+                .collect(),
+            count,
+            removed_seconds,
+            duration_before: before,
+            duration_after: after,
+            view: Box::new(view),
+        }))
     }
 
     /// [`Request::ProjectCreate`]: the folder, its manifest, and a session

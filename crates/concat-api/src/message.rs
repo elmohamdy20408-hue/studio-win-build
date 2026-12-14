@@ -142,6 +142,30 @@ pub enum Request {
         path: String,
     },
 
+    /// Measures the silence in a clip's sound and cuts it out, closing the
+    /// gaps, as one undo step. The clip's own file is read: nothing has to be
+    /// selected, and nothing about the window is needed.
+    #[serde(rename = "silence.cut")]
+    SilenceCut {
+        /// The project folder.
+        path: String,
+        /// The clip whose sound is measured; the first video clip when
+        /// absent.
+        #[serde(default)]
+        clip_id: Option<String>,
+        /// Below this level, in dBFS, the sound is silence. -35 when absent.
+        #[serde(default)]
+        threshold_db: Option<f64>,
+        /// A shorter quiet stretch than this is a breath, not a pause. 0.5 s
+        /// when absent.
+        #[serde(default)]
+        min_silence: Option<f64>,
+        /// Air kept on each side of a cut, so a word is not clipped. 0.1 s
+        /// when absent.
+        #[serde(default)]
+        padding: Option<f64>,
+    },
+
     /// Reports what is inside a media file without touching any project.
     #[serde(rename = "media.probe")]
     MediaProbe {
@@ -327,6 +351,8 @@ pub enum Reply {
     Template(TemplateInfo),
     /// [`Request::ExportRun`]: the job that is now running.
     Started(Started),
+    /// [`Request::SilenceCut`]: what was cut, and what it saved.
+    Silence(SilenceCutReport),
     /// [`Request::ExportStatus`].
     Job(JobStatus),
     /// [`Request::PreviewFrame`] with an output: the file written.
@@ -391,6 +417,46 @@ pub struct Written {
 /// A job the API has begun. Every event about it carries `job`.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// What [`Request::SilenceCut`] cut, and what it saved.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SilenceCutReport {
+    /// The clip the silence was measured in.
+    pub clip_id: String,
+    /// The file that was read.
+    pub file: String,
+    /// The settings it was measured with.
+    pub threshold_db: f64,
+    /// The shortest quiet stretch that counted.
+    pub min_silence: f64,
+    /// The air kept on each side of a cut.
+    pub padding: f64,
+    /// The spans removed, in the file's own seconds.
+    pub spans: Vec<Span>,
+    /// How many stretches were removed.
+    pub count: usize,
+    /// How many seconds they came to.
+    pub removed_seconds: f64,
+    /// The timeline's length before the cut, in seconds.
+    pub duration_before: f64,
+    /// The timeline's length after it.
+    pub duration_after: f64,
+    /// The project after the cut.
+    pub view: Box<EditorView>,
+}
+
+/// A stretch of a file, in its own seconds.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Span {
+    /// Where it starts.
+    pub start: f64,
+    /// Where it ends.
+    pub end: f64,
+}
+
 pub struct Started {
     /// The job's name, unique for the life of the API: "j1", "j2", ...
     pub job: String,
