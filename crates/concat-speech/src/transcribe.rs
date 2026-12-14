@@ -868,12 +868,9 @@ impl Transcriber {
             return Err("transcription cancelled".to_owned());
         }
 
-        // Two hardware threads are left to the rest of the app: playback,
-        // the window and the decoders. On every one of a four-core
-        // machine's eight, whisper starved them, and the preview stuttered
-        // and its sound broke up for as long as a run went on (#388).
+        // Leave one logical processor for the UI and other work.
         let threads = std::thread::available_parallelism()
-            .map(|count| count.get().saturating_sub(2).clamp(1, 8))
+            .map(|count| count.get().saturating_sub(1).clamp(1, 16))
             .unwrap_or(4);
         // What this machine is, and what whisper was built as: the one line
         // that tells a slow run from a slow machine. `system_info` is
