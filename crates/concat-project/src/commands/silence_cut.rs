@@ -113,7 +113,7 @@ pub(super) fn apply(
                 apply_command(
                     &mut staged,
                     &mut staged_mint,
-                    Command::SplitClips { clip_ids: ids, time: *at },
+                    Command::SplitClips { clip_ids: ids, time: at },
                 )?;
             }
         }
