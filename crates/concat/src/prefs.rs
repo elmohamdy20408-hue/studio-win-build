@@ -57,6 +57,15 @@ pub struct Preferences {
     pub tts_model: Option<String>,
     /// The chosen voice id.
     pub tts_voice: Option<i32>,
+    /// How quiet a take has to be before Cut silences calls it silence, in
+    /// dBFS below full scale. Absent is -35, a room with a microphone in it.
+    pub silence_threshold_db: Option<f64>,
+    /// The shortest stretch Cut silences will cut, in seconds. Absent is 0.5:
+    /// shorter than that is a breath, not a pause.
+    pub silence_min_seconds: Option<f64>,
+    /// The air kept on each side of a cut, in seconds. Absent is 0.1, so the
+    /// word before a pause and the word after it are not clipped.
+    pub silence_padding_seconds: Option<f64>,
     /// The interface's locale code ("de", "pt-BR", ...); absent is English.
     pub locale: Option<String>,
     /// Package ids starred in the effect libraries, in no order. One list

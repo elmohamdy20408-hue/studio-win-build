@@ -953,5 +953,6 @@
   "studio.noSilenceFound": "No silence long enough to cut",
   "studio.silenceUnreadable": "Could not read this clip's sound",
   "studio.selectOneClip": "Select one clip first",
-  "studio.cutSilences": "Cut silences"
+  "studio.cutSilences": "Cut silences",
+  "studio.silenceSettingsRefused": "Those silence settings are out of range"
 }

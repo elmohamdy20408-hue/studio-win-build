@@ -25,7 +25,17 @@ impl Studio {
             self.notify(&t("studio.silenceUnreadable"), true);
             return;
         };
-        let settings = concat_host::silence::SilenceSettings::default();
+        // What the last pass was asked for, or the engine's own defaults.
+        let defaults = concat_host::silence::SilenceSettings::default();
+        let settings = concat_host::silence::SilenceSettings {
+            threshold_db: self.prefs.silence_threshold_db.unwrap_or(defaults.threshold_db),
+            min_silence: self.prefs.silence_min_seconds.unwrap_or(defaults.min_silence),
+            padding: self.prefs.silence_padding_seconds.unwrap_or(defaults.padding),
+        };
+        if !settings.is_sane() {
+            self.notify(&t("studio.silenceSettingsRefused"), true);
+            return;
+        }
         let measured =
             match concat_host::silence::detect(std::path::Path::new(&media.path), settings) {
                 Ok(spans) => spans,

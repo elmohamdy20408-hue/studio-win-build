@@ -952,5 +952,6 @@
   "studio.noSilenceFound": "مفيش صمت طويل كفاية يتقص",
   "studio.silenceUnreadable": "مش قادر أقرا صوت المقطع",
   "studio.selectOneClip": "اختار مقطع واحد الأول",
-  "studio.cutSilences": "قص الصمت"
+  "studio.cutSilences": "قص الصمت",
+  "studio.silenceSettingsRefused": "إعدادات الصمت دي خارج المدى"
 }
