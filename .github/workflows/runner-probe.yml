@@ -16,19 +16,22 @@ jobs:
         shell: pwsh
         run: |
           Write-Host "== nvcc on PATH"
-          (Get-Command nvcc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source) -or Write-Host "nvcc: not found"
+          $nvcc = Get-Command nvcc -ErrorAction SilentlyContinue
+          if ($nvcc) { Write-Host "nvcc: $($nvcc.Source)" } else { Write-Host "nvcc: not found" }
           Write-Host "== CUDA toolkit folders"
-          $roots = @('C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA', "$env:ProgramFiles\NVIDIA GPU Computing Toolkit\CUDA")
-          foreach ($r in $roots) { if (Test-Path $r) { Get-ChildItem $r | ForEach-Object { Write-Host "found $($_.FullName)" } } }
-          if (-not (Test-Path 'C:\Program Files\NVIDIA GPU Computing Toolkit')) { Write-Host "no CUDA toolkit folder" }
-          Write-Host "== CUDA_PATH"
+          if (Test-Path 'C:\Program Files\NVIDIA GPU Computing Toolkit') {
+            Get-ChildItem 'C:\Program Files\NVIDIA GPU Computing Toolkit' -Recurse -Depth 1 | ForEach-Object { Write-Host "found $($_.FullName)" }
+          } else {
+            Write-Host "no CUDA toolkit folder"
+          }
           Write-Host "CUDA_PATH=$env:CUDA_PATH"
       - name: Vulkan SDK
         shell: pwsh
         run: |
           Write-Host "VULKAN_SDK=$env:VULKAN_SDK"
           if (Test-Path 'C:\VulkanSDK') { Get-ChildItem 'C:\VulkanSDK' | ForEach-Object { Write-Host "found $($_.FullName)" } } else { Write-Host "no C:\VulkanSDK" }
-          (Get-Command glslc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source) -or Write-Host "glslc: not found"
+          $glslc = Get-Command glslc -ErrorAction SilentlyContinue
+          if ($glslc) { Write-Host "glslc: $($glslc.Source)" } else { Write-Host "glslc: not found" }
       - name: GPU
         shell: pwsh
         run: |
@@ -38,9 +41,8 @@ jobs:
           Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, AdapterRAM | Format-List
           Write-Host "== cpu"
           Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Format-List
-      - name: Choco packages worth knowing
+      - name: Packages worth knowing
         shell: pwsh
         run: |
-          choco list --local-only 2>$null | Select-String -Pattern 'cuda|vulkan|nvidia' | ForEach-Object { Write-Host $_ }
-          Write-Host "== disk free"
+          choco list 2>$null | Select-String -Pattern 'cuda|vulkan|nvidia' | ForEach-Object { Write-Host $_ }
           Get-PSDrive C | Select-Object Used, Free | Format-List
