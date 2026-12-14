@@ -1,0 +1,28 @@
+[effect]
+id = "elmohamdy.audio-dialogue-eq"
+name = "Dialogue EQ"
+kind = "audio"
+category = "Voice"
+order = 501
+intensity = "mud"
+description = "Clears the mud, lifts the words: the first move on any interview track."
+
+[[param]]
+key = "mud"
+label = "Mud cut"
+min = 0
+max = 6
+default = 2
+step = 0.5
+unit = "dB"
+
+[[param]]
+key = "lift"
+label = "Presence"
+min = 0
+max = 6
+default = 2.5
+step = 0.5
+unit = "dB"
+[ffmpeg]
+chain = "highpass=f=95,equalizer=f=300:t=q:w=1.0:g=-{fixed(mud, 1)},equalizer=f=2500:t=q:w=1.0:g={fixed(lift, 1)},alimiter=limit=0.95"

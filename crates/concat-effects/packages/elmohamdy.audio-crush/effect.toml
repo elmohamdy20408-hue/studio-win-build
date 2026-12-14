@@ -1,0 +1,26 @@
+[effect]
+id = "elmohamdy.audio-crush"
+name = "Bit Crush"
+kind = "audio"
+category = "Stylised"
+order = 508
+intensity = "bits"
+description = "Drops the words to a coarse digital grid for a broken, lo-fi texture."
+
+[[param]]
+key = "bits"
+label = "Bits"
+min = 4
+max = 12
+default = 8
+step = 1
+
+[[param]]
+key = "mix"
+label = "Mix"
+min = 0
+max = 1
+default = 0.6
+step = 0.05
+[ffmpeg]
+chain = "acrusher=bits={fixed(bits, 0)}:mix={fixed(mix, 2)}:mode=log,alimiter=limit=0.95"
