@@ -159,11 +159,23 @@ def main():
         'captions_model': captions['model'],
         'captions_model_downloaded': captions['downloaded'],
         'captions': captions['captions'],
-        'caption_lines': captions['text'][:5],
+        'caption_lines': captions['text'],
         'source_seconds': before,
         'output_seconds': film,
     }
+    reference_path = os.environ.get('CAPTION_REFERENCE')
+    if reference_path:
+        reference = json.loads(Path(reference_path).read_text(encoding='utf-8-sig'))
+        normal = lambda line: re.findall(r"[a-z0-9]+", line.lower())
+        report['expected_caption_lines'] = reference
+        report['captions_match_reference'] = (
+            captions['captions'] == len(reference) and
+            list(map(normal, captions['text'])) == list(map(normal, reference))
+        )
     (Path(work) / 'pipeline.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    if reference_path and not report['captions_match_reference']:
+        print('Caption mismatch: ' + json.dumps(report['caption_lines']))
+        return 1
     print(json.dumps({k: report[k] for k in
                       ('minutes_in', 'minutes_out', 'minutes_saved', 'silences',
                        'silence_seconds_removed', 'look', 'captions', 'captions_model_downloaded')},

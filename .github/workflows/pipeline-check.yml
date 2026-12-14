@@ -42,7 +42,7 @@ jobs:
           path: reused-setup
 
       - name: Install the app and build a raw sample
-        shell: pwsh
+        shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force out | Out-Null
@@ -60,36 +60,46 @@ jobs:
           Expand-Archive -Path $zip -DestinationPath "$env:USERPROFILE\bunny" -Force
           $footage = (Get-ChildItem "$env:USERPROFILE\bunny" -Recurse -Filter *.mp4 | Select-Object -First 1).FullName
           '(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org. CC BY 3.0: https://creativecommons.org/licenses/by/3.0/' | Set-Content out\footage-attribution.txt
-          $wav = "$env:USERPROFILE\jfk.wav"
-          curl.exe -fsSL --max-time 120 -o $wav https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav
-          if ((Get-FileHash $wav -Algorithm SHA256).Hash -ne '59DFB9A4ACB36FE2A2AFFC14BACBEE2920FF435CB13CC314A08C13F66BA7860E') { throw 'the speech sample is not the one pinned' }
           $ff = "$installed\ffmpeg.exe"
           $seconds = [int]"${{ inputs.seconds }}"
-          # Four passages that differ, each followed by nine seconds of real
-          # silence: a take of the shape a lecture has, so what whisper hears
-          # is four things said rather than one phrase on repeat.
+          if ($seconds -lt 48) { throw 'Use at least 48 seconds to fit every reference sentence' }
+          # Four distinct, known sentences, with deliberately silent gaps.
+          # Windows' installed speech voice is the test fixture, not an app dependency.
+          Add-Type -AssemblyName System.Speech
+          $voice = [System.Speech.Synthesis.SpeechSynthesizer]::new()
+          $english = $voice.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -eq 'en-US' } | Select-Object -First 1
+          if (-not $english) { throw 'The test image has no English speech voice' }
+          $voice.SelectVoice($english.VoiceInfo.Name)
+          $reference = @(
+            'The garden gate is painted green.',
+            'A small boat crossed the river.',
+            'Please leave the window open.',
+            'We will meet again tomorrow.'
+          )
+          $reference | ConvertTo-Json | Set-Content -Encoding utf8 out\reference.json
           $cycle = "$env:USERPROFILE\cycle.wav"
-          $parts = @()
-          foreach ($speed in @('0.92', '1.0', '1.08', '1.16')) {
-            $part = "$env:USERPROFILE\part-$speed.wav"
-            & $ff -v error -y -i $wav -filter:a "atempo=$speed" $part
-            $parts += $part
-          }
-          $list = "$env:USERPROFILE\parts.txt"
-          $lines = foreach ($part in $parts) { "file '$($part -replace '\\','/')'" + "`n" + "file '" + (Resolve-Path $part).Path.Replace('\','/') + "'" }
+          $silence = "$env:USERPROFILE\sil.wav"
+          & $ff -v error -y -f lavfi -t 9 -i 'anullsrc=r=16000:cl=mono' -c:a pcm_s16le $silence
+          if ($LASTEXITCODE -ne 0) { throw 'Could not generate the silence fixture' }
           $concat = @()
-          foreach ($part in $parts) {
+          for ($i = 0; $i -lt $reference.Count; $i++) {
+            $spoken = "$env:USERPROFILE\spoken-$i.wav"
+            $part = "$env:USERPROFILE\part-$i.wav"
+            $voice.SetOutputToWaveFile($spoken)
+            $voice.Speak($reference[$i])
+            $voice.SetOutputToNull()
+            & $ff -v error -y -i $spoken -ar 16000 -ac 1 -c:a pcm_s16le $part
+            if ($LASTEXITCODE -ne 0) { throw 'Could not convert the test utterance' }
             $concat += "file '" + $part.Replace('\','/') + "'"
-            $silence = "$env:USERPROFILE\sil.wav"
-            if (-not (Test-Path $silence)) { & $ff -v error -y -f lavfi -t 9 -i "anullsrc=r=16000:cl=mono" $silence }
             $concat += "file '" + $silence.Replace('\','/') + "'"
           }
+          $voice.Dispose()
+          $list = "$env:USERPROFILE\parts.txt"
           Set-Content -Path $list -Value $concat -Encoding ascii
           & $ff -v error -y -f concat -safe 0 -i $list -c:a pcm_s16le $cycle
-          if ($LASTEXITCODE -ne 0) { throw 'Could not build the spoken cycle' }
-          $loops = [math]::Ceiling($seconds / 80.0)
+          if ($LASTEXITCODE -ne 0) { throw 'Could not assemble the speech fixture' }
           $raw = "$env:USERPROFILE\raw.mp4"
-          & $ff -v error -y -stream_loop ($loops - 1) -i $cycle -stream_loop -1 -i $footage -map 1:v -map 0:a -c:v libopenh264 -b:v 3M -pix_fmt yuv420p -c:a aac -b:a 128k -t $seconds -shortest $raw
+          & $ff -v error -y -i $cycle -stream_loop -1 -i $footage -map 1:v -map 0:a -af apad -c:v libopenh264 -b:v 3M -pix_fmt yuv420p -c:a aac -b:a 128k -t $seconds $raw
           if ($LASTEXITCODE -ne 0) { throw 'Could not build the sample' }
           "RAW=$raw" | Out-File -Append $env:GITHUB_ENV
           & $installed\ffprobe.exe -v error -show_entries format=duration -of default=nw=1:nk=1 $raw
@@ -100,6 +110,7 @@ jobs:
           LOOK: ${{ inputs.look }}
           MODEL: ${{ inputs.model }}
           LANGUAGE: ${{ inputs.language }}
+          CAPTION_REFERENCE: out/reference.json
         run: |
           $ErrorActionPreference = "Stop"
           $work = "$env:USERPROFILE\pipeline\work"
@@ -109,7 +120,7 @@ jobs:
           $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           try {
             python .github\pipeline_run.py run $env:RAW "$env:USERPROFILE\pipeline" "$env:USERPROFILE\pipeline\film.mp4" $env:STUDIO_INSTALLED $work $env:LOOK $env:MODEL $env:LANGUAGE
-            if ($LASTEXITCODE -ne 0) { throw 'The pipeline stopped early' }
+            $pipelineExit = $LASTEXITCODE
           } finally {
             if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
           }
@@ -119,6 +130,7 @@ jobs:
           }
           Copy-Item "$env:USERPROFILE\AppData\Local\app.concat.editor\edit-log.jsonl" out\edit-log.jsonl -ErrorAction SilentlyContinue
           Copy-Item "$env:USERPROFILE\pipeline\work\pipeline.json" out\pipeline.json -ErrorAction SilentlyContinue
+          if ($pipelineExit -ne 0) { throw "The pipeline exited $pipelineExit" }
 
       - uses: actions/upload-artifact@v4
         if: always()
