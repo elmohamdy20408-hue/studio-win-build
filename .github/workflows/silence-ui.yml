@@ -8,9 +8,9 @@ on:
       installer_run_id:
         description: "Run id holding the tested-windows-setup artifact (a gui-export run)"
         required: true
-      click:
-        description: "x,y of the tray's Cut silences button in the 1024-wide window"
-        default: "350,503"
+      clicks:
+        description: "x,y,label points to click in the 1024-wide window, semicolon separated"
+        default: "350,503,cut-silences"
       repeats:
         description: "How many times the eleven-second speech is repeated"
         default: "3"
@@ -81,7 +81,7 @@ jobs:
       - name: Open the window, click the button, read the answer
         shell: pwsh
         env:
-          CLICK: ${{ inputs.click }}
+          CLICK_POINTS: ${{ inputs.clicks }}
         run: |
           $ErrorActionPreference = "Stop"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -120,14 +120,23 @@ jobs:
           [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
           Start-Sleep -Seconds 8
           Shot "01-before"
-          $p = $env:CLICK -split ","
-          [W]::SetCursorPos([int]$p[0], [int]$p[1]) | Out-Null
-          Start-Sleep -Milliseconds 300
-          [W]::mouse_event(0x02, 0, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 100
-          [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Seconds 4
-          Shot "02-after"
+          $n = 0
+          foreach ($line in ($env:CLICK_POINTS -split ";")) {
+            $t = $line.Trim()
+            if ($t -eq "") { continue }
+            if ($t -notmatch '^\d{1,4},\d{1,4},[A-Za-z0-9_-]{1,32}$') { throw "Invalid click point" }
+            $p = $t -split ","
+            $n++
+            [W]::SetCursorPos([int]$p[0].Trim(), [int]$p[1].Trim()) | Out-Null
+            Start-Sleep -Milliseconds 300
+            [W]::mouse_event(0x02, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 100
+            [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Seconds 1
+            Shot ("{0:d2}a-{1}" -f $n, $p[2].Trim())
+            Start-Sleep -Seconds 3
+            Shot ("{0:d2}b-{1}" -f $n, $p[2].Trim())
+          }
           if (-not $proc.HasExited) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
           Start-Sleep -Seconds 2
           python .github\silence_ui_check.py verify $before
