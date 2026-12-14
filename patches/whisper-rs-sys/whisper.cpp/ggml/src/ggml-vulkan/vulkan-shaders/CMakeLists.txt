@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.19)
-project("vulkan-shaders-gen" C CXX)
+if (CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    project("vulkan-shaders-gen" C CXX)
+endif()
 
 find_package (Threads REQUIRED)
 

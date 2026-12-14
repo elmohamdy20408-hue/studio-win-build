@@ -146,43 +146,36 @@ if (Vulkan_FOUND)
         message(STATUS "vulkan-shaders-gen toolchain file: ${HOST_CMAKE_TOOLCHAIN_FILE}")
     endif()
 
-    # Match the Windows host toolchain selected by the parent VS build.
-    # Otherwise the nested configure inherits the generator but may select
-    # a different platform from the one MSBuild put in its environment.
-    set(VULKAN_SHADER_GEN_GENERATOR_ARGS "")
-    if (NOT CMAKE_CROSSCOMPILING AND CMAKE_GENERATOR MATCHES "Visual Studio" AND CMAKE_GENERATOR_PLATFORM)
-        list(APPEND VULKAN_SHADER_GEN_GENERATOR_ARGS
-             CMAKE_GENERATOR "${CMAKE_GENERATOR}"
-             CMAKE_GENERATOR_PLATFORM "${CMAKE_GENERATOR_PLATFORM}")
-        if (CMAKE_GENERATOR_TOOLSET)
-            list(APPEND VULKAN_SHADER_GEN_GENERATOR_ARGS CMAKE_GENERATOR_TOOLSET "${CMAKE_GENERATOR_TOOLSET}")
-        endif()
+    if (WIN32 AND NOT CMAKE_CROSSCOMPILING)
+        # A native host tool can use the already configured compiler. Avoid
+        # running a second Visual Studio configure from inside MSBuild.
+        add_subdirectory(vulkan-shaders EXCLUDE_FROM_ALL)
+        set (_ggml_vk_genshaders_cmd "$<TARGET_FILE:vulkan-shaders-gen>")
+    else()
+        ExternalProject_Add(
+            vulkan-shaders-gen
+            SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vulkan-shaders
+            CMAKE_ARGS -DCMAKE_INSTALL_PREFIX=${CMAKE_BINARY_DIR}/$<CONFIG>
+                       -DCMAKE_INSTALL_BINDIR=.
+                       -DCMAKE_BUILD_TYPE=$<CONFIG>
+                       ${VULKAN_SHADER_GEN_CMAKE_ARGS}
+
+            BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG>
+            BUILD_ALWAYS  TRUE
+
+            # NOTE: When DESTDIR is set using Makefile generators and
+            # "make install" triggers the build step, vulkan-shaders-gen
+            # would be installed into the DESTDIR prefix, so it is unset
+            # to ensure that does not happen.
+
+            INSTALL_COMMAND ${CMAKE_COMMAND} -E env --unset=DESTDIR
+                            ${CMAKE_COMMAND} --install . --config $<CONFIG>
+        )
+
+        set (_ggml_vk_host_suffix $<IF:$<STREQUAL:${CMAKE_HOST_SYSTEM_NAME},Windows>,.exe,>)
+        set (_ggml_vk_genshaders_dir "${CMAKE_BINARY_DIR}/$<CONFIG>")
+        set (_ggml_vk_genshaders_cmd "${_ggml_vk_genshaders_dir}/vulkan-shaders-gen${_ggml_vk_host_suffix}")
     endif()
-
-    ExternalProject_Add(
-        vulkan-shaders-gen
-        SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vulkan-shaders
-        ${VULKAN_SHADER_GEN_GENERATOR_ARGS}
-        CMAKE_ARGS -DCMAKE_INSTALL_PREFIX=${CMAKE_BINARY_DIR}/$<CONFIG>
-                   -DCMAKE_INSTALL_BINDIR=.
-                   -DCMAKE_BUILD_TYPE=$<CONFIG>
-                   ${VULKAN_SHADER_GEN_CMAKE_ARGS}
-
-        BUILD_COMMAND ${CMAKE_COMMAND} --build . --config $<CONFIG>
-        BUILD_ALWAYS  TRUE
-
-        # NOTE: When DESTDIR is set using Makefile generators and
-        # "make install" triggers the build step, vulkan-shaders-gen
-        # would be installed into the DESTDIR prefix, so it is unset
-        # to ensure that does not happen.
-
-        INSTALL_COMMAND ${CMAKE_COMMAND} -E env --unset=DESTDIR
-                        ${CMAKE_COMMAND} --install . --config $<CONFIG>
-    )
-
-    set (_ggml_vk_host_suffix $<IF:$<STREQUAL:${CMAKE_HOST_SYSTEM_NAME},Windows>,.exe,>)
-    set (_ggml_vk_genshaders_dir "${CMAKE_BINARY_DIR}/$<CONFIG>")
-    set (_ggml_vk_genshaders_cmd "${_ggml_vk_genshaders_dir}/vulkan-shaders-gen${_ggml_vk_host_suffix}")
     set (_ggml_vk_header     "${CMAKE_CURRENT_BINARY_DIR}/ggml-vulkan-shaders.hpp")
     set (_ggml_vk_input_dir  "${CMAKE_CURRENT_SOURCE_DIR}/vulkan-shaders")
     set (_ggml_vk_output_dir "${CMAKE_CURRENT_BINARY_DIR}/vulkan-shaders.spv")
