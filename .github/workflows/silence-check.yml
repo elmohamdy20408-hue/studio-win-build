@@ -1,0 +1,87 @@
+name: silence-check
+# A ten-minute take with silences of known length, cut by the app's own
+# silence.cut, and the arithmetic checked from the exported file: minutes in,
+# minutes out, minutes saved, and how much of the speech survived.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: "Run id holding the tested-windows-setup artifact (a gui-export run)"
+        required: true
+      repeats:
+        description: "How many times the eleven-second speech is repeated"
+        default: "30"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  silence:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: reused-setup
+
+      - name: Install the app and build a ten-minute take
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $bundles = @(Get-ChildItem reused-setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'The installer artifact must hold exactly one setup file' }
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          if (Test-Path $installed) { throw "Install destination is not clean" }
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
+          if (-not (Test-Path "$installed\concat.exe")) { throw 'Missing installed executable' }
+          "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
+          # Eleven seconds of real speech, from whisper.cpp's own samples.
+          $wav = "$env:USERPROFILE\jfk.wav"
+          curl.exe -fsSL --max-time 120 -o $wav https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav
+          if ((Get-FileHash $wav -Algorithm SHA256).Hash -ne '59DFB9A4ACB36FE2A2AFFC14BACBEE2920FF435CB13CC314A08C13F66BA7860E') { throw 'the speech sample is not the one pinned' }
+          $ff = "$installed\ffmpeg.exe"
+          # The take: the speech, then eight seconds of silence, repeated. The
+          # inserted silence is 8 s a repeat, which is the number the cut has
+          # to find before it finds anything of its own.
+          $repeats = [int]"${{ inputs.repeats }}"
+          $take = "$env:USERPROFILE\take.mp4"
+          & $ff -v error -y -stream_loop ($repeats - 1) -i $wav -f lavfi -i "color=c=black:s=1280x720:r=30:d=$($repeats * 19)" -filter_complex "[0:a]apad=pad_dur=8,atrim=0:$($repeats * 19)[a]" -map 1:v -map "[a]" -c:v libopenh264 -b:v 3M -pix_fmt yuv420p -c:a aac -b:a 128k -shortest $take
+          if ($LASTEXITCODE -ne 0) { throw 'Could not build the take' }
+          "TAKE=$take" | Out-File -Append $env:GITHUB_ENV
+          python .github\silence_check.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+
+      - name: Cut the silence and check the exported file
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "$env:STUDIO_INSTALLED\concat.exe"
+          $work = "$env:USERPROFILE\silence-check\work"
+          New-Item -ItemType Directory -Force $work | Out-Null
+          $gui = Start-Process -FilePath $app -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          try {
+            python .github\silence_check.py test $env:TAKE "$env:STUDIO_INSTALLED\ffmpeg.exe" $work 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            if ($LASTEXITCODE -ne 0) { throw 'The silence cut stopped early' }
+          } finally {
+            if (-not $gui.HasExited) { Stop-Process -Id $gui.Id; $gui.WaitForExit() }
+            if (Test-Path $work) { Copy-Item "$work\*" out\ -Recurse -Force -ErrorAction SilentlyContinue }
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silence-check-out
+          path: |
+            out/*.json
+            out/*.txt
+          if-no-files-found: warn
