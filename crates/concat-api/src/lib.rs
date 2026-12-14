@@ -530,49 +530,65 @@ impl Api {
     }
 
     
-/// A transcript as caption lines: each thing said split at the last word
-/// that fits [`CAPTION_CHARS`], and the segment's time shared between them
-/// by how much of the words each holds.
-fn caption_lines(segments: &[concat_speech::transcribe::Segment]) -> Vec<(String, f64, f64)> {
-    const CAPTION_CHARS: usize = 42;
-    let mut lines = Vec::new();
-    for segment in segments {
-        let words: Vec<&str> = segment.text.split_whitespace().collect();
-        if words.is_empty() {
-            continue;
-        }
-        let total_chars: usize = words.iter().map(|word| word.chars().count() + 1).sum();
-        let mut start_index = 0;
-        while start_index < words.len() {
-            let mut length = 0;
-            let mut end_index = start_index;
-            while end_index < words.len() {
-                let next = words[end_index].chars().count() + 1;
-                if length + next > CAPTION_CHARS && end_index > start_index {
-                    break;
-                }
-                length += next;
-                end_index += 1;
-            }
-            let said = words[start_index..end_index].join(" ");
-            let chars: usize = words[start_index..end_index]
-                .iter()
-                .map(|word| word.chars().count() + 1)
-                .sum();
-            let share = chars as f64 / total_chars.max(1) as f64;
+    /// Turn transcript segments into sentences. A long sentence stays one
+    /// caption; the renderer wraps its text within the frame.
+    fn caption_lines(segments: &[concat_speech::transcribe::Segment]) -> Vec<(String, f64, f64)> {
+        let mut out = Vec::new();
+        let mut pending: Option<(String, f64, f64)> = None;
+        for segment in segments {
+            let words: Vec<_> = segment.text.split_whitespace().collect();
+            let weights: Vec<_> = words.iter().map(|word| word.chars().count() + 1).collect();
+            let total = weights.iter().sum::<usize>() as f64;
             let span = segment.end - segment.start;
-            let before: usize = words[..start_index]
-                .iter()
-                .map(|word| word.chars().count() + 1)
-                .sum();
-            let from = segment.start + span * (before as f64 / total_chars.max(1) as f64);
-            let to = from + span * share;
-            lines.push((said, from, to));
-            start_index = end_index;
+            let mut before = 0;
+            for (word, weight) in words.into_iter().zip(weights) {
+                let from = segment.start + span * before as f64 / total;
+                before += weight;
+                let to = segment.start + span * before as f64 / total;
+                // A new utterance after a pause is a new caption even when the
+                // transcriber omitted punctuation.
+                if pending.as_ref().is_some_and(|(_, _, end)| from - end > 1.0) {
+                    out.extend(pending.take());
+                }
+                let (text, _, end) = pending.get_or_insert_with(|| (String::new(), from, to));
+                if !text.is_empty() {
+                    text.push(' ');
+                }
+                text.push_str(word);
+                *end = to;
+                let ending = word.trim_end_matches(['"', '\u{201d}', '\u{00bb}', '\'', ')', ']']);
+                if ending.ends_with(['.', '!', '?', '؟', '。', '！', '？']) {
+                    out.extend(pending.take());
+                }
+            }
         }
+        out.extend(pending);
+        out
     }
-    lines
-}
+
+    // start on timeline, start in source, duration on timeline, speed
+    fn caption_ranges(from: f64, to: f64, pieces: &[(f64, f64, f64, f64)]) -> Vec<(f64, f64)> {
+        let mut spans: Vec<(f64, f64)> = Vec::new();
+        for &(at, src, duration, speed) in pieces {
+            if speed <= 0.0 || duration <= 0.0 {
+                continue;
+            }
+            let start = from.max(src);
+            let end = to.min(src + duration * speed);
+            if end <= start {
+                continue;
+            }
+            let start = at + (start - src) / speed;
+            let end = at + (end - src) / speed;
+            match spans.last_mut() {
+                // The cut closed the gap; keep the same title on screen.
+                Some(last) if start <= last.1 + 0.001 => last.1 = last.1.max(end),
+                _ => spans.push((start, end)),
+            }
+        }
+        spans.retain(|(start, end)| end - start >= 0.05);
+        spans
+    }
 
 /// [`Request::CaptionsRun`]: transcribe a clip's take and lay the words
     /// on the timeline as captions, as one undo step.
@@ -669,41 +685,37 @@ fn caption_lines(segments: &[concat_speech::transcribe::Segment]) -> Vec<(String
             offset += span;
         }
 
-        // One title per line per piece it falls in, in the captions sheet's
-        // own style: the bundled face at the middle size, at the middle
-        // height. A line that straddles a cut is cut with it.
+        // Coalesce contiguous timeline coverage before adding any titles.
+        // Separate placements are necessary only if the same media was
+        // deliberately placed in disjoint regions of the timeline.
         let mut commands = Vec::new();
         let mut text = Vec::new();
-        for (said, line_from, line_to) in Self::caption_lines(&segments) {
-            for (timeline_start, source_start, duration, speed) in &pieces {
-                let piece_from = *source_start;
-                let piece_to = source_start + duration * speed;
-                let from = line_from.max(piece_from);
-                let to = line_to.min(piece_to);
-                if to - from < 0.05 {
-                    continue;
-                }
-                let at = timeline_start + (from - piece_from) / speed;
-                let length = ((to - from) / speed).max(0.2);
+        for (said, from, to) in Self::caption_lines(&segments) {
+            let ranges = Self::caption_ranges(from, to, &pieces);
+            if ranges.is_empty() {
+                continue;
+            }
+            for (start, end) in ranges {
                 let style = concat_project::model::TextStyle {
                     content: said.clone(),
                     font_family: "Hanken Grotesk".to_owned(),
                     font_size: 0.05,
                     font_weight: 600.0,
+                    max_width: 0.9,
                     ..Default::default()
                 };
                 commands.push(Command::AddTextClip {
                     track_id: None,
                     above: true,
-                    start: at,
+                    start,
                     style: Some(style),
-                    duration: Some(length),
+                    duration: Some(end - start),
                     offset_y: Some(0.0),
                 });
-                text.push(said.clone());
             }
+            text.push(said);
         }
-        let captions = commands.len();
+        let captions = text.len();
         let view = if commands.is_empty() {
             self.session(path)?.view()
         } else {
@@ -1506,6 +1518,22 @@ mod tests {
     use concat_project::model::MediaKind;
     use serde_json::json;
     use std::sync::Mutex;
+
+    #[test]
+    fn captions_join_a_sentence_and_its_adjacent_cut_pieces() {
+        use concat_speech::transcribe::Segment;
+        let caption = |start, end, text: &str| Segment { start, end, text: text.to_owned() };
+        let lines = Api::caption_lines(&[
+            caption(0.0, 2.0, "The first sentence"),
+            caption(2.0, 4.0, "finishes here. Then comes another sentence."),
+        ]);
+        assert_eq!(lines.iter().map(|(text, _, _)| text.as_str()).collect::<Vec<_>>(),
+            ["The first sentence finishes here.", "Then comes another sentence."]);
+        let pieces = [(0.0, 0.0, 2.0, 1.0), (2.0, 5.0, 2.0, 1.0)];
+        assert_eq!(Api::caption_ranges(1.0, 6.0, &pieces), [(1.0, 3.0)]);
+        let separate = [(0.0, 0.0, 2.0, 1.0), (4.0, 5.0, 2.0, 1.0)];
+        assert_eq!(Api::caption_ranges(1.0, 6.0, &separate), [(1.0, 2.0), (4.0, 5.0)]);
+    }
 
     /// An API whose config and data live in a scratch folder that goes
     /// away with the test, and whose events pile up where a test can read
