@@ -74,6 +74,10 @@ jobs:
           New-Item -ItemType Directory -Force stage | Out-Null
           python scripts/package-resources.py --destination stage
           Copy-Item "target\x86_64-pc-windows-msvc\release\concat.exe" stage\
+          # The command line beside the window: `concat-cli serve` is the API
+          # without a window, which is how a person - or an agent driving one -
+          # runs the whole path on a machine with no one at the screen.
+          Copy-Item "target\x86_64-pc-windows-msvc\release\concat-cli.exe" stage\
           Copy-Item "$env:FFMPEG_DIR\bin\*.dll" stage\
           # The pack renders with an ffmpeg program, not the linked libraries:
           # without these two beside concat.exe the ten templates fail on a
