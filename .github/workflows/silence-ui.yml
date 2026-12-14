@@ -11,6 +11,9 @@ on:
       keys:
         description: "A chord to send the window with SendKeys, such as ^+x; empty sends none"
         default: "^+x"
+      after_keys:
+        description: "A chord sent after the cut, to prove a manual edit is recorded"
+        default: "^d"
       clicks:
         description: "x,y,label points to click in the 1024-wide window, semicolon separated"
         default: ""
@@ -86,6 +89,7 @@ jobs:
         env:
           CLICK_POINTS: ${{ inputs.clicks }}
           CHORD: ${{ inputs.keys }}
+          AFTER: ${{ inputs.after_keys }}
         run: |
           $ErrorActionPreference = "Stop"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -162,8 +166,17 @@ jobs:
           }
           if (-not $proc.HasExited) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
           Start-Sleep -Seconds 2
-          python .github\silence_ui_check.py verify $before
-          if ($LASTEXITCODE -ne 0) { throw 'The tray button did not cut anything' }
+          $cut = [double](python .github\silence_ui_check.py duration $project)
+          "after the cut: $cut s"
+          if ($env:AFTER -ne "") {
+            # An edit of the person's own, after the program's: it has to be in
+            # the log too, marked manual and timed from the cut.
+            [System.Windows.Forms.SendKeys]::SendWait($env:AFTER)
+            Start-Sleep -Seconds 2
+            Shot "03-after-manual"
+          }
+          python .github\silence_ui_check.py verify $before $cut
+          if ($LASTEXITCODE -ne 0) { throw 'The window did not cut, or did not record it' }
 
       - uses: actions/upload-artifact@v4
         if: always()
