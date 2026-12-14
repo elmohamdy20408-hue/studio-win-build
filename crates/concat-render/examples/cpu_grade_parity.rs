@@ -202,9 +202,6 @@ fn main() {
         ("elmohamdy.genre-interviews", vec![]),
         ("elmohamdy.genre-social", vec![]),
         ("elmohamdy.genre-wedding", vec![]),
-        ("elmohamdy.zone-saturation", vec![]),
-        ("elmohamdy.tonal-neutralizer", vec![]),
-        ("elmohamdy.selective-color", vec![]),
         (
             "concat.adjust",
             vec![
@@ -237,6 +234,9 @@ fn main() {
         ("concat.pixelate", vec![("size", 12.0)]),
         ("concat.threshold", vec![("level", 45.0)]),
         ("concat.retro-cartoon", vec![]),
+        ("elmohamdy.zone-saturation", vec![]),
+        ("elmohamdy.tonal-neutralizer", vec![]),
+        ("elmohamdy.selective-color", vec![]),
     ];
     let mut failures = 0;
     for (id, changed) in cases {

@@ -1631,7 +1631,7 @@ fn balance(kelvin: f32, tint: f32) -> Mat {
 // not drawn here and stays refused.
 
 /// The looks drawn natively, by package id.
-const LOOKS: [&str; 55] = [
+const LOOKS: [&str; 52] = [
     "concat.autumn",
     "concat.bleach-bypass",
     "concat.bronze",
@@ -1684,9 +1684,6 @@ const LOOKS: [&str; 55] = [
     "elmohamdy.genre-interviews",
     "elmohamdy.genre-social",
     "elmohamdy.genre-wedding",
-    "elmohamdy.zone-saturation",
-    "elmohamdy.tonal-neutralizer",
-    "elmohamdy.selective-color",
 ];
 
 /// The looks that read more than their own pixel: their neighbours (a
@@ -2183,18 +2180,20 @@ fn soft_look(
         | "elmohamdy.genre-wedding" => {
             // One parametric kernel, the six presets differing only in
             // their defaults: warmth, floor, contrast about a 0.45 video
-            // pivot, then saturation on Rec. 709 luma.
+            // pivot, then saturation on Rec. 709 luma. The knobs sit in
+            // the manifest's order: amount, warmth, contrast, saturation,
+            // lift.
             let amount = (p(0) / 100.0).clamp(0.0, 1.0);
             let warmth = p(1) / 100.0 * 0.15;
-            let lift = p(2) / 100.0 * 0.20;
+            let lift = p(4) / 100.0 * 0.20;
             let mut out: Rgb = std::array::from_fn(|channel| {
                 (rgb[channel] + [warmth, warmth * 0.3, -warmth][channel]).max(0.0)
             });
             out = out.map(|channel| (channel + lift).max(0.0));
-            let k = (1.0 + p(3) / 100.0).max(0.0);
+            let k = (1.0 + p(2) / 100.0).max(0.0);
             out = out.map(|channel| ((channel - 0.45) * k + 0.45).max(0.0));
             let level = (luma(out)).max(0.0);
-            let s = (1.0 + p(4) / 100.0).max(0.0);
+            let s = (1.0 + p(3) / 100.0).max(0.0);
             out = out.map(|channel| (level + (channel - level) * s).max(0.0));
             mix(rgb, out, amount)
         }
