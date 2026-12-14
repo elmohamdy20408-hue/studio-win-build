@@ -102,21 +102,19 @@ def main():
                              'trackId': track, 'start': 0})['createdId']
     print('imported: ' + clip)
 
-    # A vertical project fills its frame with whatever it is given: covered
-    # and cut at the edges, never stretched, which is what a reel looks like.
-    # Every piece of the take gets it, since the cut left many.
+    # The frame is filled: every piece of the take covers it, cut at the
+    # edges that overhang, never stretched. On media that already matches the
+    # frame this changes nothing, so it is asked for every time rather than
+    # guessed at from the shapes.
     project_view = api.call('project.get', path=str(project)).get('project') or {}
-    video = project_view.get('video') or {}
-    width, height = float(video.get('width') or 0), float(video.get('height') or 0)
-    if height > width > 0:
-        placed = []
-        for timeline in project_view.get('timelines') or []:
-            placed.extend(timeline.get('clips') or [])
-        fills = [{'op': 'frameClip', 'clipId': piece['id'], 'framing': 'fill', 'at': 0}
-                 for piece in placed if piece.get('kind') in (None, 'video')]
-        if fills:
-            api.call('edit.apply', path=str(project), command={'op': 'batch', 'commands': fills})
-            print(f'framing: fill on {len(fills)} clip(s)')
+    placed = []
+    for timeline in project_view.get('timelines') or []:
+        placed.extend(timeline.get('clips') or [])
+    fills = [{'op': 'frameClip', 'clipId': piece['id'], 'framing': 'fill', 'at': 0}
+             for piece in placed if piece.get('kind') in (None, 'video')]
+    if fills:
+        api.call('edit.apply', path=str(project), command={'op': 'batch', 'commands': fills})
+    print(f'framing: fill on {len(fills)} clip(s)')
 
     before = seconds(ffprobe, source)
     cut = api.call('silence.cut', path=str(project), clipId=clip)
