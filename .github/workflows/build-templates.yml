@@ -64,7 +64,7 @@ jobs:
         timeout-minutes: 150
         run: |
           set -o pipefail
-          cargo build --release -p concat --target x86_64-pc-windows-msvc \
+          cargo build --release -p concat -p concat-cli --target x86_64-pc-windows-msvc \
             --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee build.log
 
       - name: Stage it with its resources
