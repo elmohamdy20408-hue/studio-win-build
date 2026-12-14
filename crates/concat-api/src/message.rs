@@ -415,8 +415,10 @@ pub struct Written {
 }
 
 /// What [`Request::SilenceCut`] cut, and what it saved.
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[derive(Clone, Debug, Serialize, Deserialize)]
+///
+/// Carries the project as the reply's `view`, which is serialised but not
+/// deserialised or debugged - the same terms [`Reply::View`] has.
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SilenceCutReport {
     /// The clip the silence was measured in.
