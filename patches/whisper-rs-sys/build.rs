@@ -217,11 +217,18 @@ fn main() {
     // instruction the moment whisper starts, which is what happened on a
     // Windows runner that built on one host and ran on another.
     config.define("GGML_NATIVE", "OFF");
-    // ... but tuned per CPU generation, and picked at run time: a build for the
-    // baseline alone ran ten times slower than the sound it was reading.
-    config.define("GGML_CPU_ALL_VARIANTS", "ON");
     if !backend_dl {
         config.define("GGML_BACKEND_DL", "OFF");
+        config.define("GGML_CPU_ALL_VARIANTS", "OFF");
+        // The baseline alone read sound ten times slower than it plays. AVX2
+        // is the generation every x86_64 this app supports has, and it is the
+        // one the baseline was missing: asked for outright, since a build
+        // cannot tune itself to a machine it has not met.
+        if cfg!(target_env = "msvc") {
+            config.cxxflag("/arch:AVX2");
+        } else {
+            config.cxxflag("-march=x86-64-v3");
+        }
     }
 
     if cfg!(target_os = "windows") {
