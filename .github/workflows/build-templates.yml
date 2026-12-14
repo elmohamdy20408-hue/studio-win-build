@@ -55,6 +55,26 @@ jobs:
           curl.exe -sSL -o ort.zip "https://github.com/microsoft/onnxruntime/releases/download/v1.28.0/onnxruntime-win-x64-1.28.0.zip"
           Expand-Archive ort.zip -DestinationPath .
 
+      - name: Vulkan SDK for whisper
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # whisper.cpp's Vulkan backend compiles its shaders at build time with
+          # glslc, which only the SDK carries, and it needs the headers to
+          # build against. The loader is staged beside the app afterwards, so a
+          # machine that has a card but no Vulkan runtime still starts.
+          $version = "1.4.363.0"
+          curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 `
+            --output vk.exe "https://sdk.lunarg.com/sdk/download/$version/windows/vulkan_sdk.exe"
+          Start-Process -Wait -FilePath .\vk.exe -ArgumentList "--accept-licenses", "--default-answer", "--confirm-command", "install"
+          $sdk = "C:\VulkanSDK\$version"
+          if (-not (Test-Path "$sdk\Bin\glslc.exe")) { throw "glslc is not in $sdk" }
+          if (-not (Test-Path "$sdk\Include\vulkan\vulkan.h")) { throw "the Vulkan headers are not in $sdk" }
+          if (-not (Test-Path "$sdk\Bin\vulkan-1.dll")) { throw "the Vulkan loader is not in $sdk" }
+          "VULKAN_SDK=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$sdk\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          & "$sdk\Bin\glslc.exe" --version
+
       - uses: Swatinem/rust-cache@v2
         with:
           key: templates
@@ -85,6 +105,12 @@ jobs:
           Copy-Item "$env:FFMPEG_DIR\bin\ffmpeg.exe" stage\
           Copy-Item "$env:FFMPEG_DIR\bin\ffprobe.exe" stage\
           Copy-Item "onnxruntime-win-x64-$env:ORT_VERSION\lib\*.dll" stage\
+          # The Vulkan loader, beside the app: whisper's Vulkan backend reaches
+          # the card through it, and a machine with no loader installed would
+          # otherwise lose the card it has. A machine with no usable card is
+          # unchanged - whisper reads the sound on its processor, which is what
+          # every Windows build did before this one.
+          Copy-Item "$env:VULKAN_SDK\Bin\vulkan-1.dll" stage\
           Get-ChildItem stage | Select-Object Name, Length | Format-Table
           Get-ChildItem stage\resources -Recurse -File | Measure-Object -Property Length -Sum |
             ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
