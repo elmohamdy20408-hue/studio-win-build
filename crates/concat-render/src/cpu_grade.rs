@@ -1631,7 +1631,7 @@ fn balance(kelvin: f32, tint: f32) -> Mat {
 // not drawn here and stays refused.
 
 /// The looks drawn natively, by package id.
-const LOOKS: [&str; 52] = [
+const LOOKS: [&str; 46] = [
     "concat.autumn",
     "concat.bleach-bypass",
     "concat.bronze",
@@ -1678,19 +1678,13 @@ const LOOKS: [&str; 52] = [
     "elmohamdy.look-shadow-crush",
     "elmohamdy.look-teal-shadows",
     "elmohamdy.look-violet-shadows",
-    "elmohamdy.genre-ads",
-    "elmohamdy.genre-bodybuilding",
-    "elmohamdy.genre-championship",
-    "elmohamdy.genre-interviews",
-    "elmohamdy.genre-social",
-    "elmohamdy.genre-wedding",
 ];
 
 /// The looks that read more than their own pixel: their neighbours (a
 /// soften, a halation, an edge) or the frame's time (grain). Each is drawn
 /// from the display library's own helpers, in the order its shader runs
 /// them.
-const SOFT_LOOKS: [&str; 16] = [
+const SOFT_LOOKS: [&str; 24] = [
     "concat.polaroid",
     "concat.dreamy",
     "concat.night",
@@ -1707,6 +1701,14 @@ const SOFT_LOOKS: [&str; 16] = [
     "concat.marquee",
     "concat.rain",
     "concat.falling-dust",
+    "elmohamdy.fx-scanlines",
+    "elmohamdy.fx-soft-focus",
+    "elmohamdy.fx-blueprint",
+    "elmohamdy.fx-anamorphic-streak",
+    "elmohamdy.fx-comic-ink",
+    "elmohamdy.fx-paper-grain",
+    "elmohamdy.fx-prism-split",
+    "elmohamdy.fx-rolling-shutter",
 ];
 
 /// The lenses drawn natively: each reads the picture somewhere other than
@@ -2287,6 +2289,103 @@ fn soft_look(
             let corrected: Rgb =
                 std::array::from_fn(|channel| (c[channel] + shift[channel]).clamp(0.0, 1.0));
             mix(corrected, c, original)
+        }
+        "elmohamdy.fx-scanlines" => {
+            let line = 0.5 + 0.5 * (uv[1] * 3.14159265 * 720.0).sin();
+            let shade = 0.86 + 0.14 * line;
+            let roll = 1.0 - 0.05 * smoothstep(0.35, 0.65, (uv[1] - 0.5).abs() * 2.0);
+            rgb.map(|channel| (channel * shade * roll).clamp(0.0, 1.0))
+        }
+        "elmohamdy.fx-soft-focus" => {
+            let tap = [
+                3.0 / picture.width as f32,
+                3.0 / picture.height as f32,
+            ];
+            let mut soft = [0.0f32; 3];
+            for y in -2..=2 {
+                for x in -2..=2 {
+                    let at = [uv[0] + x as f32 * tap[0], uv[1] + y as f32 * tap[1]];
+                    let sample = sample_at(at, picture);
+                    for channel in 0..3 {
+                        soft[channel] += sample[channel];
+                    }
+                }
+            }
+            let soft = soft.map(|value| value / 25.0);
+            let glow = screen(rgb, soft.map(|value| value * 0.55));
+            let out = mix(rgb, glow, 0.65);
+            out.map(|channel| channel.clamp(0.0, 1.0))
+        }
+        "elmohamdy.fx-blueprint" => {
+            let texel = [
+                1.0 / picture.width as f32,
+                1.0 / picture.height as f32,
+            ];
+            let level = luma(rgb);
+            let across = luma(sample_at([uv[0] + texel[0] * 2.0, uv[1]], picture));
+            let down = luma(sample_at([uv[0], uv[1] + texel[1] * 2.0], picture));
+            let edge = smoothstep(0.02, 0.14, (across - level).abs() + (down - level).abs());
+            let ground = [0.06, 0.12, 0.30];
+            let line = [0.55, 0.80, 1.0];
+            std::array::from_fn(|channel| {
+                ground[channel] + (line[channel] - ground[channel]) * edge
+            })
+        }
+        "elmohamdy.fx-anamorphic-streak" => {
+            let texel = 1.0 / picture.width as f32;
+            let hot = smoothstep(0.60, 0.95, luma(rgb));
+            let mut sum = [0.0f32; 3];
+            for i in -6..=6 {
+                let at = [uv[0] + i as f32 * texel * 6.0, uv[1]];
+                let sample = sample_at(at, picture);
+                let weight = 1.0 - (i as f32).abs() / 7.0;
+                for channel in 0..3 {
+                    sum[channel] += sample[channel] * weight;
+                }
+            }
+            let streak = [0.55f32, 0.42, 0.85];
+            std::array::from_fn(|channel| {
+                (rgb[channel] + sum[channel] / 7.0 * hot * streak[channel] * 0.9).clamp(0.0, 1.0)
+            })
+        }
+        "elmohamdy.fx-comic-ink" => {
+            let texel = [
+                1.0 / picture.width as f32,
+                1.0 / picture.height as f32,
+            ];
+            let bands: Rgb =
+                std::array::from_fn(|channel| (rgb[channel].clamp(0.0, 1.0) * 5.0).floor() / 5.0);
+            let level = luma(rgb);
+            let across = luma(sample_at([uv[0] + texel[0] * 2.0, uv[1]], picture));
+            let down = luma(sample_at([uv[0], uv[1] + texel[1] * 2.0], picture));
+            let ink = smoothstep(0.06, 0.18, (across - level).abs() + (down - level).abs());
+            bands.map(|channel| (channel * (1.0 - ink)).clamp(0.0, 1.0))
+        }
+        "elmohamdy.fx-paper-grain" => {
+            let point = [
+                (uv[0] * 1280.0).floor(),
+                (uv[1] * 720.0).floor(),
+            ];
+            let g = fract((point[0] * 12.9898 + point[1] * 78.233).sin() * 43758.5453);
+            let tooth = (g - 0.5) * 0.09;
+            let warm = [1.0f32, 0.98, 0.94];
+            std::array::from_fn(|channel| {
+                (rgb[channel] * warm[channel] + tooth).clamp(0.0, 1.0)
+            })
+        }
+        "elmohamdy.fx-prism-split" => {
+            let from_middle = [uv[0] - 0.5, uv[1] - 0.5];
+            let k = (from_middle[0] * from_middle[0] + from_middle[1] * from_middle[1]).sqrt() * 0.020;
+            let red = sample_at([uv[0] + from_middle[0] * k, uv[1] + from_middle[1] * k], picture);
+            let blue = sample_at([uv[0] - from_middle[0] * k, uv[1] - from_middle[1] * k], picture);
+            [red[0], rgb[1], blue[2]]
+        }
+        "elmohamdy.fx-rolling-shutter" => {
+            let lag = (uv[1] - 0.5) * 0.035;
+            let here = sample_at([uv[0] + lag, uv[1]], picture);
+            let smear = sample_at([uv[0] + lag * 2.0, uv[1]], picture);
+            let out = mix(here, smear, 0.35);
+            out.map(|channel| channel.clamp(0.0, 1.0))
         }
         _ => return None,
     };
