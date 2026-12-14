@@ -639,6 +639,18 @@ mod tests {
         assert_eq!(resolve(&prefs, "ctrl+plus"), Some("zoom-in"));
         assert_eq!(resolve(&prefs, "ctrl+="), Some("zoom-in"));
         assert_eq!(resolve(&prefs, "ctrl+,"), Some("settings"));
+        // The editing keys Premiere and Resolve put on the same jobs: the
+        // cut on Ctrl+K beside Ctrl+B, the trim on Shift+T, and the zoom
+        // on the bare = and - as well as the control ones.
+        assert_eq!(resolve(&prefs, "ctrl+k"), Some("split"));
+        assert_eq!(resolve(&prefs, "ctrl+b"), Some("split"));
+        assert_eq!(resolve(&prefs, "shift+t"), Some("trim"));
+        assert_eq!(resolve(&prefs, "="), Some("zoom-in"));
+        assert_eq!(resolve(&prefs, "plus"), Some("zoom-in"));
+        assert_eq!(resolve(&prefs, "-"), Some("zoom-out"));
+        assert_eq!(resolve(&prefs, "left"), Some("step-back"));
+        assert_eq!(resolve(&prefs, "right"), Some("step-forward"));
+        assert_eq!(resolve(&prefs, "ctrl+z"), Some("undo"));
         // Unmapped, so nothing takes it.
         assert_eq!(resolve(&prefs, "ctrl+h"), None);
         assert_eq!(resolve(&prefs, "shift+q"), None);
