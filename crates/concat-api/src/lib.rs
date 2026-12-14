@@ -529,7 +529,52 @@ impl Api {
         }
     }
 
-    /// [`Request::CaptionsRun`]: transcribe a clip's take and lay the words
+    
+/// A transcript as caption lines: each thing said split at the last word
+/// that fits [`CAPTION_CHARS`], and the segment's time shared between them
+/// by how much of the words each holds.
+fn caption_lines(segments: &[concat_speech::transcribe::Segment]) -> Vec<(String, f64, f64)> {
+    const CAPTION_CHARS: usize = 42;
+    let mut lines = Vec::new();
+    for segment in segments {
+        let words: Vec<&str> = segment.text.split_whitespace().collect();
+        if words.is_empty() {
+            continue;
+        }
+        let total_chars: usize = words.iter().map(|word| word.chars().count() + 1).sum();
+        let mut start_index = 0;
+        while start_index < words.len() {
+            let mut length = 0;
+            let mut end_index = start_index;
+            while end_index < words.len() {
+                let next = words[end_index].chars().count() + 1;
+                if length + next > CAPTION_CHARS && end_index > start_index {
+                    break;
+                }
+                length += next;
+                end_index += 1;
+            }
+            let said = words[start_index..end_index].join(" ");
+            let chars: usize = words[start_index..end_index]
+                .iter()
+                .map(|word| word.chars().count() + 1)
+                .sum();
+            let share = chars as f64 / total_chars.max(1) as f64;
+            let span = segment.end - segment.start;
+            let before: usize = words[..start_index]
+                .iter()
+                .map(|word| word.chars().count() + 1)
+                .sum();
+            let from = segment.start + span * (before as f64 / total_chars.max(1) as f64);
+            let to = from + span * share;
+            lines.push((said, from, to));
+            start_index = end_index;
+        }
+    }
+    lines
+}
+
+/// [`Request::CaptionsRun`]: transcribe a clip's take and lay the words
     /// on the timeline as captions, as one undo step.
     ///
     /// The take is the media behind the clip, read once, and every piece of
@@ -593,12 +638,13 @@ impl Api {
             .map(str::to_owned)
             .or_else(|| (!concat_speech::transcribe::english_only(&model)).then(|| "auto".to_owned()));
 
-        // Half a minute at a time, the way whisper reads: one long request
-        // over a take that repeats itself came back as a single line.
+        // One pass over the take. Whisper is loaded once and reads it the
+        // way it reads: a second call costs minutes of setup for every half
+        // minute of sound, which on a ten-minute lecture is most of an hour.
         let mut segments = Vec::new();
         let mut offset = file_from;
         while offset < file_to - 1e-6 {
-            let span = (file_to - offset).min(30.0);
+            let span = (file_to - offset).min(300.0);
             let request = concat_speech::transcribe::TranscribeRequest {
                 path: file.clone(),
                 audio_stream: stream,
@@ -628,16 +674,12 @@ impl Api {
         // height. A line that straddles a cut is cut with it.
         let mut commands = Vec::new();
         let mut text = Vec::new();
-        for segment in &segments {
-            let said = segment.text.trim().to_owned();
-            if said.is_empty() {
-                continue;
-            }
+        for (said, line_from, line_to) in caption_lines(&segments) {
             for (timeline_start, source_start, duration, speed) in &pieces {
                 let piece_from = *source_start;
                 let piece_to = source_start + duration * speed;
-                let from = segment.start.max(piece_from);
-                let to = segment.end.min(piece_to);
+                let from = line_from.max(piece_from);
+                let to = line_to.min(piece_to);
                 if to - from < 0.05 {
                     continue;
                 }
