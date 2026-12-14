@@ -674,7 +674,7 @@ fn caption_lines(segments: &[concat_speech::transcribe::Segment]) -> Vec<(String
         // height. A line that straddles a cut is cut with it.
         let mut commands = Vec::new();
         let mut text = Vec::new();
-        for (said, line_from, line_to) in caption_lines(&segments) {
+        for (said, line_from, line_to) in Self::caption_lines(&segments) {
             for (timeline_start, source_start, duration, speed) in &pieces {
                 let piece_from = *source_start;
                 let piece_to = source_start + duration * speed;
