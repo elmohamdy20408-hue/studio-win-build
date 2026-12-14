@@ -1,0 +1,92 @@
+name: keys-check
+# Prove the editing chords work in the window: Ctrl+K cuts, Shift+T trims at
+# the playhead, Ctrl+Z puts the trim back. Real keystrokes into the installed
+# app, with the timeline read back after each one, and a screenshot before and
+# after. A chord that is bound but does not cut fails here.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: "Run id holding the tested-windows-setup artifact (a gui-export run)"
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  keys:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: reused-setup
+
+      - name: Install the app and make a clip with sound
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $output = "$env:GITHUB_WORKSPACE\out"
+          $bundles = @(Get-ChildItem reused-setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'The installer artifact must hold exactly one setup file' }
+          $setup = Join-Path $output $bundles[0].Name
+          Copy-Item $bundles[0].FullName $setup
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          if (Test-Path $installed) { throw "Install destination is not clean" }
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
+          $app = "$installed\concat.exe"
+          if (-not (Test-Path $app)) { throw "Missing installed executable" }
+          "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
+          $clip = Join-Path $env:USERPROFILE 'keys-clip.mp4'
+          & "$installed\ffmpeg.exe" -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3" -f lavfi -i "sine=frequency=440:duration=3" -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -c:a aac -shortest -y $clip
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clip)) { throw 'Fixture clip failed' }
+          "CLIP=$clip" | Out-File -Append $env:GITHUB_ENV
+          python .github\keys_check.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+
+      - name: Seed the project through the app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "$env:STUDIO_INSTALLED\concat.exe"
+          $prep = Start-Process -FilePath $app -PassThru -RedirectStandardOutput out\prep-out.txt -RedirectStandardError out\prep-err.txt
+          try {
+            python .github\keys_check.py seed $env:CLIP 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            if ($LASTEXITCODE -ne 0) { throw 'Could not seed the project' }
+          } finally {
+            if (-not $prep.HasExited) { Stop-Process -Id $prep.Id; $prep.WaitForExit() }
+          }
+          [System.IO.File]::Delete("$env:LOCALAPPDATA\app.concat.editor\startup\running")
+
+      - name: Type the chords into the window and read the timeline back
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "$env:STUDIO_INSTALLED\concat.exe"
+          $project = "$env:USERPROFILE\keys-check\Keys Test"
+          $gui = Start-Process -FilePath $app -ArgumentList '--project', ('"'+$project+'"') -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          try {
+            Start-Sleep -Seconds 8
+            python .github\keys_check.py test "$env:GITHUB_WORKSPACE\out" 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            $code = $LASTEXITCODE
+          } finally {
+            if (-not $gui.HasExited) { Stop-Process -Id $gui.Id; $gui.WaitForExit() }
+          }
+          if ($code -ne 0) { throw "The chords did not do their jobs; see keys-check.json" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: keys-check-out
+          path: out/
+          if-no-files-found: warn
