@@ -144,7 +144,14 @@ jobs:
             [System.Windows.Forms.SendKeys]::SendWait($env:CHORD)
             Start-Sleep -Seconds 1
             Shot "01c-chord"
-            Start-Sleep -Seconds 3
+            if ($env:AFTER -ne "") {
+              # An edit of the person's own, right after the program's: it has
+              # to be in the log too, marked manual and timed from the cut.
+              [System.Windows.Forms.SendKeys]::SendWait($env:AFTER)
+              Start-Sleep -Seconds 2
+              Shot "03-after-manual"
+            }
+            Start-Sleep -Seconds 2
             Shot "01d-chord"
           }
           $n = 0
@@ -168,13 +175,6 @@ jobs:
           Start-Sleep -Seconds 2
           $cut = [double](python .github\silence_ui_check.py duration $project)
           "after the cut: $cut s"
-          if ($env:AFTER -ne "") {
-            # An edit of the person's own, after the program's: it has to be in
-            # the log too, marked manual and timed from the cut.
-            [System.Windows.Forms.SendKeys]::SendWait($env:AFTER)
-            Start-Sleep -Seconds 2
-            Shot "03-after-manual"
-          }
           python .github\silence_ui_check.py verify $before $cut
           if ($LASTEXITCODE -ne 0) { throw 'The window did not cut, or did not record it' }
 
