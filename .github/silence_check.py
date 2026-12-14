@@ -174,6 +174,26 @@ def matches(app_spans, mine, tolerance=0.35):
     return agreed
 
 
+def make_project(api, clip):
+    """A project with the take imported and laid at zero, and its clip id."""
+    LOCATION.mkdir(parents=True, exist_ok=True)
+    if PROJECT.exists():
+        import shutil
+        shutil.rmtree(PROJECT)
+    api.call('project.create', location=str(LOCATION), name=PROJECT.name,
+             video={'width': 1280, 'height': 720, 'rateNum': 30, 'rateDen': 1})
+    api.call('media.import', path=str(PROJECT), file=clip)
+    bin_items = (view(api).get('project') or {}).get('media') or []
+    if not bin_items:
+        raise RuntimeError('the take did not land in the bin')
+    media = bin_items[-1]['id']
+    track = api.call('edit.apply', path=str(PROJECT),
+                     command={'op': 'addTrack', 'bottom': True})['createdId']
+    made = api.call('edit.apply', path=str(PROJECT),
+                    command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})
+    return made['createdId']
+
+
 def export(api, output):
     if os.path.isfile(output):
         os.remove(output)
@@ -205,26 +225,20 @@ def main():
                                                    'token': secrets.token_urlsafe(32)}}), encoding='utf-8')
         return 0
 
+    if sys.argv[1] == 'prepare':
+        # A project with the take on its timeline and nothing cut: what the
+        # window is opened on when the tray's own button is what gets tested.
+        clip, ffmpeg = sys.argv[2], sys.argv[3]
+        api = Api()
+        make_project(api, clip)
+        print('prepared ' + str(PROJECT))
+        return 0
+
     clip, ffmpeg, work = sys.argv[2], sys.argv[3], sys.argv[4]
     os.makedirs(work, exist_ok=True)
     api = Api()
 
-    LOCATION.mkdir(parents=True, exist_ok=True)
-    if PROJECT.exists():
-        import shutil
-        shutil.rmtree(PROJECT)
-    api.call('project.create', location=str(LOCATION), name=PROJECT.name,
-             video={'width': 1280, 'height': 720, 'rateNum': 30, 'rateDen': 1})
-    api.call('media.import', path=str(PROJECT), file=clip)
-    bin_items = (view(api).get('project') or {}).get('media') or []
-    if not bin_items:
-        raise RuntimeError('the take did not land in the bin')
-    media = bin_items[-1]['id']
-    track = api.call('edit.apply', path=str(PROJECT),
-                     command={'op': 'addTrack', 'bottom': True})['createdId']
-    made = api.call('edit.apply', path=str(PROJECT),
-                    command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})
-    clip_id = made['createdId']
+    clip_id = make_project(api, clip)
     placed = clips(api)
     print(f'placed {len(placed)} clip(s); timeline says {sum(c["duration"] for c in placed):.3f} s')
 

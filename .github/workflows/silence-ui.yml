@@ -1,0 +1,134 @@
+name: silence-ui
+# The tray's own button, clicked by a person's click: install the build, open a
+# project with a take on it, press Cut silences, and read the answer from the
+# project the window autosaved and the edit log it wrote.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: "Run id holding the tested-windows-setup artifact (a gui-export run)"
+        required: true
+      click:
+        description: "x,y of the tray's Cut silences button in the 1024-wide window"
+        default: "317,503"
+      repeats:
+        description: "How many times the eleven-second speech is repeated"
+        default: "3"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  ui:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: reused-setup
+
+      - name: Install the app and build a short take
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $bundles = @(Get-ChildItem reused-setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'The installer artifact must hold exactly one setup file' }
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          if (Test-Path $installed) { throw "Install destination is not clean" }
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
+          "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
+          $wav = "$env:USERPROFILE\jfk.wav"
+          curl.exe -fsSL --max-time 120 -o $wav https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav
+          if ((Get-FileHash $wav -Algorithm SHA256).Hash -ne '59DFB9A4ACB36FE2A2AFFC14BACBEE2920FF435CB13CC314A08C13F66BA7860E') { throw 'the speech sample is not the one pinned' }
+          $ff = "$installed\ffmpeg.exe"
+          $repeats = [int]"${{ inputs.repeats }}"
+          $one = "$env:USERPROFILE\cycle.wav"
+          $take = "$env:USERPROFILE\take.mp4"
+          & $ff -v error -y -i $wav -f lavfi -t 9 -i "anullsrc=r=16000:cl=mono" -filter_complex "[0:a][1:a]concat=n=2:v=0:a=1[a]" -map "[a]" -c:a pcm_s16le $one
+          & $ff -v error -y -stream_loop ($repeats - 1) -i $one -f lavfi -i "color=c=black:s=1280x720:r=30:d=$($repeats * 20)" -map 1:v -map 0:a -c:v libopenh264 -b:v 3M -pix_fmt yuv420p -c:a aac -b:a 128k -shortest $take
+          if ($LASTEXITCODE -ne 0) { throw 'Could not build the take' }
+          "TAKE=$take" | Out-File -Append $env:GITHUB_ENV
+          python .github\silence_check.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+
+      - name: Lay the take on a project through the API
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python .github\silence_check.py prepare $env:TAKE "$env:STUDIO_INSTALLED\ffmpeg.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the project' }
+          Get-ChildItem "$env:USERPROFILE\silence-check\Silence Test" | Select-Object Name, Length | Format-Table
+
+      - name: Open the window, click the button, read the answer
+        shell: pwsh
+        env:
+          CLICK: ${{ inputs.click }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class W {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+          }
+          "@
+          function Shot([string]$name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:GITHUB_WORKSPACE\out\$name.png")
+            $g.Dispose(); $bmp.Dispose()
+            "shot $name"
+          }
+          $project = Join-Path $env:USERPROFILE "silence-check\Silence Test"
+          $before = [double](python .github\silence_ui_check.py duration $project)
+          "before: $before s"
+          $proc = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          while ($sw.Elapsed.TotalSeconds -lt 120) {
+            Start-Sleep -Milliseconds 700
+            $proc.Refresh()
+            if ($proc.HasExited) { throw "the window exited: $($proc.ExitCode)" }
+            if ($proc.MainWindowHandle -ne 0) { break }
+          }
+          if ($proc.MainWindowHandle -eq 0) { throw 'the window never opened' }
+          [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+          [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 8
+          Shot "01-before"
+          $p = $env:CLICK -split ","
+          [W]::SetCursorPos([int]$p[0], [int]$p[1]) | Out-Null
+          Start-Sleep -Milliseconds 300
+          [W]::mouse_event(0x02, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 100
+          [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Seconds 4
+          Shot "02-after"
+          if (-not $proc.HasExited) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
+          Start-Sleep -Seconds 2
+          python .github\silence_ui_check.py verify $before
+          if ($LASTEXITCODE -ne 0) { throw 'The tray button did not cut anything' }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silence-ui-out
+          path: |
+            out/*.png
+            out/*.json
+            out/*.txt
