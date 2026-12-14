@@ -1790,7 +1790,7 @@ fn warp(id: &str, uv: [f32; 2], params: &[f32], picture: &Picture<'_>) -> Option
         "concat.strobe" => {
             let on = if fract(picture.time * p(0)) <= 0.12 { 1.0 } else { 0.0 };
             let k = on * p(1) * 0.01;
-            mix(rgb, [1.0; 3], k)
+            mix(picture.bilinear(uv), [1.0; 3], k)
         }
         "concat.radial-blur" => {
             let k = p(0) * 0.01 * 0.12;
