@@ -337,6 +337,9 @@ impl Studio {
         // An edit ends whatever burst the view was in.
         self.end_burst();
         log::info!("edit: {}", command_name(&command));
+        // What a person changes after the automatic edit is the record the
+        // program learns taste from; see `edit_log`.
+        self.host.edit_log.record(&command);
         self.flush_commit();
         self.echo = None;
         // Anything but an inspector commit ends the coalescing window; the

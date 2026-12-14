@@ -59,6 +59,10 @@ pub struct Host {
     pub server: Option<concat_server::Server>,
     /// Which project folders are open, here or over the socket.
     pub open_projects: concat_api::OpenProjects,
+    /// Every edit this session applies, on its way to `edit-log.jsonl`, so
+    /// what a person changes after the automatic edit is data and not a
+    /// memory.
+    pub edit_log: concat_host::edit_log::EditLog,
 }
 
 impl Host {
@@ -87,6 +91,7 @@ impl Host {
             speech: Arc::new(Speech::new()),
             server: None,
             open_projects: concat_api::OpenProjects::default(),
+            edit_log: concat_host::edit_log::EditLog::open(&dirs),
         })
     }
 }
