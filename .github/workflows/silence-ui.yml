@@ -65,9 +65,18 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          python .github\silence_check.py prepare $env:TAKE "$env:STUDIO_INSTALLED\ffmpeg.exe"
-          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the project' }
+          # The API answers only while the app runs, so this lays the project
+          # down with a headless start and closes it again; the window the
+          # click is tested in is opened on that project afterwards.
+          $api = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\api-stdout.txt -RedirectStandardError out\api-stderr.txt
+          try {
+            python .github\silence_check.py prepare $env:TAKE "$env:STUDIO_INSTALLED\ffmpeg.exe"
+            if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the project' }
+          } finally {
+            if (-not $api.HasExited) { Stop-Process -Id $api.Id; $api.WaitForExit() }
+          }
           Get-ChildItem "$env:USERPROFILE\silence-check\Silence Test" | Select-Object Name, Length | Format-Table
+          python .github\silence_ui_check.py duration "$env:USERPROFILE\silence-check\Silence Test"
 
       - name: Open the window, click the button, read the answer
         shell: pwsh
