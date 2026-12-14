@@ -67,6 +67,13 @@ jobs:
           cargo build --release -p concat --target x86_64-pc-windows-msvc \
             --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee build.log
 
+      - name: Test the edit commands this build adds
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --release -p concat-project --lib silence_cut --target x86_64-pc-windows-msvc \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee silence-tests.log
+
       - name: Stage it with its resources
         shell: pwsh
         run: |
