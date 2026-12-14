@@ -119,6 +119,15 @@ jobs:
           [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
           [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
           Start-Sleep -Seconds 8
+          # A press on a window that is not active only activates it, and the
+          # press is spent doing that. The title bar takes that one, so the
+          # clip's selection survives it and the clicks below are delivered.
+          [W]::SetCursorPos(500, 8) | Out-Null
+          Start-Sleep -Milliseconds 200
+          [W]::mouse_event(0x02, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 100
+          [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 800
           Shot "01-before"
           $n = 0
           foreach ($line in ($env:CLICK_POINTS -split ";")) {
