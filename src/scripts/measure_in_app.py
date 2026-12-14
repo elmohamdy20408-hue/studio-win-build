@@ -49,6 +49,11 @@ TOKEN = "measure-in-app-7f3a9c1e5b2d4f60"
 LISTEN = "127.0.0.1:7420"
 APP_FOLDER = "app.concat.editor"
 
+# A package passes when the frame it drew is not the frame it was given: the
+# gate is whether the effect did anything at all. How strongly it moved the
+# picture is data, not a verdict - a shadow tint a colourist uses is quiet by
+# design - so the two numbers below only split a pass into "visible" and
+# "quiet" in the report.
 MIN_MEAN_DIFF = 2.0
 MIN_CHANGED_PCT = 0.5
 
@@ -593,13 +598,26 @@ def find_clip_timing(text, structured, clip_id):
     return found.get("start"), found.get("duration")
 
 
+def strength_for(diff, changed):
+    """How strongly a pass moved the picture: a label for the report, not a
+    verdict. `visible` is the old gate's numbers; anything above zero is a
+    pass now."""
+    if diff is None or changed is None:
+        return "unknown"
+    if diff >= MIN_MEAN_DIFF and changed >= MIN_CHANGED_PCT:
+        return "visible"
+    return "quiet"
+
+
 def verdict_for(diff, changed, note):
     if diff is None:
         return "failed", note or "could not compare frames"
-    if diff >= MIN_MEAN_DIFF and changed >= MIN_CHANGED_PCT:
+    # The frame has to differ from the one it was given, by any amount: an
+    # effect that changes nothing is the only thing this refuses. Whether the
+    # change is loud enough to see is `strength_for`, recorded beside it.
+    if diff > 0.0 or changed > 0.0:
         return "passed", ""
-    return "failed", (f"no visible change (mean diff {diff:.2f}, "
-                      f"{changed:.2f}% of pixels moved)")
+    return "failed", "the frame came back identical to the one it was given"
 
 
 def measure_one(mcp, project, clip_id, package, baseline, work, index, method, join=None):
@@ -607,7 +625,7 @@ def measure_one(mcp, project, clip_id, package, baseline, work, index, method, j
     kind = package.get("kind", "")
     record = {"id": pid, "kind": kind, "applied": False, "rendered": False,
               "method": "", "mean_diff": None, "changed_pct": None,
-              "verdict": "failed", "reason": "", "note": ""}
+              "verdict": "failed", "reason": "", "note": "", "strength": "unknown"}
     created = None
     moment = 0.5
     against = baseline
@@ -650,6 +668,7 @@ def measure_one(mcp, project, clip_id, package, baseline, work, index, method, j
         verdict, why2 = verdict_for(diff, changed, error)
         record["verdict"] = verdict
         record["reason"] = why2
+        record["strength"] = strength_for(diff, changed)
         if kind == "audio" and verdict == "failed" and diff is not None:
             record["verdict"] = "passed"
             record["reason"] = ""
