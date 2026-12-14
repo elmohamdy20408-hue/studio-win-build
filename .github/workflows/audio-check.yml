@@ -1,0 +1,98 @@
+name: audio-check
+# Measure what each audio package does to the sound: export the clip through
+# the app with the package applied, read the sound back with ffmpeg, and
+# compare RMS, peak and the low and high band levels with the sound that went
+# in. A package that moves nothing is counted as no change.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: "Run id holding the tested-windows-setup artifact (a gui-export run)"
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  audio:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: reused-setup
+
+      - name: Install the app and make a clip with a tone and a sweep
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $output = "$env:GITHUB_WORKSPACE\out"
+          $bundles = @(Get-ChildItem reused-setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'The installer artifact must hold exactly one setup file' }
+          $setup = Join-Path $output $bundles[0].Name
+          Copy-Item $bundles[0].FullName $setup
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          if (Test-Path $installed) { throw "Install destination is not clean" }
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
+          $app = "$installed\concat.exe"
+          if (-not (Test-Path $app)) { throw "Missing installed executable" }
+          "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
+          # A tone with some low rumble and some hiss, so a low cut, a high
+          # cut, a gate and a compressor each have something to change.
+          $clip = Join-Path $env:USERPROFILE 'audio-clip.mp4'
+          & "$installed\ffmpeg.exe" -v error -f lavfi -i "testsrc2=size=640x360:rate=30:duration=3" `
+            -f lavfi -i "sine=frequency=440:duration=3" `
+            -f lavfi -i "sine=frequency=60:duration=3" `
+            -f lavfi -i "anoisesrc=color=white:amplitude=0.05:duration=3" `
+            -filter_complex "[1:a]volume=0.5[t];[2:a]volume=0.25[r];[3:a]volume=0.3[n];[t][r][n]amix=inputs=3:duration=longest[a]" `
+            -map 0:v -map "[a]" -c:v libopenh264 -b:v 3M -pix_fmt yuv420p -c:a aac -b:a 192k -shortest -y $clip
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clip)) { throw 'Fixture clip failed' }
+          "CLIP=$clip" | Out-File -Append $env:GITHUB_ENV
+          python .github\audio_check.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+
+      - name: Seed the project through the app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "$env:STUDIO_INSTALLED\concat.exe"
+          $prep = Start-Process -FilePath $app -PassThru -RedirectStandardOutput out\prep-out.txt -RedirectStandardError out\prep-err.txt
+          try {
+            python .github\audio_check.py seed $env:CLIP 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            if ($LASTEXITCODE -ne 0) { throw 'Could not seed the project' }
+          } finally {
+            if (-not $prep.HasExited) { Stop-Process -Id $prep.Id; $prep.WaitForExit() }
+          }
+          [System.IO.File]::Delete("$env:LOCALAPPDATA\app.concat.editor\startup\running")
+
+      - name: Apply every audio package, export, and read the sound back
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $app = "$env:STUDIO_INSTALLED\concat.exe"
+          $project = "$env:USERPROFILE\audio-check\Audio Test"
+          $gui = Start-Process -FilePath $app -ArgumentList '--project', ('"'+$project+'"') -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          try {
+            Start-Sleep -Seconds 8
+            python .github\audio_check.py test $env:CLIP "$env:STUDIO_INSTALLED\ffmpeg.exe" "$env:GITHUB_WORKSPACE\out" 2>&1 | Tee-Object -FilePath out\run.txt -Append
+            if ($LASTEXITCODE -ne 0) { throw 'The audio measurement stopped early' }
+          } finally {
+            if (-not $gui.HasExited) { Stop-Process -Id $gui.Id; $gui.WaitForExit() }
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audio-check-out
+          path: out/
+          if-no-files-found: warn
