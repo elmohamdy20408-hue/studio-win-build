@@ -15,11 +15,25 @@ LOG = Path(os.environ['APPDATA']) / 'app.concat.editor' / 'edit-log.jsonl'
 
 
 def timeline_seconds(folder):
+    """How long the project runs: the latest end any clip on it has."""
     data = json.loads((Path(folder) / 'concat.json').read_text(encoding='utf-8'))
     longest = 0.0
-    for timeline in data.get('timelines') or []:
-        for clip in timeline.get('clips') or []:
-            longest = max(longest, float(clip.get('start', 0.0)) + float(clip.get('duration', 0.0)))
+
+    def walk(node):
+        nonlocal longest
+        if isinstance(node, dict):
+            if 'duration' in node and ('start' in node or 'clipId' in node or 'mediaId' in node):
+                try:
+                    longest = max(longest, float(node.get('start', 0.0)) + float(node['duration']))
+                except (TypeError, ValueError):
+                    pass
+            for item in node.values():
+                walk(item)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(data)
     return round(longest, 3)
 
 

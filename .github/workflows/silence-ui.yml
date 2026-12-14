@@ -10,7 +10,7 @@ on:
         required: true
       click:
         description: "x,y of the tray's Cut silences button in the 1024-wide window"
-        default: "317,503"
+        default: "350,503"
       repeats:
         description: "How many times the eleven-second speech is repeated"
         default: "3"

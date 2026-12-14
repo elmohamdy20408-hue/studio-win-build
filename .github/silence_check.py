@@ -191,6 +191,9 @@ def make_project(api, clip):
                      command={'op': 'addTrack', 'bottom': True})['createdId']
     made = api.call('edit.apply', path=str(PROJECT),
                     command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})
+    # Written to disk: the window opens the folder, not this session, so a
+    # project left only in memory is an empty window.
+    api.call('project.save', path=str(PROJECT))
     return made['createdId']
 
 
