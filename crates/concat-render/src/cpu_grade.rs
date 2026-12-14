@@ -720,6 +720,9 @@ type Curve = [[f32; 4]; 8];
 
 struct Grade {
     op: Operation,
+    /// Every scalar the pass carries, by the slot its shader's `Params`
+    /// declares it in.
+    params: Vec<f32>,
     /// How much of the result to keep over the picture as it came, `0..=1`:
     /// a filter's strength, one for an effect.
     strength: f32,
@@ -752,13 +755,13 @@ enum Operation {
     },
     /// One of the bundled looks, drawn from its own shader's helpers, with
     /// its knobs in the manifest's order.
-    Look(&'static str, [f32; 4]),
+    Look(&'static str),
     /// One of the bundled looks that reads its neighbours as well as its
     /// own pixel, drawn from the display library's `soften`.
-    SoftLook(&'static str, [f32; 4]),
+    SoftLook(&'static str),
     /// A lens: a package that reads the picture somewhere other than under
     /// its own pixel, in light.
-    Warp(&'static str, [f32; 4]),
+    Warp(&'static str),
     Aberration(f32),
     Halftone(f32),
     Vignette(f32),
@@ -890,42 +893,22 @@ impl Grade {
                     "concat.posterize" => Operation::Posterize(scalar(pass, 0)),
                     "concat.threshold" => Operation::Threshold(scalar(pass, 0)),
                     other => match WARPS.iter().copied().find(|warp| *warp == other) {
-                        Some(warp) => Operation::Warp(
-                            warp,
-                            [
-                                scalar(pass, 0),
-                                scalar(pass, 1),
-                                scalar(pass, 2),
-                                scalar(pass, 3),
-                            ],
-                        ),
+                        Some(warp) => Operation::Warp(warp),
                         None => match SOFT_LOOKS.iter().copied().find(|look| *look == other) {
-                            Some(look) => Operation::SoftLook(
-                                look,
-                                [
-                                    scalar(pass, 0),
-                                    scalar(pass, 1),
-                                    scalar(pass, 2),
-                                    scalar(pass, 3),
-                                ],
-                            ),
+                            Some(look) => Operation::SoftLook(look),
                             None => match LOOKS.iter().copied().find(|look| *look == other) {
-                                Some(look) => Operation::Look(
-                                    look,
-                                    [
-                                        scalar(pass, 0),
-                                        scalar(pass, 1),
-                                        scalar(pass, 2),
-                                        scalar(pass, 3),
-                                    ],
-                                ),
+                                Some(look) => Operation::Look(look),
                                 None => return None,
                             },
                         },
                     },
                 };
+                let params = (0..pass.params.len() / 4)
+                    .map(|slot| scalar(pass, slot))
+                    .collect();
                 Some(Grade {
                     op,
+                    params,
                     strength: pass.intensity,
                 })
             }
@@ -1016,21 +999,26 @@ impl Grade {
                     rgb[2] + light * 0.75,
                 ]
             }
-            Operation::Look(id, params) => {
+            Operation::Look(id) => {
                 // These looks are drawn in the display encoding, by eye on
                 // an SDR display: the shader's own `sample` hands the
                 // picture over already encoded, and its answer goes back
-                // into light before it is mixed. See the display-space
-                // fragment in crates/concat-effects/src/shader.rs.
-                let encoded = look(id, to_display(rgb), uv, params).unwrap_or(rgb);
-                return from_display(encoded);
+                // into light before it is mixed there. See the
+                // display-space fragment in crates/concat-effects/src/shader.rs.
+                let encoded =
+                    look(id, to_display(rgb), uv, &self.params).unwrap_or_else(|| to_display(rgb));
+                let light = from_display(encoded);
+                return std::array::from_fn(|channel| {
+                    let mixed = rgb[channel] + (light[channel] - rgb[channel]) * self.strength;
+                    mixed.clamp(-65504.0, 65504.0)
+                });
             }
-            Operation::SoftLook(id, params) => {
+            Operation::SoftLook(id) => {
                 // Drawn in the display encoding like a look, but read
                 // around its own pixel too; its answer goes back into light
                 // and is mixed over the picture there, as the display-space
                 // fragment does.
-                let encoded = soft_look(id, to_display(rgb), uv, params, picture)
+                let encoded = soft_look(id, to_display(rgb), uv, &self.params, picture)
                     .unwrap_or_else(|| to_display(rgb));
                 let light = from_display(encoded);
                 return std::array::from_fn(|channel| {
@@ -1038,7 +1026,7 @@ impl Grade {
                     mixed.clamp(-65504.0, 65504.0)
                 });
             }
-            Operation::Warp(id, params) => warp(id, uv, params, picture).unwrap_or(rgb),
+            Operation::Warp(id) => warp(id, uv, &self.params, picture).unwrap_or(rgb),
             Operation::Halftone(size) => {
                 // Drawn in the display encoding: dots whose area goes as the
                 // darkness of the cell they sit in.
@@ -1643,7 +1631,7 @@ fn balance(kelvin: f32, tint: f32) -> Mat {
 // not drawn here and stays refused.
 
 /// The looks drawn natively, by package id.
-const LOOKS: [&str; 46] = [
+const LOOKS: [&str; 55] = [
     "concat.autumn",
     "concat.bleach-bypass",
     "concat.bronze",
@@ -1690,6 +1678,15 @@ const LOOKS: [&str; 46] = [
     "elmohamdy.look-shadow-crush",
     "elmohamdy.look-teal-shadows",
     "elmohamdy.look-violet-shadows",
+    "elmohamdy.genre-ads",
+    "elmohamdy.genre-bodybuilding",
+    "elmohamdy.genre-championship",
+    "elmohamdy.genre-interviews",
+    "elmohamdy.genre-social",
+    "elmohamdy.genre-wedding",
+    "elmohamdy.zone-saturation",
+    "elmohamdy.tonal-neutralizer",
+    "elmohamdy.selective-color",
 ];
 
 /// The looks that read more than their own pixel: their neighbours (a
@@ -2178,6 +2175,120 @@ fn soft_look(
                 out[channel] + lift[channel] * glow.min(1.0) * dust * 0.8
             })
         }
+        "elmohamdy.genre-ads"
+        | "elmohamdy.genre-bodybuilding"
+        | "elmohamdy.genre-championship"
+        | "elmohamdy.genre-interviews"
+        | "elmohamdy.genre-social"
+        | "elmohamdy.genre-wedding" => {
+            // One parametric kernel, the six presets differing only in
+            // their defaults: warmth, floor, contrast about a 0.45 video
+            // pivot, then saturation on Rec. 709 luma.
+            let amount = (p(0) / 100.0).clamp(0.0, 1.0);
+            let warmth = p(1) / 100.0 * 0.15;
+            let lift = p(2) / 100.0 * 0.20;
+            let mut out: Rgb = std::array::from_fn(|channel| {
+                (rgb[channel] + [warmth, warmth * 0.3, -warmth][channel]).max(0.0)
+            });
+            out = out.map(|channel| (channel + lift).max(0.0));
+            let k = (1.0 + p(3) / 100.0).max(0.0);
+            out = out.map(|channel| ((channel - 0.45) * k + 0.45).max(0.0));
+            let level = (luma(out)).max(0.0);
+            let s = (1.0 + p(4) / 100.0).max(0.0);
+            out = out.map(|channel| (level + (channel - level) * s).max(0.0));
+            mix(rgb, out, amount)
+        }
+        "elmohamdy.zone-saturation" => {
+            let level = luma(rgb).clamp(0.0, 1.0);
+            let shadow = (1.0 - level * 2.0).clamp(0.0, 1.0);
+            let high = (level * 2.0 - 1.0).clamp(0.0, 1.0);
+            let middle = (1.0 - (level - 0.5).abs() * 2.0).clamp(0.0, 1.0);
+            let total = (shadow + middle + high).max(1e-5);
+            let gain = 1.0
+                + (shadow / total * p(0) + middle / total * p(1) + high / total * p(2)) / 100.0;
+            rgb.map(|channel| (level + (channel - level) * gain.max(0.0)).clamp(0.0, 1.0))
+        }
+        "elmohamdy.tonal-neutralizer" => {
+            let original = bounded(p(10)).max(0.0);
+            let c = rgb.map(|channel| channel.clamp(0.0, 1.0));
+            let level = luma(c);
+            let shadow = (1.0 - 2.0 * level).max(0.0);
+            let highlight = (2.0 * level - 1.0).max(0.0);
+            let middle = 1.0 - shadow - highlight;
+            let low = [bounded(p(0)), bounded(p(1)), bounded(p(2))];
+            let mid = [bounded(p(3)), bounded(p(4)), bounded(p(5))];
+            let high = [bounded(p(6)), bounded(p(7)), bounded(p(8))];
+            let shift: Rgb = std::array::from_fn(|channel| {
+                0.25 * (shadow * low[channel] + middle * mid[channel] + highlight * high[channel])
+            });
+            let amount = bounded(p(9)).max(0.0);
+            let pin = if amount > 0.0 {
+                (4.0 * level * (1.0 - level) / amount.max(0.01)).min(1.0)
+            } else {
+                1.0
+            };
+            let corrected: Rgb = std::array::from_fn(|channel| {
+                (c[channel] + shift[channel] * pin).clamp(0.0, 1.0)
+            });
+            mix(corrected, c, original)
+        }
+        "elmohamdy.selective-color" => {
+            let original = knob(p(36)).max(0.0);
+            let c = rgb.map(|channel| channel.clamp(0.0, 1.0));
+            let high = c[0].max(c[1]).max(c[2]);
+            let low = c[0].min(c[1]).min(c[2]);
+            let chroma = high - low;
+            let lightness = (high + low) * 0.5;
+            let mut hue = 0.0;
+            let mut saturation = 0.0;
+            if chroma > 0.000001 {
+                saturation = chroma / (1.0 - (2.0 * lightness - 1.0).abs()).max(0.000001);
+                let sixth = if high == c[0] {
+                    (c[1] - c[2]) / chroma
+                } else if high == c[1] {
+                    2.0 + (c[2] - c[0]) / chroma
+                } else {
+                    4.0 + (c[0] - c[1]) / chroma
+                };
+                hue = fract(sixth / 6.0) * 360.0;
+            }
+            let band = |slot: usize| {
+                let d = [
+                    -knob(p(slot)) * 0.25 - knob(p(slot + 3)) * 0.1,
+                    -knob(p(slot + 1)) * 0.25 - knob(p(slot + 3)) * 0.1,
+                    -knob(p(slot + 2)) * 0.25 - knob(p(slot + 3)) * 0.1,
+                ];
+                d
+            };
+            let weight = |centre: f32| {
+                let raw = (hue - centre).abs();
+                let distance = raw.min(360.0 - raw);
+                (1.0 - distance / 60.0).max(0.0) * saturation
+            };
+            let mut shift = [0.0f32; 3];
+            for (band_index, centre) in [0.0f32, 60.0, 120.0, 180.0, 240.0, 300.0]
+                .into_iter()
+                .enumerate()
+            {
+                let d = band(band_index * 4);
+                let w = weight(centre);
+                for channel in 0..3 {
+                    shift[channel] += d[channel] * w;
+                }
+            }
+            let white = (2.0 * lightness - 1.0).max(0.0);
+            let neutral = (1.0 - (2.0 * lightness - 1.0).abs() * 2.0).max(0.0);
+            let black = (1.0 - 2.0 * lightness).max(0.0);
+            for (slot, w) in [(24, white), (28, neutral), (32, black)] {
+                let d = band(slot);
+                for channel in 0..3 {
+                    shift[channel] += d[channel] * w;
+                }
+            }
+            let corrected: Rgb =
+                std::array::from_fn(|channel| (c[channel] + shift[channel]).clamp(0.0, 1.0));
+            mix(corrected, c, original)
+        }
         _ => return None,
     };
     Some(out)
@@ -2186,6 +2297,23 @@ fn soft_look(
 /// `a` mixed toward `b` by `amount`, channel by channel.
 fn mix(a: Rgb, b: Rgb, amount: f32) -> Rgb {
     std::array::from_fn(|channel| a[channel] + (b[channel] - a[channel]) * amount)
+}
+
+/// The range panels' `knob`: a control in `-100..100` as `-1..1`, and a
+/// control that is not a number at all taken as no change.
+fn knob(v: f32) -> f32 {
+    if !v.is_finite() {
+        return 0.0;
+    }
+    v.clamp(-100.0, 100.0) / 100.0
+}
+
+/// The tonal neutralizer's `bounded`: the same, held to `-1..1`.
+fn bounded(v: f32) -> f32 {
+    if !v.is_finite() {
+        return 0.0;
+    }
+    v.clamp(-100.0, 100.0) / 100.0
 }
 
 /// The drop looks' `soft_knee`: anything above `start` folded into the room

@@ -196,6 +196,15 @@ fn main() {
         ("elmohamdy.look-shadow-crush", vec![]),
         ("elmohamdy.look-teal-shadows", vec![]),
         ("elmohamdy.look-violet-shadows", vec![]),
+        ("elmohamdy.genre-ads", vec![]),
+        ("elmohamdy.genre-bodybuilding", vec![]),
+        ("elmohamdy.genre-championship", vec![]),
+        ("elmohamdy.genre-interviews", vec![]),
+        ("elmohamdy.genre-social", vec![]),
+        ("elmohamdy.genre-wedding", vec![]),
+        ("elmohamdy.zone-saturation", vec![]),
+        ("elmohamdy.tonal-neutralizer", vec![]),
+        ("elmohamdy.selective-color", vec![]),
         (
             "concat.adjust",
             vec![
