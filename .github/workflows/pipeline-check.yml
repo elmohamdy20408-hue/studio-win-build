@@ -1,0 +1,108 @@
+name: pipeline-check
+# One raw file in, one finished film out: import, cut silences, colour,
+# captions, export - every step the app's own, asked through its API - and the
+# numbers read back from the files.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: "Run id holding the tested-windows-setup artifact (a gui-export run)"
+        required: true
+      seconds:
+        description: "How long the sample is built to be"
+        default: "90"
+      look:
+        description: "The colour look's package id"
+        default: "concat.teal-orange"
+      model:
+        description: "The whisper model id"
+        default: "large-v3-turbo-q5_0"
+      language:
+        description: "The language to hear, by whisper's code"
+        default: "en"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: reused-setup
+
+      - name: Install the app and build a raw sample
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $bundles = @(Get-ChildItem reused-setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'The installer artifact must hold exactly one setup file' }
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          if (Test-Path $installed) { throw "Install destination is not clean" }
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
+          "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
+          # Real footage, and real speech with real silence after it: the raw
+          # file a person would hand the program.
+          $zip = "$env:USERPROFILE\bunny.zip"
+          curl.exe -fsSL --max-time 300 --retry 1 -o $zip https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4.zip
+          Expand-Archive -Path $zip -DestinationPath "$env:USERPROFILE\bunny" -Force
+          $footage = (Get-ChildItem "$env:USERPROFILE\bunny" -Recurse -Filter *.mp4 | Select-Object -First 1).FullName
+          '(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org. CC BY 3.0: https://creativecommons.org/licenses/by/3.0/' | Set-Content out\footage-attribution.txt
+          $wav = "$env:USERPROFILE\jfk.wav"
+          curl.exe -fsSL --max-time 120 -o $wav https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav
+          if ((Get-FileHash $wav -Algorithm SHA256).Hash -ne '59DFB9A4ACB36FE2A2AFFC14BACBEE2920FF435CB13CC314A08C13F66BA7860E') { throw 'the speech sample is not the one pinned' }
+          $ff = "$installed\ffmpeg.exe"
+          $seconds = [int]"${{ inputs.seconds }}"
+          $cycle = "$env:USERPROFILE\cycle.wav"
+          & $ff -v error -y -i $wav -f lavfi -t 9 -i "anullsrc=r=16000:cl=mono" -filter_complex "[0:a][1:a]concat=n=2:v=0:a=1[a]" -map "[a]" -c:a pcm_s16le $cycle
+          $loops = [math]::Ceiling($seconds / 20.0)
+          $raw = "$env:USERPROFILE\raw.mp4"
+          & $ff -v error -y -stream_loop ($loops - 1) -i $cycle -stream_loop -1 -i $footage -map 1:v -map 0:a -c:v libopenh264 -b:v 3M -pix_fmt yuv420p -c:a aac -b:a 128k -t $seconds -shortest $raw
+          if ($LASTEXITCODE -ne 0) { throw 'Could not build the sample' }
+          "RAW=$raw" | Out-File -Append $env:GITHUB_ENV
+          & $installed\ffprobe.exe -v error -show_entries format=duration -of default=nw=1:nk=1 $raw
+
+      - name: Run the whole path
+        shell: pwsh
+        env:
+          LOOK: ${{ inputs.look }}
+          MODEL: ${{ inputs.model }}
+          LANGUAGE: ${{ inputs.language }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $work = "$env:USERPROFILE\pipeline\work"
+          New-Item -ItemType Directory -Force $work | Out-Null
+          python .github\pipeline_run.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          try {
+            python .github\pipeline_run.py run $env:RAW "$env:USERPROFILE\pipeline" "$env:USERPROFILE\pipeline\film.mp4" $env:STUDIO_INSTALLED $work $env:LOOK $env:MODEL $env:LANGUAGE
+            if ($LASTEXITCODE -ne 0) { throw 'The pipeline stopped early' }
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+          }
+          if (Test-Path "$env:USERPROFILE\pipeline\film.mp4") {
+            Copy-Item "$env:USERPROFILE\pipeline\film.mp4" out\film.mp4
+            & $env:STUDIO_INSTALLED\ffprobe.exe -v error -show_entries format=duration:stream=codec_type,codec_name,width,height -of json "$env:USERPROFILE\pipeline\film.mp4" | Tee-Object out\film-probe.json
+          }
+          Copy-Item "$env:USERPROFILE\AppData\Local\app.concat.editor\edit-log.jsonl" out\edit-log.jsonl -ErrorAction SilentlyContinue
+          Copy-Item "$env:USERPROFILE\pipeline\work\pipeline.json" out\pipeline.json -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pipeline-out
+          path: |
+            out/*
