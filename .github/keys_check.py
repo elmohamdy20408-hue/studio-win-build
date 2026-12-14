@@ -91,18 +91,20 @@ Start-Sleep -Milliseconds 400
 Start-Sleep -Milliseconds 600''')
 
 
+def view(api):
+    """The open project as the app reports it."""
+    return api.call('project.get', path=str(PROJECT))
+
+
 def timeline(api):
-    """The project's clips, as the app itself reports them."""
-    raw = api.call('timeline.read', path=str(PROJECT))
-    clips = raw.get('clips') if isinstance(raw, dict) else None
-    if clips is None and isinstance(raw, dict):
-        for value in raw.values():
-            if isinstance(value, list) and value and isinstance(value[0], dict):
-                clips = value
-                break
-    clips = clips or []
+    """The active timeline's clips, as the app itself reports them."""
+    raw = view(api)
+    project = raw.get('project') or {}
+    timelines = project.get('timelines') or []
+    active = project.get('activeTimelineId')
+    chosen = next((t for t in timelines if t.get('id') == active), timelines[0] if timelines else {})
     out = []
-    for clip in clips:
+    for clip in chosen.get('clips') or []:
         out.append({
             'id': clip.get('id'),
             'track': clip.get('trackId'),
@@ -121,15 +123,22 @@ def seed(clip):
         import shutil
         shutil.rmtree(PROJECT)
     api.call('project.create', location=str(LOCATION), name=PROJECT.name)
-    media = api.call('media.import', path=str(PROJECT), file=clip)['createdId']
+    api.call('media.import', path=str(PROJECT), file=clip)
+    bin_items = (view(api).get('project') or {}).get('media') or []
+    if not bin_items:
+        raise RuntimeError('the clip did not land in the bin')
+    media = bin_items[-1]['id']
     track = api.call('edit.apply', path=str(PROJECT),
                      command={'op': 'addTrack', 'bottom': True})['createdId']
     api.call('edit.apply', path=str(PROJECT),
              command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})
     api.call('project.setVideo', path=str(PROJECT),
              video={'width': 1920, 'height': 1080, 'rateNum': 30, 'rateDen': 1})
+    seeded = timeline(api)
+    if len(seeded) != 1:
+        raise RuntimeError(f'expected one clip after seeding, found {len(seeded)}')
     api.call('project.close', path=str(PROJECT), save=True)
-    print(f'seeded {PROJECT}')
+    print(f'seeded {PROJECT} with {len(seeded)} clip of {seeded[0]["duration"]}s')
 
 
 def test(out):
