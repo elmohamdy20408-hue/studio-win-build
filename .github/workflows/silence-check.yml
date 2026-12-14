@@ -50,13 +50,21 @@ jobs:
           curl.exe -fsSL --max-time 120 -o $wav https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav
           if ((Get-FileHash $wav -Algorithm SHA256).Hash -ne '59DFB9A4ACB36FE2A2AFFC14BACBEE2920FF435CB13CC314A08C13F66BA7860E') { throw 'the speech sample is not the one pinned' }
           $ff = "$installed\ffmpeg.exe"
-          # The take: the speech, then eight seconds of silence, repeated. The
-          # inserted silence is 8 s a repeat, which is the number the cut has
-          # to find before it finds anything of its own.
+          # The take: the speech, then nine seconds of true silence, repeated.
+          # One repeat is a twenty-second cycle, so thirty of them are exactly
+          # ten minutes, of which four and a half are silence that was put there
+          # on purpose and has to come back out.
           $repeats = [int]"${{ inputs.repeats }}"
+          $cycle = $repeats * 20
           $take = "$env:USERPROFILE\take.mp4"
-          & $ff -v error -y -stream_loop ($repeats - 1) -i $wav -f lavfi -i "color=c=black:s=1280x720:r=30:d=$($repeats * 19)" -filter_complex "[0:a]apad=pad_dur=8,atrim=0:$($repeats * 19)[a]" -map 1:v -map "[a]" -c:v libopenh264 -b:v 3M -pix_fmt yuv420p -c:a aac -b:a 128k -shortest $take
+          $one = "$env:USERPROFILE\cycle.wav"
+          & $ff -v error -y -i $wav -f lavfi -t 9 -i "anullsrc=r=16000:cl=mono" -filter_complex "[0:a][1:a]concat=n=2:v=0:a=1[a]" -map "[a]" -c:a pcm_s16le $one
+          if ($LASTEXITCODE -ne 0) { throw 'Could not build one cycle' }
+          & $ff -v error -y -stream_loop ($repeats - 1) -i $one -f lavfi -i "color=c=black:s=1280x720:r=30:d=$cycle" -map 1:v -map 0:a -c:v libopenh264 -b:v 3M -pix_fmt yuv420p -c:a aac -b:a 128k -shortest $take
           if ($LASTEXITCODE -ne 0) { throw 'Could not build the take' }
+          $takeSeconds = [double](& $ff -hide_banner -i $take 2>&1 | Select-String -Pattern 'Duration: (\d+):(\d+):([0-9.]+)' | ForEach-Object { [int]$_.Matches[0].Groups[1].Value * 3600 + [int]$_.Matches[0].Groups[2].Value * 60 + [double]$_.Matches[0].Groups[3].Value })
+          "take is $takeSeconds s" | Tee-Object -FilePath out\take.txt
+          if ([math]::Abs($takeSeconds - $cycle) -gt 2) { throw "the take is $takeSeconds s, not the $cycle s it was built to be" }
           "TAKE=$take" | Out-File -Append $env:GITHUB_ENV
           python .github\silence_check.py enable
           if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }

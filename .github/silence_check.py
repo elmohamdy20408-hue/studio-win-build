@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
 """Cut the silence out of a ten-minute take and check the arithmetic.
 
-The app measures the silence and cuts it in one undo step; this asks it to do
-that through its own API and then checks the answer from the files: how long
-the take was, how long the exported film is, and how much of the difference
-was silence rather than speech. The silence in both files is measured here
-with ffmpeg's own detector, so the program's number is checked by something
-that shares no code with it.
+The take is the same eleven seconds of real speech thirty times over, with nine
+seconds of true silence after each repeat: ten minutes exactly, of which four
+and a half are silence the app is supposed to find. The app measures that
+silence through its own API and cuts it in one undo step; this checks the answer
+from the files afterwards - how long the take was, how long the exported film
+is, how much of the inserted silence went, how much of the speech survived, and
+whether the exported film matches what the app said it had made.
+
+The audio is read here as raw samples and measured window by window, so the
+program's number is checked by arithmetic that shares no code with it.
 """
 import json
+import math
 import os
 import re
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -25,6 +31,13 @@ PROJECT = LOCATION / 'Silence Test'
 THRESHOLD_DB = -35.0
 MIN_SILENCE = 0.5
 PADDING = 0.1
+
+RATE = 16000
+WINDOW_SECONDS = 0.02
+SPEECH_SECONDS = 11.0
+SILENCE_SECONDS = 9.0
+REPEATS = 30
+CYCLE = SPEECH_SECONDS + SILENCE_SECONDS
 
 
 def connect():
@@ -83,16 +96,82 @@ def duration_of(ffmpeg, path):
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
-def silence_seconds(ffmpeg, path):
-    """How many seconds of the file's sound stay under the threshold."""
-    done = subprocess.run(
-        [ffmpeg, '-hide_banner', '-nostats', '-i', str(path), '-vn',
-         '-af', f'silencedetect=noise={THRESHOLD_DB}dB:d={MIN_SILENCE}', '-f', 'null', '-'],
-        capture_output=True, text=True)
-    total = 0.0
-    for match in re.finditer(r'silence_duration:\s*([0-9.]+)', done.stderr or ''):
-        total += float(match.group(1))
-    return round(total, 3)
+def profile(ffmpeg, path):
+    """The file's sound as one dBFS number per twenty milliseconds."""
+    done = subprocess.run([ffmpeg, '-v', 'error', '-i', str(path), '-vn',
+                           '-ac', '1', '-ar', str(RATE), '-f', 'f32le', '-'],
+                          capture_output=True)
+    if done.returncode != 0:
+        raise RuntimeError(f'could not decode {path}: {done.stderr[:200]!r}')
+    raw = done.stdout
+    window = int(round(RATE * WINDOW_SECONDS))
+    count = len(raw) // (4 * window)
+    levels = []
+    for index in range(count):
+        chunk = raw[index * 4 * window:(index + 1) * 4 * window]
+        values = struct.unpack('<%df' % window, chunk)
+        power = sum(v * v for v in values) / window
+        levels.append(10.0 * math.log10(power) if power > 0.0 else float('-inf'))
+    return levels
+
+
+def spans_from(levels):
+    """The stretches this file calls silence, by the same rule the app states."""
+    spans = []
+    run = None
+    for index, level in enumerate(levels):
+        start = index * WINDOW_SECONDS
+        end = start + WINDOW_SECONDS
+        quiet = level < THRESHOLD_DB
+        if quiet and run is None:
+            run = [start, end]
+        elif quiet:
+            run[1] = end
+        elif run is not None:
+            spans.append(run)
+            run = None
+    if run is not None:
+        spans.append(run)
+    cut = []
+    for start, end in spans:
+        if end - start < MIN_SILENCE:
+            continue
+        start, end = start + PADDING, end - PADDING
+        if end - start >= 0.05:
+            cut.append([round(start, 3), round(end, 3)])
+    return cut
+
+
+def loud_seconds(levels):
+    """Seconds whose twenty-millisecond window carries sound above the threshold."""
+    return round(sum(1 for level in levels if level >= THRESHOLD_DB) * WINDOW_SECONDS, 3)
+
+
+def inserted_blocks(seconds):
+    """The nine seconds of true silence after each repeat, in the take's seconds."""
+    blocks = []
+    for repeat in range(REPEATS):
+        start = repeat * CYCLE + SPEECH_SECONDS
+        end = start + SILENCE_SECONDS
+        if end <= seconds:
+            blocks.append((start, end))
+    return blocks
+
+
+def overlap(span, block):
+    start = max(span[0], block[0])
+    end = min(span[1], block[1])
+    return max(0.0, end - start)
+
+
+def matches(app_spans, mine, tolerance=0.35):
+    """How many of the app's spans an independently found span agrees with."""
+    agreed = 0
+    for span in app_spans:
+        middle = (span['start'] + span['end']) / 2.0
+        if any(other[0] - tolerance <= middle <= other[1] + tolerance for other in mine):
+            agreed += 1
+    return agreed
 
 
 def export(api, output):
@@ -161,32 +240,43 @@ def main():
 
     take = duration_of(ffmpeg, clip)
     film = duration_of(ffmpeg, output)
-    take_silence = silence_seconds(ffmpeg, clip)
-    film_silence = silence_seconds(ffmpeg, output)
-    take_speech = round(take - take_silence, 3)
-    film_speech = round(film - film_silence, 3)
-    speech_kept = round(100.0 * film_speech / take_speech, 2) if take_speech else 0.0
+    take_levels = profile(ffmpeg, clip)
+    film_levels = profile(ffmpeg, output)
+    mine = spans_from(take_levels)
+    blocks = inserted_blocks(take)
+
+    app_spans = [[span['start'], span['end']] for span in report['spans']]
+    inserted_gone = round(sum(overlap(span, block) for span in app_spans for block in blocks), 3)
+    inserted_total = round(sum(end - start for start, end in blocks), 3)
+    speech_gone = round(sum(span[1] - span[0] for span in app_spans) - inserted_gone, 3)
+
+    take_loud = loud_seconds(take_levels)
+    film_loud = loud_seconds(film_levels)
     result = {
-        'take': {'file': str(clip), 'seconds': round(take, 3),
-                 'silence_seconds': take_silence, 'speech_seconds': take_speech},
-        'film': {'file': output, 'seconds': round(film, 3),
-                 'silence_seconds': film_silence, 'speech_seconds': film_speech},
+        'take': {'file': str(clip), 'seconds': round(take, 3), 'minutes': round(take / 60.0, 3),
+                 'loud_seconds': take_loud, 'inserted_silence_seconds': inserted_total},
+        'film': {'file': output, 'seconds': round(film, 3), 'minutes': round(film / 60.0, 3),
+                 'loud_seconds': film_loud},
         'cut': {'count': report['count'], 'removed_seconds': report['removedSeconds'],
-                'duration_before': report['durationBefore'],
-                'duration_after': report['durationAfter'],
+                'duration_before': report['durationBefore'], 'duration_after': report['durationAfter'],
                 'threshold_db': report['thresholdDb'], 'min_silence': report['minSilence'],
-                'padding': report['padding'], 'spans': report['spans']},
+                'padding': report['padding'],
+                'inserted_silence_removed': inserted_gone,
+                'speech_pauses_removed': speech_gone},
+        'independent': {'spans_found': len(mine), 'spans_agreed': matches(report['spans'], mine),
+                        'silence_seconds': round(sum(end - start for start, end in mine), 3)},
         'saved_seconds': round(take - film, 3),
         'saved_minutes': round((take - film) / 60.0, 3),
         'take_minutes': round(take / 60.0, 3),
         'film_minutes': round(film / 60.0, 3),
-        'speech_kept_percent': speech_kept,
+        'speech_kept_percent': round(100.0 * film_loud / take_loud, 2) if take_loud else 0.0,
+        'inserted_silence_removed_percent': round(100.0 * inserted_gone / inserted_total, 2) if inserted_total else 0.0,
         'export_matches_report': abs(film - report['durationAfter']) < 0.5,
     }
     (Path(work) / 'silence-check.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
     print(json.dumps({k: result[k] for k in
-                      ('take_minutes', 'film_minutes', 'saved_minutes',
-                       'speech_kept_percent', 'export_matches_report')}, indent=1))
+                      ('take_minutes', 'film_minutes', 'saved_minutes', 'speech_kept_percent',
+                       'inserted_silence_removed_percent', 'export_matches_report')}, indent=1))
     return 0
 
 
