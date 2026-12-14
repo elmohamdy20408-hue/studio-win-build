@@ -580,19 +580,40 @@ impl Api {
                 .download_model(&dirs, &model, |_progress| {})
                 .map_err(ApiError::failed)?;
         }
-        let request = concat_speech::transcribe::TranscribeRequest {
-            path: file.clone(),
-            audio_stream: stream,
-            source_start,
-            window,
-            model_id: model.clone(),
-            language: language
-                .map(str::to_owned)
-                .or_else(|| (!concat_speech::transcribe::english_only(&model)).then(|| "auto".to_owned())),
-        };
-        let segments = transcriber
-            .transcribe(&dirs, &request, |_stage| {})
-            .map_err(ApiError::failed)?;
+        // Half a minute at a time, the way whisper reads: one long request
+        // over a take that repeats itself came back as a single line, where
+        // the same sound asked for in windows came back as the lines it
+        // holds.
+        let heard = language
+            .map(str::to_owned)
+            .or_else(|| (!concat_speech::transcribe::english_only(&model)).then(|| "auto".to_owned()));
+        let mut segments = Vec::new();
+        let mut offset = 0.0_f64;
+        while offset < window - 1e-6 {
+            let span = (window - offset).min(30.0);
+            let request = concat_speech::transcribe::TranscribeRequest {
+                path: file.clone(),
+                audio_stream: stream,
+                source_start: source_start + offset,
+                window: span,
+                model_id: model.clone(),
+                language: heard.clone(),
+            };
+            let heard_here = transcriber
+                .transcribe(&dirs, &request, |_stage| {})
+                .map_err(ApiError::failed)?;
+            for mut segment in heard_here {
+                segment.start += offset;
+                segment.end += offset;
+                segments.push(segment);
+            }
+            log::info!(
+                "captions: window {offset:.1}s..{:.1}s heard {} line(s)",
+                offset + span,
+                segments.len()
+            );
+            offset += span;
+        }
 
         // One title per thing said, in the captions sheet's own style: the
         // bundled face at the middle size, a little above the bottom edge.
