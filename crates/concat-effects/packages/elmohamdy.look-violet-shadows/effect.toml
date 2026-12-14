@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-violet-shadows"
+name = "Violet Shadows"
+kind = "filter"
+category = "Cinematic"
+order = 400
+description = "Violet pushed into the shadows, midtones and skin as shot."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

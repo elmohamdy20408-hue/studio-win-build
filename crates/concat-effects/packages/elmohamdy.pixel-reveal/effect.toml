@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.pixel-reveal"
+name = "Pixel Reveal"
+kind = "transition"
+category = "Basic"
+order = 216
+description = "The frame arrives in blocks, each one flipping in its own order."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

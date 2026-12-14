@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-fade-soft"
+name = "Fade Soft"
+kind = "filter"
+category = "Tone"
+order = 404
+description = "A gentle lift in the shadows, colour and skin left as shot."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

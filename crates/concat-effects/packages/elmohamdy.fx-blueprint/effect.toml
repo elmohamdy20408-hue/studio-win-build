@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.fx-blueprint"
+name = "Blueprint"
+kind = "filter"
+category = "Stylised"
+order = 604
+description = "The frame drawn as a blueprint: dark ground, pale edges in blue."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

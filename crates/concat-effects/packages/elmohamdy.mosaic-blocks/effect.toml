@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.mosaic-blocks"
+name = "Mosaic Blocks"
+kind = "transition"
+category = "Basic"
+order = 237
+description = "Square blocks of the incoming shot arrive from the centre outward."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

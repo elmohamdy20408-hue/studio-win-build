@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.split-vertical"
+name = "Split Vertical"
+kind = "transition"
+category = "Wipe"
+order = 206
+description = "Top and bottom panels part from the middle, opening the incoming shot between them."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

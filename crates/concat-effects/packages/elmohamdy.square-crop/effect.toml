@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.square-crop"
+name = "Square Crop"
+kind = "transition"
+category = "Wipe"
+order = 210
+description = "A square opens from the centre until it fills the frame."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

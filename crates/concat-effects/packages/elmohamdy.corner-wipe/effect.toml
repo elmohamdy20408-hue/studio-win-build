@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.corner-wipe"
+name = "Corner Wipe"
+kind = "transition"
+category = "Wipe"
+order = 221
+description = "A diagonal edge crosses the frame from the top left corner."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

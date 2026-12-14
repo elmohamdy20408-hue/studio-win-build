@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.barn-doors"
+name = "Barn Doors"
+kind = "transition"
+category = "Wipe"
+order = 200
+description = "Two panels part from the centre and the incoming shot opens out between them."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.cross-wipe"
+name = "Cross Wipe"
+kind = "transition"
+category = "Wipe"
+order = 215
+description = "Two bars open from the middle line, one across and one down."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

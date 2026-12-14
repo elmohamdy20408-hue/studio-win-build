@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.slice-shift"
+name = "Slice Shift"
+kind = "transition"
+category = "Slide"
+order = 235
+description = "Twelve horizontal slices slide across one after another, each on its own beat."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.look-bleach-soft"
+name = "Bleach Soft"
+kind = "filter"
+category = "Cinematic"
+order = 405
+description = "Colour pulled back with contrast lifted, the way a bleach bypass print sits."
+
+[wgsl]
+entry = "effect.wgsl"
+space = "display"

@@ -1,0 +1,13 @@
+format = 2
+
+[effect]
+id = "elmohamdy.page-peel"
+name = "Page Peel"
+kind = "transition"
+category = "Wipe"
+order = 230
+description = "The outgoing shot peels away from the top right corner like a page turning."
+
+[transition]
+entry = "effect.wgsl"
+fallback = "cross-fade"
