@@ -70,15 +70,6 @@ jobs:
           $sdk = "C:\VulkanSDK\$version"
           if (-not (Test-Path "$sdk\Bin\glslc.exe")) { throw "glslc is not in $sdk" }
           if (-not (Test-Path "$sdk\Include\vulkan\vulkan.h")) { throw "the Vulkan headers are not in $sdk" }
-          $loader = @(Get-ChildItem $sdk -Recurse -File -Filter 'vulkan-1.dll' -ErrorAction SilentlyContinue)
-          if ($loader.Count -gt 0) {
-            Write-Host "loader: $($loader[0].FullName)"
-            "VULKAN_LOADER=$($loader[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
-          } else {
-            # Windows' own loader, which every card's driver installs, is what
-            # the app will use; nothing is staged beside it.
-            Write-Host "no loader in the SDK"
-          }
           "VULKAN_SDK=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append
           "$sdk\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
           & "$sdk\Bin\glslc.exe" --version
@@ -113,30 +104,26 @@ jobs:
           Copy-Item "$env:FFMPEG_DIR\bin\ffmpeg.exe" stage\
           Copy-Item "$env:FFMPEG_DIR\bin\ffprobe.exe" stage\
           Copy-Item "onnxruntime-win-x64-$env:ORT_VERSION\lib\*.dll" stage\
-          # The Vulkan loader, beside the app: whisper's Vulkan backend reaches
-          # the card through it, and a machine with no loader installed would
-          # otherwise lose the card it has. A machine with no usable card is
-          # unchanged - whisper reads the sound on its processor, which is what
-          # every Windows build did before this one.
-          if ($env:VULKAN_LOADER) { Copy-Item $env:VULKAN_LOADER stage\ }
           Get-ChildItem stage | Select-Object Name, Length | Format-Table
           Get-ChildItem stage\resources -Recurse -File | Measure-Object -Property Length -Sum |
             ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
 
       - uses: actions/checkout@v4
-        if: inputs.source_ref == 'templates'
         with:
           ref: ${{ github.sha }}
           path: win-ci-packaging
           sparse-checkout: .github
           persist-credentials: false
 
-      - name: Package the Windows CPU Vulkan backend
-        if: inputs.source_ref == 'templates'
+      - name: Package the Vulkan loader and optional software driver
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          & .\win-ci-packaging\.github\stage_lavapipe.ps1 -Stage stage
+          if ('${{ inputs.source_ref }}' -eq 'templates') {
+            & .\win-ci-packaging\.github\stage_lavapipe.ps1 -Stage stage
+          } else {
+            & .\win-ci-packaging\.github\stage_lavapipe.ps1 -Stage stage -LoaderOnly
+          }
 
       - name: Python beside the app
         shell: pwsh

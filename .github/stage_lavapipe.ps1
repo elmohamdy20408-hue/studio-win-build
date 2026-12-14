@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Stage,[string]$Notices=(Join-Path $PSScriptRoot "notices"))
+param([Parameter(Mandatory=$true)][string]$Stage,[string]$Notices=(Join-Path $PSScriptRoot "notices"),[switch]$LoaderOnly)
 $ErrorActionPreference = 'Stop'
 $stagePath = (Resolve-Path $Stage).Path
 $work = Join-Path $env:RUNNER_TEMP 'studio-cpu-vulkan'
@@ -16,7 +16,6 @@ function Native([scriptblock]$Command) {
 $tag = 'vulkan-sdk-1.4.363.0'
 $headers = Fetch "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/refs/tags/$tag" headers.tar.gz '4a078be12bef21cfebc09d878b77a63cff9d68f899254a0b00d0e37ef73e7f7e'
 $loader = Fetch "https://codeload.github.com/KhronosGroup/Vulkan-Loader/tar.gz/refs/tags/$tag" loader.tar.gz '941eff558fc74f248745fb7df367640cf89a8457f216dae498a74ae14b6ba6f7'
-$mesa = Fetch 'https://github.com/mmozeiko/build-mesa/releases/download/26.3.2/mesa-lavapipe-x64-26.3.2.7z' mesa.7z '2fc7f2f952d981b34284b6531765e18d242aad3f9053d6742cf59ab7d3c5466b'
 Native { tar.exe -xf $headers -C $work }
 Native { tar.exe -xf $loader -C $work }
 $prefix = Join-Path $work 'installed'
@@ -31,6 +30,12 @@ Native { cmake --build $lbuild --config Release --parallel 4 }
 $dll = @(Get-ChildItem $lbuild -File -Recurse -Filter vulkan-1.dll)
 if ($dll.Count -ne 1) { throw "Expected exactly one built Vulkan loader, found $($dll.Count)" }
 Copy-Item $dll[0].FullName $stagePath
+if ($LoaderOnly) {
+  Copy-Item (Join-Path $lsrc 'LICENSE.txt') (Join-Path $stagePath 'Khronos-Vulkan-Loader-LICENSE.txt')
+  Write-Host 'Staged the pinned x64 Vulkan loader without a software GPU driver'
+  return
+}
+$mesa = Fetch 'https://github.com/mmozeiko/build-mesa/releases/download/26.3.2/mesa-lavapipe-x64-26.3.2.7z' mesa.7z '2fc7f2f952d981b34284b6531765e18d242aad3f9053d6742cf59ab7d3c5466b'
 $cpu = Join-Path $stagePath 'cpu-vulkan'
 New-Item -ItemType Directory -Force $cpu | Out-Null
 Native { & 'C:\Program Files\7-Zip\7z.exe' e -y "-o$cpu" $mesa }
