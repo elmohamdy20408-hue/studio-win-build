@@ -55,6 +55,13 @@ ort = { workspace = true, optional = true, features = ["coreml"] }
 # instead, so there it runs on the CPU; concat-vision's manifest says why.
 [target.'cfg(target_os = "windows")'.dependencies]
 ort = { workspace = true, optional = true, features = ["directml"] }
+# whisper.cpp's Vulkan backend on Windows: the encoder and the decoder run
+# on whatever card the machine has - NVIDIA, AMD or Intel - and whisper
+# falls back to the CPU by itself when there is no card or no Vulkan
+# driver. The Vulkan loader ships beside the app, so a machine without one
+# installed still starts; a machine with no usable card reads the sound on
+# its processor, which is what every Windows build did before.
+whisper-rs = { version = "0.16", features = ["vulkan"] }
 
 [features]
 chatterbox = ["dep:ort", "dep:tokenizers", "dep:concat-vision"]

@@ -284,6 +284,32 @@ unsafe extern "C" fn abort_when_set(user_data: *mut std::ffi::c_void) -> bool {
 /// Only those folders are searched - not the working directory, which ggml
 /// would otherwise also look in. ggml logs which module it chose.
 ///
+/// The card whisper can put its work on, as ggml describes it; `None` when
+/// the build carries no GPU backend or the machine has no usable card.
+pub fn gpu_backend() -> Option<String> {
+    use whisper_rs::whisper_rs_sys as sys;
+
+    // SAFETY: a lookup in ggml's registry of devices, which ggml guards
+    // itself; the description is a C string ggml owns for the life of the
+    // process.
+    unsafe {
+        let device = sys::ggml_backend_dev_by_type(
+            sys::ggml_backend_dev_type_GGML_BACKEND_DEVICE_TYPE_GPU,
+        );
+        if device.is_null() {
+            return None;
+        }
+        let description = sys::ggml_backend_dev_description(device);
+        Some(if description.is_null() {
+            "GPU".to_owned()
+        } else {
+            std::ffi::CStr::from_ptr(description)
+                .to_string_lossy()
+                .into_owned()
+        })
+    }
+}
+
 /// What whisper's own build says it is: the instruction sets it was
 /// compiled with and the GPU backends it carries, as ggml reports them.
 /// A run that reads sound ten times slower than it plays is answered here
@@ -868,12 +894,14 @@ impl Transcriber {
             return Err("transcription cancelled".to_owned());
         }
 
-        // Two hardware threads are left to the rest of the app: playback,
-        // the window and the decoders. On every one of a four-core
-        // machine's eight, whisper starved them, and the preview stuttered
-        // and its sound broke up for as long as a run went on (#388).
+        // One hardware thread is left to the rest of the app: playback,
+        // the window and the decoders. It was two, and on the four-core
+        // machine the caption step was measured on that handed whisper
+        // half of what the machine had - two threads of four, on two real
+        // cores - which is most of why it read sound twenty-five times
+        // slower than it plays (#388).
         let threads = std::thread::available_parallelism()
-            .map(|count| count.get().saturating_sub(2).clamp(1, 8))
+            .map(|count| count.get().saturating_sub(1).clamp(1, 16))
             .unwrap_or(4);
         // What this machine is, and what whisper was built as: the one line
         // that tells a slow run from a slow machine. `system_info` is
@@ -940,10 +968,47 @@ impl Transcriber {
                 context,
             });
         }
+        // whisper puts its work on the card when the machine has one and on
+        // the processor when it has not. A card that will not start is the
+        // one failure the app must not take: a person who captioned
+        // yesterday must not be stopped today by a driver.
+        let first = loaded
+            .as_ref()
+            .expect("model loaded above")
+            .context
+            .create_state();
+        let mut state = match first {
+            Ok(state) => state,
+            Err(error) if recipe.gpu => {
+                log::warn!(
+                    "transcribe: the card would not start ({error}); reading the sound on the processor"
+                );
+                let mut context_params = WhisperContextParameters::default();
+                context_params.use_gpu(false);
+                let context = WhisperContext::new_with_params(&model_path, context_params)
+                    .map_err(|error| format!("could not load the model: {error}"))?;
+                let state = context
+                    .create_state()
+                    .map_err(|error| format!("could not start whisper: {error}"))?;
+                *loaded = Some(LoadedModel {
+                    id: request.model_id.clone(),
+                    gpu: false,
+                    context,
+                });
+                state
+            }
+            Err(error) => return Err(format!("could not start whisper: {error}")),
+        };
         let context = &loaded.as_ref().expect("model loaded above").context;
-        let mut state = context
-            .create_state()
-            .map_err(|error| format!("could not start whisper: {error}"))?;
+        log::info!(
+            "transcribe: reading on {}",
+            match (recipe.gpu, gpu_backend()) {
+                (true, Some(card)) if loaded.as_ref().is_some_and(|model| model.gpu) => {
+                    format!("the card ({card})")
+                }
+                _ => "the processor".to_owned(),
+            }
+        );
 
         // Whisper calls back as it starts each window, with how far into
         // the sound it is; the window it starts reads thirty seconds more.
