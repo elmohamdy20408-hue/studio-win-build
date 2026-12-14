@@ -8,9 +8,12 @@ on:
       installer_run_id:
         description: "Run id holding the tested-windows-setup artifact (a gui-export run)"
         required: true
+      keys:
+        description: "A chord to send the window with SendKeys, such as ^+x; empty sends none"
+        default: "^+x"
       clicks:
         description: "x,y,label points to click in the 1024-wide window, semicolon separated"
-        default: "350,503,cut-silences"
+        default: ""
       repeats:
         description: "How many times the eleven-second speech is repeated"
         default: "3"
@@ -82,6 +85,7 @@ jobs:
         shell: pwsh
         env:
           CLICK_POINTS: ${{ inputs.clicks }}
+          CHORD: ${{ inputs.keys }}
         run: |
           $ErrorActionPreference = "Stop"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -129,6 +133,16 @@ jobs:
           [W]::mouse_event(0x04, 0, 0, 0, [UIntPtr]::Zero)
           Start-Sleep -Milliseconds 800
           Shot "01-before"
+          if ($env:CHORD -ne "") {
+            # The window's own chord for the same verb, which reaches the
+            # editor without a pointer: a press on a window the runner cannot
+            # activate is spent activating it, and never arrives.
+            [System.Windows.Forms.SendKeys]::SendWait($env:CHORD)
+            Start-Sleep -Seconds 1
+            Shot "01c-chord"
+            Start-Sleep -Seconds 3
+            Shot "01d-chord"
+          }
           $n = 0
           foreach ($line in ($env:CLICK_POINTS -split ";")) {
             $t = $line.Trim()
