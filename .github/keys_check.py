@@ -204,9 +204,14 @@ def test(out):
         {'name': 'shift+t trims at the playhead',
          'ok': total(after_trim) < total(before_trim) and len(after_trim) == len(before_trim),
          'detail': f"total {total(before_trim)}s before, {total(after_trim)}s after"},
+        # Undo has to put the trim back, and the split has to still be
+        # there: an undo that quietly removed the split instead would look
+        # like a pass on the duration alone.
         {'name': 'ctrl+z puts the trim back',
-         'ok': abs(total(after_undo) - total(before_trim)) < 0.05,
-         'detail': f"total {total(after_undo)}s after undo, {total(before_trim)}s before the trim"},
+         'ok': (len(after_undo) == len(before_trim) == 2
+                and abs(total(after_undo) - total(before_trim)) < 0.05),
+         'detail': (f"{len(after_undo)} clip(s) and {total(after_undo)}s after undo; "
+                    f"{len(before_trim)} clip(s) and {total(before_trim)}s before the trim")},
     ]
     report['checks'] = checks
     report['passed'] = all(check['ok'] for check in checks)
