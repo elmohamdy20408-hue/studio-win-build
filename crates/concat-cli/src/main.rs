@@ -117,8 +117,16 @@ enum Command {
     /// one with `effect.toml` in it - or a folder of them, such as the
     /// app's own effects folder. Exits non-zero when any package fails.
     Check {
-        /// A package folder, or a folder of package folders.
-        path: PathBuf,
+        /// A package folder, or a folder of package folders. Not given with
+        /// `--builtin`.
+        #[arg(required_unless_present = "builtin")]
+        path: Option<PathBuf>,
+        /// The packages that ship with the app, as the app loads them, each
+        /// one's fixtures and probes run on this machine. The ids under
+        /// `concat.` are the app's own, so the author-facing checks that
+        /// refuse them do not apply here.
+        #[arg(long)]
+        builtin: bool,
     },
 }
 
@@ -149,7 +157,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             width,
             height,
         } => preview(&input, &output, &effect, width, height),
-        Command::Check { path } => check(&path),
+        Command::Check { path, builtin } => match path {
+            Some(path) => check(&path),
+            None if builtin => check_builtin(),
+            None => Ok(()),
+        },
     }
 }
 
@@ -326,15 +338,58 @@ fn check(path: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// The probes of the package in `folder`, each run on the GPU, one line
-/// per probe that does not hold. The compositor is made on the first
-/// package that has any, and a machine that cannot make one says so as a
-/// fault: a probe that did not run has not passed.
+/// Every package that ships with the app, loaded as the app loads it, with
+/// its probes run here. What this machine can say about each one, and nothing
+/// it cannot: a probe that did not run has not passed.
+fn check_builtin() -> Result<(), Box<dyn Error>> {
+    let catalogue = concat_effects::Catalogue::builtin();
+    let packages: Vec<&concat_effects::Package> = catalogue.packages().collect();
+    let mut gpu = None;
+    let (mut failed, mut probed, mut skipped) = (0, 0, 0);
+    for package in packages {
+        let id = package.id().to_owned();
+        if package.probes.is_empty() {
+            skipped += 1;
+            println!("skip  {id}");
+            continue;
+        }
+        probed += 1;
+        let problems = package_probes(package, &mut gpu);
+        if problems.is_empty() {
+            println!("ok    {id}");
+        } else {
+            failed += 1;
+            println!("FAIL  {id}");
+            for problem in problems {
+                for line in problem.lines() {
+                    println!("      {line}");
+                }
+            }
+        }
+    }
+    println!("{probed} package(s) probed, {skipped} with no probes, {failed} failed");
+    if failed > 0 {
+        return Err(format!("{failed} of {probed} probed package(s) failed").into());
+    }
+    Ok(())
+}
+
+/// The probes of one package, each run on the GPU, one line per probe that
+/// does not hold. The compositor is made on the first package that has any,
+/// and a machine that cannot make one says so as a fault: a probe that did
+/// not run has not passed.
 fn check_probes(folder: &Path, gpu: &mut Option<WgpuCompositor>) -> Vec<String> {
     // A folder that does not load was reported by `check_folder`.
     let Ok(package) = concat_effects::Package::from_folder(folder) else {
         return Vec::new();
     };
+    package_probes(&package, gpu)
+}
+
+fn package_probes(
+    package: &concat_effects::Package,
+    gpu: &mut Option<WgpuCompositor>,
+) -> Vec<String> {
     if package.probes.is_empty() {
         return Vec::new();
     }
