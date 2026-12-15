@@ -8,12 +8,12 @@ on:
       seconds:
         description: Use a short smoke test or the full 10-minute benchmark
         type: choice
-        options: ['20', '600']
+        options: ['20', '45', '600']
         default: '600'
       route:
         description: Drive one API request or click the desktop button
         type: choice
-        options: [api, button, source-proof, no-captions]
+        options: [api, button, source-proof, no-captions, draw-workers]
         default: api
 permissions:
   actions: read
@@ -89,6 +89,36 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not create independent cover reference' }
           & $ff -v error -y -ss 2 -i $env:RAW -frames:v 1 -vf 'scale=540:304,pad=540:960:0:328' out\expected-fit.png
           if ($LASTEXITCODE -ne 0) { throw 'Could not create independent fit reference' }
+      - name: Compare one draw worker with the bounded pool
+        if: inputs.route == 'draw-workers'
+        shell: pwsh
+        env:
+          TEST_SECONDS: ${{ inputs.seconds }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -u .github\pipeline_run.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          $ff = "$env:STUDIO_INSTALLED\ffmpeg.exe"
+          foreach ($mode in @('1', 'auto')) {
+            $env:CONCAT_CPU_DRAW_WORKERS = $mode
+            $trial = "out\workers-$mode"
+            New-Item -ItemType Directory -Force $trial | Out-Null
+            $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput "$trial\stdout.txt" -RedirectStandardError "$trial\stderr.txt"
+            try {
+              python -u .github\edit_without_captions.py $env:RAW "$env:USERPROFILE\auto-draw-$mode" $env:STUDIO_INSTALLED $env:TEST_SECONDS
+              $status = $LASTEXITCODE
+            } finally {
+              if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+              Remove-Item "$env:LOCALAPPDATA\app.concat.editor\startup\running" -ErrorAction SilentlyContinue
+            }
+            if ($status -ne 0) { throw "Draw trial $mode failed ($status)" }
+            Move-Item -Path out\report.json,out\film-probe.json,out\film.mp4 -Destination $trial
+            & $ff -v error -y -i "$trial\film.mp4" -map 0:v:0 -map 0:a:0 -f framemd5 "$trial\decoded.txt"
+            if ($LASTEXITCODE -ne 0) { throw "Could not hash decoded trial $mode" }
+          }
+          if ((Get-FileHash out\workers-1\decoded.txt).Hash -ne (Get-FileHash out\workers-auto\decoded.txt).Hash) {
+            throw 'Decoded frames or audio differ between draw modes'
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
