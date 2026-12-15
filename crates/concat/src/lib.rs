@@ -2395,10 +2395,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                 let exporter = studio.host.exporter.clone();
                 app.set_automatic_edit_busy(true);
                 std::thread::spawn(move || {
-                    let result = (|| {
+                    let run = |spec: &concat_api::PipelineSpec| {
                         let mut api = concat_api::Api::new(std::sync::Arc::new(|_| {}))?;
-                        api.share_exporter(exporter);
-                        api.pipeline(&spec, |step| {
+                        api.share_exporter(exporter.clone());
+                        api.pipeline(spec, |step| {
                             let note = match step {
                                 "import" => "جاري استيراد الفيديو…",
                                 "silenceCut" => "جاري قطع الصمت…",
@@ -2407,8 +2407,33 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                                 _ => "جاري تصدير MP4…",
                             };
                             host::on_ui(move |studio, _, _| studio.notify(note, false));
-                        }).map_err(|error| error.to_string())
-                    })();
+                        })
+                    };
+                    let mut spec = spec;
+                    let mut outcome = run(&spec);
+                    // An Arabic take stops at the captions step and asks
+                    // first: wrong captions on a client's film are worse
+                    // than none, and nothing was written. The question is
+                    // asked on this thread, so the window stays live while
+                    // it waits, and a no carries on with no captions.
+                    if let Err(error) = &outcome {
+                        if error.code == concat_api::ErrorCode::Confirmation {
+                            let answer = rfd::MessageDialog::new()
+                                .set_title("كابشن عربي")
+                                .set_description(&error.message)
+                                .set_buttons(rfd::MessageButtons::YesNo)
+                                .show();
+                            if answer == rfd::MessageDialogResult::Yes {
+                                spec.confirm_arabic = true;
+                            } else {
+                                // No captions then, and the film still gets
+                                // cut, graded and exported.
+                                spec.captions = false;
+                            }
+                            outcome = run(&spec);
+                        }
+                    }
+                    let result = outcome.map_err(|error| error.message);
                     host::on_ui(move |studio, app, _| {
                         app.set_automatic_edit_busy(false);
                         match result {

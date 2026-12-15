@@ -7,6 +7,10 @@ use std::{fs, io::Write, time::{Duration, Instant}};
 pub const PIPELINE_LOOK: &str = "concat.teal-orange";
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+fn yes() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PipelineSpec {
@@ -23,6 +27,10 @@ pub struct PipelineSpec {
     /// wants the captions anyway; see [`Api::captions`].
     #[serde(default)]
     pub confirm_arabic: bool,
+    /// False when the person said no to captions: the film is cut, graded
+    /// and exported without them.
+    #[serde(default = "yes")]
+    pub captions: bool,
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -128,13 +136,17 @@ impl Api {
         times.insert("colour", step.elapsed().as_secs_f64());
 
         let step = timer("captions");
-        let captions = self.captions(
-            &project,
-            parts.first().map(String::as_str),
-            None,
-            spec.language.as_deref(),
-            spec.confirm_arabic,
-        )?;
+        let captions = if spec.captions {
+            Some(self.captions(
+                &project,
+                parts.first().map(String::as_str),
+                None,
+                spec.language.as_deref(),
+                spec.confirm_arabic,
+            )?)
+        } else {
+            None
+        };
         times.insert("captions", step.elapsed().as_secs_f64());
         self.save(&project, None)?;
 
@@ -160,9 +172,13 @@ impl Api {
         let report = PipelineReport {
             source, project, output, report: report_path.clone(), width: spec.width, height: spec.height,
             minutes_in: before / 60.0, minutes_out: after / 60.0, silences: cut.count,
-            silence_seconds_removed: cut.removed_seconds, look: spec.look.clone(), captions: captions.captions, sentences: captions.sentences,
-            caption_lines: captions.text, captions_model_downloaded: captions.downloaded,
-            caption_language: captions.language, captions_need_review: captions.needs_review,
+            silence_seconds_removed: cut.removed_seconds, look: spec.look.clone(),
+            captions: captions.as_ref().map_or(0, |heard| heard.captions),
+            sentences: captions.as_ref().map_or(0, |heard| heard.sentences),
+            caption_lines: captions.as_ref().map(|heard| heard.text.clone()).unwrap_or_default(),
+            captions_model_downloaded: captions.as_ref().is_some_and(|heard| heard.downloaded),
+            caption_language: captions.as_ref().and_then(|heard| heard.language.clone()),
+            captions_need_review: captions.as_ref().is_some_and(|heard| heard.needs_review),
             total_seconds: started.elapsed().as_secs_f64(), step_seconds: times,
         };
         self.writable(&report_path)?;
