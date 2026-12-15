@@ -1592,15 +1592,43 @@ fn windows_cpu() -> bool {
         .is_ok_and(|mode| mode.trim().eq_ignore_ascii_case("software"))
 }
 
-/// Single-worker by default until the installed comparison proves the pool.
+/// The most frame workers an export draws with on its own, whatever the
+/// machine offers.
+///
+/// Measured on the four-thread CI runner, one 45-second 1080x1920 film with
+/// no captions, same installed build, same bytes out: one worker 281.2 s,
+/// two 156.1 s, three 115.2 s - and four, which the pool clamps to the three
+/// threads the machine has spare, the same 115.2 s. The gain per worker falls
+/// from 1.80x to 1.36x across those points, so the ceiling stays at four: a
+/// sixteen-thread laptop then draws on four threads and leaves the rest to
+/// decoding, encoding and the desktop. Peak memory went 733 MB at one worker
+/// to 780 MB at three.
+const MAX_DRAW_WORKERS: usize = 4;
+
+/// Every spare thread draws, up to [`MAX_DRAW_WORKERS`]. `CONCAT_CPU_DRAW_WORKERS`
+/// still asks for an exact count, up to the machine's spare threads and the
+/// memory each frame needs - which is how a machine with more threads than
+/// the runner measures the pool beyond this ceiling.
 fn cpu_draw_workers(width: u32, height: u32) -> usize {
-    let available = std::thread::available_parallelism()
-        .map_or(1, |count| count.get().saturating_sub(1).max(1));
+    let logical = std::thread::available_parallelism().map_or(1, |count| count.get());
+    let spare = logical.saturating_sub(1).max(1);
     let frame_bytes = u64::from(width).saturating_mul(u64::from(height)).saturating_mul(4).max(1);
     let memory_cap = (192 * 1024 * 1024 / (frame_bytes * 3)).max(1) as usize;
-    std::env::var("CONCAT_CPU_DRAW_WORKERS").ok().and_then(|mode| {
-        if mode.eq_ignore_ascii_case("auto") { Some(available) } else { mode.parse::<usize>().ok() }
-    }).unwrap_or(1).clamp(1, available.min(memory_cap).min(8))
+    let hardware = spare.min(memory_cap).min(8);
+    let asked = match std::env::var("CONCAT_CPU_DRAW_WORKERS") {
+        Ok(mode) if mode.eq_ignore_ascii_case("auto") => spare,
+        Ok(mode) => mode.parse::<usize>().unwrap_or(spare),
+        Err(_) => spare,
+    };
+    let explicit = std::env::var("CONCAT_CPU_DRAW_WORKERS").is_ok();
+    let ceiling = if explicit { hardware } else { hardware.min(MAX_DRAW_WORKERS) };
+    let count = asked.clamp(1, ceiling);
+    if count < asked {
+        log::info!(
+            "export: {asked} frame worker(s) asked for; drawing on {count}, the most this build uses on {logical} thread(s)"
+        );
+    }
+    count
 }
 
 type CpuResult = (Frame, std::time::Duration);
