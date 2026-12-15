@@ -60,7 +60,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
           $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           try {
-            python -u .github\pipeline_benchmark.py $env:RAW "$env:RUNNER_TEMP\automatic-edit" $env:STUDIO_INSTALLED $env:TEST_SECONDS
+            python -u .github\pipeline_benchmark.py $env:RAW "$env:USERPROFILE\automatic-edit" $env:STUDIO_INSTALLED $env:TEST_SECONDS
             $result = $LASTEXITCODE
           } finally {
             if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
