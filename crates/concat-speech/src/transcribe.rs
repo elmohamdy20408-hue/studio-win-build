@@ -595,6 +595,11 @@ pub struct Segment {
     pub end: f64,
     /// What was said.
     pub text: String,
+    /// The language it was heard in, by whisper's code, as the run decided
+    /// it: the one asked for, or the one heard over the speech. Absent on a
+    /// line built without a run behind it.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 /// What to transcribe.
@@ -1079,12 +1084,16 @@ impl Transcriber {
             }
             keep_segment(start, end, text)
         });
-        let lines: Vec<Segment> = lines.collect();
-        Ok(if recipe.prune {
-            drop_repeats(lines)
-        } else {
-            lines
-        })
+        let mut lines: Vec<Segment> = lines.collect();
+        if recipe.prune {
+            lines = drop_repeats(lines);
+        }
+        // The language every line was heard in: a caller that has to warn
+        // before showing the words cannot ask whisper afterwards.
+        for line in &mut lines {
+            line.language = Some(language.to_owned());
+        }
+        Ok(lines)
     }
     /// Asks the running transcription to stop at its next check.
     pub fn cancel(&self) {
@@ -1107,7 +1116,12 @@ fn keep_segment(start: f64, end: f64, text: String) -> Option<Segment> {
     if direction || !text.chars().any(char::is_alphanumeric) {
         return None;
     }
-    (end > start).then_some(Segment { start, end, text })
+    (end > start).then_some(Segment {
+        start,
+        end,
+        text,
+        language: None,
+    })
 }
 
 /// Whisper's own lines for what is not speech: a window it gives better
@@ -1549,6 +1563,7 @@ mod tests {
             start,
             end: start + 1.0,
             text: text.to_owned(),
+            language: None,
         };
         let kept = drop_repeats(vec![
             line(0.0, "Yes."),

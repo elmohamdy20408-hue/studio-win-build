@@ -1597,7 +1597,12 @@ mod tests {
     #[test]
     fn captions_join_a_sentence_and_its_adjacent_cut_pieces() {
         use concat_speech::transcribe::Segment;
-        let caption = |start, end, text: &str| Segment { start, end, text: text.to_owned() };
+        let caption = |start, end, text: &str| Segment {
+            start,
+            end,
+            text: text.to_owned(),
+            language: None,
+        };
         let lines = Api::caption_lines(&[
             caption(0.0, 2.0, "The first sentence"),
             caption(2.0, 4.0, "finishes here. Then comes another sentence."),
