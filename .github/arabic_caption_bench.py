@@ -182,12 +182,18 @@ def gate(installed, location):
     track = api.call('edit.apply', path=project, command={'op': 'addTrack', 'bottom': True})['createdId']
     clip = api.call('edit.apply', path=project, command={'op': 'addClip',
                     'mediaId': imported['project']['media'][-1]['id'], 'trackId': track, 'start': 0})['createdId']
-    before = len(api.call('project.get', path=project)['project']['active']['clips'])
+    def clip_count():
+        view = api.call('project.get', path=project)
+        view = view.get('project', view)
+        active = view.get('active', view)
+        return len(active.get('clips') or [])
+
+    before = clip_count()
 
     asked = api.call('captions.run', allow_error=True, path=project, clipId=clip, modelId='small', language='ar')
     code = asked.get('error', {}).get('code')
     message = asked.get('error', {}).get('message', '')
-    after = len(api.call('project.get', path=project)['project']['active']['clips'])
+    after = clip_count()
     refused = {'code': code, 'message': message, 'clipsBefore': before, 'clipsAfter': after}
     print('refused:', json.dumps(refused, ensure_ascii=False), flush=True)
 
