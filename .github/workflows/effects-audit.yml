@@ -1,0 +1,64 @@
+name: effects-audit
+# Every built-in package in the current tree, put through the same check the
+# window loads it with, on the installed build, one process per package so a
+# crash in one cannot hide the rest. It writes what each one answered; it does
+# not decide what a package should be.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: Run holding the tested-windows-setup to audit
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  audit:
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: windows-cpu-threads
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+      - name: Install the build under test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          "STUDIO_INSTALLED=$installed" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & "$installed\concat-cli.exe" --version | Tee-Object -FilePath out\version.txt
+      - name: Check every package in the tree
+        shell: pwsh
+        run: |
+          $rows = @()
+          $root = "crates\concat-effects\packages"
+          foreach ($dir in Get-ChildItem $root -Directory | Sort-Object Name) {
+            $text = & "$env:STUDIO_INSTALLED\concat-cli.exe" check $dir.FullName 2>&1 | Out-String
+            $code = $LASTEXITCODE
+            $ok = ($code -eq 0) -and ($text -match '(?m)^ok\s')
+            $note = ($text -replace '\s+', ' ').Trim()
+            if ($note.Length -gt 300) { $note = $note.Substring(0, 300) }
+            $rows += [pscustomobject]@{ id = $dir.Name; ok = $ok; exit = $code; note = $note }
+          }
+          $rows | ConvertTo-Json -Depth 3 | Set-Content out\audit.json
+          $okCount = @($rows | Where-Object ok).Count
+          $total = $rows.Count
+          "checked $total package(s): $okCount ok, $($total - $okCount) not ok" | Tee-Object -FilePath out\summary.txt
+          $rows | Where-Object { -not $_.ok } | Select-Object -First 40 id, exit | Format-Table | Out-String | Add-Content out\summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: effects-audit
+          path: out/*
