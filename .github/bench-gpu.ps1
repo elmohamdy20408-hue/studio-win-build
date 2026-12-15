@@ -8,7 +8,9 @@ param(
   [string]$Clip = (Join-Path $PSScriptRoot 'sample.mp4'),
   [int]$Seconds = 45
 )
-$ErrorActionPreference = 'Stop'
+# Native programs write their log to stderr; Stop would turn that into a
+# terminating error on Windows PowerShell 5.1, so the exit code is checked.
+$ErrorActionPreference = 'Continue'
 $here = $PSScriptRoot
 $out = Join-Path $here 'gpu-bench-results'
 Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue
