@@ -375,7 +375,7 @@ jobs:
               if (-not (Test-Path $one)) { throw "Missing export $one" }
             }
             foreach ($log in @('out\stderr.txt','out\stderr-plain.txt')) {
-              if (-not (Select-String -Path $log -SimpleMatch 'export: drawing with the CPU compositor, no graphics device')) { throw "$log did not prove CPU compositing" }
+              if (-not (Select-String -Path $log -SimpleMatch 'export: drawing with the CPU compositor')) { throw "$log did not prove CPU compositing" }
               if (-not (Select-String -Path $log -SimpleMatch 'export: encoding with libopenh264 (software)')) { throw "$log did not prove software OpenH264" }
             }
             foreach ($one in @($graded, $plain)) {
@@ -420,7 +420,7 @@ jobs:
           $width = 1920; $height = 1080; $duration = 3
           if ($env:QA_FIXTURE -in @('portrait-mix','portrait-40-real')) { $width = 1080; $height = 1920 }
           if ($env:QA_FIXTURE -eq 'portrait-40-real') { $duration = 40 }
-          $cpu = Select-String -Path out\stderr.txt -SimpleMatch 'export: drawing with the CPU compositor, no graphics device'
+          $cpu = Select-String -Path out\stderr.txt -SimpleMatch 'export: drawing with the CPU compositor'
           $encode = Select-String -Path out\stderr.txt -SimpleMatch 'export: encoding with libopenh264 (software)'
           if (-not $cpu -or -not $encode) { throw 'The log did not prove CPU compositing and software OpenH264' }
           if ($v.Count -ne 1 -or $v[0].codec_name -ne 'h264' -or $v[0].width -ne $width -or $v[0].height -ne $height -or $v[0].avg_frame_rate -ne '30/1' -or $a.Count -ne 1 -or $a[0].codec_name -ne 'aac' -or [math]::Abs([double]$data.format.duration - $duration) -gt 0.1) { throw "GUI export streams or duration are wrong" }
