@@ -66,7 +66,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
           $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           try {
-            $models = if ($env:BENCH_MODE -eq 'workers') { @('small:cold','small:1','small:2') } elseif ($env:BENCH_MODE -eq 'egyptian') { @('small','large-v3-turbo-q5_0') } else { @('base','small','large-v3-turbo-q5_0') }
+            $models = if ($env:BENCH_MODE -eq 'workers') { @('small:cold','small:1','small:2') } elseif ($env:BENCH_MODE -eq 'egyptian') { @('base','small','large-v3-turbo-q5_0') } else { @('base','small','large-v3-turbo-q5_0') }
             python -u .github\arabic_caption_bench.py bench $env:STUDIO_INSTALLED "$env:USERPROFILE\ArabicBench" @models
             $result = $LASTEXITCODE
           } finally {
