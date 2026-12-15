@@ -1,0 +1,106 @@
+name: candidate-release
+# The delivery candidate, put through what a person will do: install it where
+# nothing was installed, open the window, cut and export a clip that looks
+# like client material from a folder of its own, then uninstall it cleanly.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: Run holding the tested-windows-setup to check
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+      - name: Install where nothing was installed
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          if (Test-Path $installed) { throw "something is already installed at $installed" }
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          $sw.Stop()
+          if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          if (-not (Test-Path "$installed\concat.exe")) { throw 'No concat.exe after install' }
+          if (-not (Test-Path "$installed\unins000.exe")) { throw 'No uninstaller after install' }
+          "install exit $($p.ExitCode), $([math]::Round($sw.Elapsed.TotalSeconds,1)) s" | Tee-Object -FilePath out\install.txt
+          (Get-Item $bundles[0].FullName).Length.ToString() + " bytes of setup" | Add-Content out\install.txt
+          "STUDIO_INSTALLED=$installed" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Open the window
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $proc = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -PassThru
+          $deadline = (Get-Date).AddSeconds(120)
+          while (-not $proc.HasExited -and $proc.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+            $proc.Refresh()
+          }
+          if ($proc.MainWindowHandle -eq 0) { throw 'The window never appeared' }
+          Start-Sleep -Seconds 5
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\out\window.png")
+          $g.Dispose(); $bmp.Dispose()
+          "window title: $($proc.MainWindowTitle)" | Tee-Object -FilePath out\window.txt
+          if (-not $proc.HasExited) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
+      - name: Cut and export a clip shaped like client material
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ff = "$env:STUDIO_INSTALLED\ffmpeg.exe"
+          # A landscape 25 fps take with stereo sound, in a folder with a space
+          # and a non-ASCII letter in its name - not the folder the app made.
+          $folder = Join-Path $env:RUNNER_TEMP 'مادة العميل\take one'
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          $clip = Join-Path $folder 'interview 25fps.mp4'
+          & $ff -v error -y -f lavfi -i "testsrc2=size=1920x1080:rate=25:duration=22" -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=22" -ac 2 -c:v libopenh264 -b:v 4M -c:a aac -b:a 160k $clip
+          if ($LASTEXITCODE -ne 0) { throw 'Could not make the client clip' }
+          & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries stream=codec_type,width,height,avg_frame_rate,channels -of json $clip | Set-Content out\client-source.json
+          python -u .github\pipeline_run.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          try {
+            python -u .github\edit_without_captions.py $clip "$env:USERPROFILE\client-take" $env:STUDIO_INSTALLED 22
+            $status = $LASTEXITCODE
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+          }
+          if ($status -ne 0) { throw "The pipeline failed on client-shaped material ($status)" }
+          & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate,channels -show_entries format=duration -of json out\film.mp4 | Set-Content out\client-output.json
+          Get-Content out\report.json
+      - name: Uninstall cleanly
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $p = Start-Process -FilePath "$env:STUDIO_INSTALLED\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          Start-Sleep -Seconds 5
+          "uninstall exit $($p.ExitCode)" | Tee-Object -FilePath out\uninstall.txt
+          if (Test-Path "$env:STUDIO_INSTALLED\concat.exe") { throw 'concat.exe survived the uninstall' }
+          "the install folder is gone: $(-not (Test-Path $env:STUDIO_INSTALLED))" | Add-Content out\uninstall.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-release-check
+          path: out/*
