@@ -203,7 +203,7 @@ def gate(installed, location):
 
     spec = {'source': str(video), 'location': str(work), 'width': 1080, 'height': 1920,
             'look': 'concat.teal-orange', 'language': 'ar', 'captions': False}
-    quiet = api.call('pipeline.run', spec=spec)
+    quiet = api.call('pipeline.run', **spec)
     print('no captions:', json.dumps({'captions': quiet['captions'], 'needReview': quiet.get('captionsNeedReview'),
                                       'output': quiet['output'], 'minutesOut': quiet['minutesOut']}, ensure_ascii=False), flush=True)
 
