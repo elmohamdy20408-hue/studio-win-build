@@ -92,27 +92,31 @@ def benchmark(installed, location, models):
     original = norm(ref['transcript'])
     api = Api()
     api.sock.settimeout(20000)
-    for model in models:
-        name = model + ' QA'
+    for spec in models:
+        model, _, mode = spec.partition(':')
+        run_id = model + ('-' + mode if mode else '')
+        workers = int(mode) if mode.isdigit() else 1
+        name = run_id + ' QA'
         project = str(work / name)
         api.call('project.create', location=str(work), name=name)
         imported = api.call('media.import', path=project, file=str(video))
         track = api.call('edit.apply', path=project, command={'op': 'addTrack', 'bottom': True})['createdId']
         clip = api.call('edit.apply', path=project, command={'op': 'addClip', 'mediaId': imported['project']['media'][-1]['id'],
                        'trackId': track, 'start': 0})['createdId']
-        print(f'starting {model}', flush=True)
+        print(f'starting {run_id}', flush=True)
         started = time.perf_counter()
-        report = api.call('captions.run', path=project, clipId=clip, modelId=model, language='ar')
+        opts = {'cpuWorkers': workers} if workers > 1 else {}
+        report = api.call('captions.run', path=project, clipId=clip, modelId=model, language='ar', **opts)
         elapsed = time.perf_counter() - started
         text = ' '.join(report['text'])
         heard = norm(text)
         edits = distance(original, heard)
-        result = {'model': model, 'sourceSeconds': measured, 'fixtureSha256': ref['audioSha256'],
+        result = {'model': model, 'run': run_id, 'requestedWorkers': workers, 'sourceSeconds': measured, 'fixtureSha256': ref['audioSha256'],
                   'elapsedSecondsIncludingDownload': elapsed, 'downloaded': report['downloaded'],
                   'sentences': report.get('sentences'), 'captions': report['captions'],
                   'referenceWords': len(original), 'heardWords': len(heard), 'wordEdits': edits,
                   'wordErrorRate': edits / len(original), 'hypothesis': text}
-        Path('out', f'{model}.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
+        Path('out', f'{run_id}.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
         print(json.dumps({k: v for k, v in result.items() if k != 'hypothesis'}), flush=True)
 
 
