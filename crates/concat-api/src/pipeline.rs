@@ -6,13 +6,13 @@ use std::{fs, io::Write, time::{Duration, Instant}};
 
 pub const PIPELINE_LOOK: &str = "concat.teal-orange";
 
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 fn yes() -> bool {
     true
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PipelineSpec {
     pub source: String,
     /// Existing directory where the result folder will be created.
