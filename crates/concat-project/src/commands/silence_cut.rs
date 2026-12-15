@@ -70,13 +70,20 @@ fn spans_are_cuttable(spans: &[SilentSpan]) -> bool {
     true
 }
 
+/// The refusal a person reads when this cut cannot be made as asked.
+fn invalid_cut(reason: &str) -> CommandError {
+    CommandError::InvalidSilenceCut {
+        reason: reason.to_owned(),
+    }
+}
+
 pub(super) fn apply(
     project: &mut Project,
     mint: &mut IdMint,
     spec: SilenceCutSpec,
 ) -> Result<Outcome, CommandError> {
     if spec.clip_ids.is_empty() || spec.clip_ids.len() > 20 || !spans_are_cuttable(&spec.spans) {
-        return Err(invalid_card(
+        return Err(invalid_cut(
             "name 1 to 20 clips and give 1 or more silent spans in time order, each at least 0.05 s",
         ));
     }
@@ -87,7 +94,7 @@ pub(super) fn apply(
             .clips
             .iter()
             .find(|c| &c.id == id)
-            .ok_or_else(|| invalid_card("a named clip is not on the timeline"))?;
+            .ok_or_else(|| invalid_cut("a named clip is not on the timeline"))?;
         if !lanes.contains(&clip.track_id) {
             lanes.push(clip.track_id.clone());
         }

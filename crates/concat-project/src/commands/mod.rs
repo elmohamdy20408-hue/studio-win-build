@@ -1217,6 +1217,13 @@ pub enum CommandError {
         /// Validation detail for the caller.
         reason: String,
     },
+    /// A silence cut could not be made as asked: no clips named, or no
+    /// silent span long enough and in order to cut.
+    #[error("Could not cut the silence: {reason}")]
+    InvalidSilenceCut {
+        /// Validation detail for the caller.
+        reason: String,
+    },
 }
 
 /// Mints ids. Owned by the editor so restored projects advance it past every
