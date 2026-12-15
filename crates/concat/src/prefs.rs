@@ -53,6 +53,12 @@ pub struct Preferences {
     /// whisper's code ("id", "de", ...). `None` is whisper's to hear, and
     /// so is a code whisper no longer knows.
     pub caption_language: Option<String>,
+    /// True when the captions on the timeline were written in a language we
+    /// have measured and know to be unreliable - Arabic, at 17.93% of the
+    /// words wrong on read Arabic and about 70% on Egyptian speech. They are
+    /// a draft to be read, not a final title, and this is the record of that
+    /// so a later run, or a person, can see it.
+    pub captions_need_review: bool,
     /// The chosen speech model id.
     pub tts_model: Option<String>,
     /// The chosen voice id.

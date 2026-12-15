@@ -2437,11 +2437,20 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     host::on_ui(move |studio, app, _| {
                         app.set_automatic_edit_busy(false);
                         match result {
-                            Ok(report) => studio.notify(&format!(
+                            Ok(report) => {
+                                // Captions in a language we know to be
+                                // unreliable are a draft: the record says
+                                // so, beside the log line the export wrote.
+                                if report.captions_need_review != studio.prefs.captions_need_review {
+                                    studio.prefs.captions_need_review = report.captions_need_review;
+                                    studio.prefs.save(&studio.host.dirs);
+                                }
+                                studio.notify(&format!(
                                 "خلص المونتاج: {:.2} دقيقة دخلت، {:.2} خرجت، {} سكتة، {} كابشن. الوقت {:.1} ثانية. {}",
-                                report.minutes_in, report.minutes_out, report.silences, report.captions,
-                                report.total_seconds, report.output,
-                            ), false),
+                                    report.minutes_in, report.minutes_out, report.silences, report.captions,
+                                    report.total_seconds, report.output,
+                                ), false);
+                            }
                             Err(error) => studio.notify(&format!("المونتاج وقف: {error}"), true),
                         }
                     });
