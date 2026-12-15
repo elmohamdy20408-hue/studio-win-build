@@ -75,7 +75,9 @@ jobs:
           $folder = Join-Path $env:RUNNER_TEMP 'مادة العميل\take one'
           New-Item -ItemType Directory -Force $folder | Out-Null
           $clip = Join-Path $folder 'interview 25fps.mp4'
-          & $ff -v error -y -f lavfi -i "testsrc2=size=1920x1080:rate=25:duration=22" -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=22" -ac 2 -c:v libopenh264 -b:v 4M -c:a aac -b:a 160k $clip
+          # A tone with a real pause every third second, so there is silence
+          # to cut: a constant tone has none and the cut is refused.
+          & $ff -v error -y -f lavfi -i "testsrc2=size=1920x1080:rate=25:duration=22" -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=22,volume='if(lt(mod(t,3),2),1,0)':eval=frame" -ac 2 -c:v libopenh264 -b:v 4M -c:a aac -b:a 160k $clip
           if ($LASTEXITCODE -ne 0) { throw 'Could not make the client clip' }
           & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries stream=codec_type,width,height,avg_frame_rate,channels -of json $clip | Set-Content out\client-source.json
           python -u .github\pipeline_run.py enable
