@@ -822,32 +822,11 @@ impl Transcriber {
         self.run(dirs, request, Recipe::SHIPPED, progress)
     }
 
-    /// CPU-only transcription for independent, bounded worker windows.
-    pub fn transcribe_cpu_window(
-        &self,
-        dirs: &AppDirs,
-        request: &TranscribeRequest,
-        threads: usize,
-    ) -> Result<Vec<Segment>, String> {
-        self.run_limited(dirs, request, Recipe { gpu: false, ..Recipe::SHIPPED }, Some(threads), |_| {})
-    }
-
     fn run(
         &self,
         dirs: &AppDirs,
         request: &TranscribeRequest,
         recipe: Recipe,
-        progress: impl FnMut(JobStage) + Send + 'static,
-    ) -> Result<Vec<Segment>, String> {
-        self.run_limited(dirs, request, recipe, None, progress)
-    }
-
-    fn run_limited(
-        &self,
-        dirs: &AppDirs,
-        request: &TranscribeRequest,
-        recipe: Recipe,
-        thread_limit: Option<usize>,
         mut progress: impl FnMut(JobStage) + Send + 'static,
     ) -> Result<Vec<Segment>, String> {
         let job = self.gate.begin("transcription")?;
@@ -890,11 +869,9 @@ impl Transcriber {
         }
 
         // Leave one logical processor for the UI and other work.
-        let threads = thread_limit.map(|limit| limit.clamp(1, 16)).unwrap_or_else(|| {
-            std::thread::available_parallelism()
-                .map(|count| count.get().saturating_sub(1).clamp(1, 16))
-                .unwrap_or(4)
-        });
+        let threads = std::thread::available_parallelism()
+            .map(|count| count.get().saturating_sub(1).clamp(1, 16))
+            .unwrap_or(4);
         // What this machine is, and what whisper was built as: the one line
         // that tells a slow run from a slow machine. `system_info` is
         // whisper's own answer about the instruction sets and the GPU

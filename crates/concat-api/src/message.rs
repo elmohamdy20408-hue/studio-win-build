@@ -191,10 +191,6 @@ pub enum Request {
         /// decide.
         #[serde(default)]
         language: Option<String>,
-        /// Optional CPU workers for overlapping windows. Absent preserves
-        /// normal sequential transcription. The process's CPU budget caps it.
-        #[serde(default)]
-        cpu_workers: Option<usize>,
     },
 
     /// Reports what is inside a media file without touching any project.

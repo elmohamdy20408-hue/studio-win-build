@@ -476,8 +476,8 @@ impl Api {
                 min_silence,
                 padding,
             ),
-            Request::CaptionsRun { path, clip_id, model_id, language, cpu_workers } => Ok(Reply::Captions(
-                self.captions_with_workers(&path, clip_id.as_deref(), model_id.as_deref(), language.as_deref(), cpu_workers)?,
+            Request::CaptionsRun { path, clip_id, model_id, language } => Ok(Reply::Captions(
+                self.captions(&path, clip_id.as_deref(), model_id.as_deref(), language.as_deref())?,
             )),
             Request::MediaProbe { path } => {
                 Ok(Reply::Media(media::probe(&path).map_err(ApiError::failed)?))
@@ -626,17 +626,6 @@ impl Api {
         model_id: Option<&str>,
         language: Option<&str>,
     ) -> Result<CaptionsReport, ApiError> {
-        self.captions_with_workers(path, clip_id, model_id, language, None)
-    }
-
-    fn captions_with_workers(
-        &mut self,
-        path: &str,
-        clip_id: Option<&str>,
-        model_id: Option<&str>,
-        language: Option<&str>,
-        cpu_workers: Option<usize>,
-    ) -> Result<CaptionsReport, ApiError> {
         let model = model_id.unwrap_or("large-v3-turbo-q5_0").to_owned();
         let (clip_id, file, stream, pieces) = {
             let session = self.session(path)?;
@@ -686,43 +675,36 @@ impl Api {
             .map(str::to_owned)
             .or_else(|| (!concat_speech::transcribe::english_only(&model)).then(|| "auto".to_owned()));
 
-        let mut segments = if let Some(workers) = cpu_workers.filter(|workers| *workers > 1) {
-            Self::parallel_captions(&dirs, &file, stream, file_from, file_to, &model, heard_language.as_deref(), workers)?
-        } else {
-            // One pass over the take. Whisper is loaded once and reads it the
-            // way it reads: a second call costs minutes of setup for every half
-            // minute of sound, which on a ten-minute lecture is most of an hour.
-            let mut segments = Vec::new();
-            let mut offset = file_from;
-            while offset < file_to - 1e-6 {
-                let span = (file_to - offset).min(300.0);
-                let request = concat_speech::transcribe::TranscribeRequest {
-                    path: file.clone(),
-                    audio_stream: stream,
-                    source_start: offset,
-                    window: span,
-                    model_id: model.clone(),
-                    language: heard_language.clone(),
-                };
-                let heard_here = transcriber
-                    .transcribe(&dirs, &request, |_stage| {})
-                    .map_err(ApiError::failed)?;
-                for mut segment in heard_here {
-                    segment.start += offset;
-                    segment.end += offset;
-                    segments.push(segment);
-                }
-                log::info!(
-                    "captions: {offset:.1}s..{:.1}s of the take heard {} line(s) so far",
-                    offset + span,
-                    segments.len()
-                );
-                offset += span;
+        // One pass over the take. Whisper is loaded once and reads it the
+        // way it reads: a second call costs minutes of setup for every half
+        // minute of sound, which on a ten-minute lecture is most of an hour.
+        let mut segments = Vec::new();
+        let mut offset = file_from;
+        while offset < file_to - 1e-6 {
+            let span = (file_to - offset).min(300.0);
+            let request = concat_speech::transcribe::TranscribeRequest {
+                path: file.clone(),
+                audio_stream: stream,
+                source_start: offset,
+                window: span,
+                model_id: model.clone(),
+                language: heard_language.clone(),
+            };
+            let heard_here = transcriber
+                .transcribe(&dirs, &request, |_stage| {})
+                .map_err(ApiError::failed)?;
+            for mut segment in heard_here {
+                segment.start += offset;
+                segment.end += offset;
+                segments.push(segment);
             }
-
-            segments
-        };
-        segments.sort_by(|a, b| a.start.total_cmp(&b.start));
+            log::info!(
+                "captions: {offset:.1}s..{:.1}s of the take heard {} line(s) so far",
+                offset + span,
+                segments.len()
+            );
+            offset += span;
+        }
 
         // Measure rows with the actual title font so automatic wrapping
         // cannot make a third line on a narrow portrait frame.
@@ -792,63 +774,6 @@ impl Api {
             text,
             view: Box::new(view),
         })
-    }
-
-    /// Recognise overlapping short windows without allocating a worker for
-    /// every window. Window centres own their own segments; the overlap is
-    /// context and may not duplicate a recognised segment.
-    fn parallel_captions(
-        dirs: &AppDirs,
-        file: &str,
-        stream: Option<u32>,
-        from: f64,
-        to: f64,
-        model: &str,
-        language: Option<&str>,
-        requested: usize,
-    ) -> Result<Vec<concat_speech::transcribe::Segment>, ApiError> {
-        use concat_speech::transcribe::{Segment, TranscribeRequest};
-        let budget = std::thread::available_parallelism().map(|n| n.get().saturating_sub(1).clamp(1, 16)).unwrap_or(2);
-        const CORE: f64 = 27.0;
-        const CONTEXT: f64 = 1.5;
-        let count = ((to - from).max(0.0) / CORE).ceil() as usize;
-        let workers = requested.clamp(1, 3).min(budget).min(count);
-        if workers == 0 { return Ok(Vec::new()); }
-        log::info!("captions: {workers} CPU window workers over {count} windows; thread budget {budget}");
-        let groups = std::thread::scope(|scope| {
-            let mut handles = Vec::new();
-            for worker in 0..workers {
-                handles.push(scope.spawn(move || -> Result<Vec<Segment>, String> {
-                    let reader = concat_speech::Transcriber::new();
-                    let threads = budget / workers + usize::from(worker < budget % workers);
-                    let mut out = Vec::new();
-                    for index in (worker..count).step_by(workers) {
-                        let own_start = from + index as f64 * CORE;
-                        let own_end = (own_start + CORE).min(to);
-                        let start = (own_start - CONTEXT).max(from);
-                        let end = (own_end + CONTEXT).min(to);
-                        let req = TranscribeRequest {
-                            path: file.to_owned(), audio_stream: stream, source_start: start,
-                            window: end - start, model_id: model.to_owned(), language: language.map(str::to_owned),
-                        };
-                        let t = std::time::Instant::now();
-                        for mut s in reader.transcribe_cpu_window(dirs, &req, threads)? {
-                            s.start += start;
-                            s.end += start;
-                            let mid = (s.start + s.end) * 0.5;
-                            if mid < own_start || mid >= own_end { continue; }
-                            s.start = s.start.max(own_start);
-                            s.end = s.end.min(own_end);
-                            out.push(s);
-                        }
-                        log::info!("captions: CPU window {index} [{start:.2}..{end:.2}] worker {worker}, {threads} threads in {:.3} s", t.elapsed().as_secs_f64());
-                    }
-                    Ok(out)
-                }));
-            }
-            handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("A caption worker stopped unexpectedly".to_owned()))).collect::<Result<Vec<_>, _>>()
-        }).map_err(ApiError::failed)?;
-        Ok(groups.into_iter().flatten().collect())
     }
 
     /// [`Request::SilenceCut`]: measure a clip's sound and cut the silence
