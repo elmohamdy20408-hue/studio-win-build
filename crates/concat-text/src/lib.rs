@@ -1682,20 +1682,20 @@ impl Ink {
 
 /// The canvas with the title on it, the block, and every word's box on the
 /// canvas in reading order.
-fn paint(
-    fonts: &Fonts,
-    style: &TitleStyle,
-    width: u32,
-    height: u32,
-) -> Result<(Pixmap, Block, Vec<WordRect>), Error> {
-    // The frame's canvas, for a title with nothing to paint; one with ink
-    // gets a canvas as big as its ink needs, below.
-    let empty = Pixmap::new(width, height).ok_or(Error::Canvas(width, height))?;
-    let frame_h = height as f32;
+/// Measure explicit rows without wrapping or painting, using the same glyph
+/// shaping and line spacing that the title compositor uses.
+pub fn unwrapped_size(fonts: &Fonts, style: &TitleStyle, height: u32) -> Result<(f32, f32), Error> {
+    let (lines, ascent, descent) = set_lines(fonts, style, height as f32, 0.0)?;
+    let width = lines.iter().map(|line| line.width).fold(0.0, f32::max);
+    let pitch = style.line_height.max(0.5) as f32;
+    let drops: f32 = lines.windows(2).map(|pair| pitch * pair[0].em.max(pair[1].em)).sum();
+    Ok((width, drops + lines.first().map_or(ascent, |line| line.ascent)
+        + lines.last().map_or(descent, |line| line.descent)))
+}
+
+fn set_lines(fonts: &Fonts, style: &TitleStyle, frame_h: f32, wrap_w: f32) -> Result<(Vec<Line>, f32, f32), Error> {
     let em = (style.font_size.clamp(0.005, 1.0) as f32) * frame_h;
     let tracking = style.tracking as f32 * frame_h;
-    let line_height = style.line_height.max(0.5) as f32;
-
     // The title's own look and its runs', and which each byte is in.
     let (looks, look_of) = looks_of(style);
     let casting = fonts.cast_looks(style, &looks, &look_of)?;
@@ -1728,6 +1728,47 @@ fn paint(
         })
         .collect();
     let (ascent, descent) = metrics[0];
+
+    // Shape every line with the pen at the origin; placement comes after,
+    // once the block's width is known. Each look's colour goes along: a
+    // `COLR` palette entry of 0xFFFF means "paint it with the text's own".
+    let setter = Setter {
+        faces: &faces,
+        em,
+        tracking,
+        looks: &looks,
+        metrics: &metrics,
+    };
+    let lines: Vec<Line> = style
+        .content
+        .lines()
+        .zip(&casting.paragraphs)
+        .flat_map(|(text, face_of)| {
+            let at = text.as_ptr() as usize - style.content.as_ptr() as usize;
+            let para = Paragraph {
+                text,
+                bidi: ParagraphBidiInfo::new(text, None),
+                face_of,
+                look_of: look_of.get(at..at + text.len()).unwrap_or(&[]),
+            };
+            setter.wrap(&para, wrap_w)
+        })
+        .collect();
+    Ok((lines, ascent, descent))
+}
+
+fn paint(
+    fonts: &Fonts,
+    style: &TitleStyle,
+    width: u32,
+    height: u32,
+) -> Result<(Pixmap, Block, Vec<WordRect>), Error> {
+    // The frame's canvas, for a title with nothing to paint; one with ink
+    // gets a canvas as big as its ink needs, below.
+    let empty = Pixmap::new(width, height).ok_or(Error::Canvas(width, height))?;
+    let frame_h = height as f32;
+    let em = (style.font_size.clamp(0.005, 1.0) as f32) * frame_h;
+    let line_height = style.line_height.max(0.5) as f32;
 
     // The box's limits, where the style sets them; zero is a box the words
     // size.
@@ -1764,31 +1805,7 @@ fn paint(
         (room - 2.0 * pad_x).max(em)
     };
 
-    // Shape every line with the pen at the origin; placement comes after,
-    // once the block's width is known. Each look's colour goes along: a
-    // `COLR` palette entry of 0xFFFF means "paint it with the text's own".
-    let setter = Setter {
-        faces: &faces,
-        em,
-        tracking,
-        looks: &looks,
-        metrics: &metrics,
-    };
-    let lines: Vec<Line> = style
-        .content
-        .lines()
-        .zip(&casting.paragraphs)
-        .flat_map(|(text, face_of)| {
-            let at = text.as_ptr() as usize - style.content.as_ptr() as usize;
-            let para = Paragraph {
-                text,
-                bidi: ParagraphBidiInfo::new(text, None),
-                face_of,
-                look_of: look_of.get(at..at + text.len()).unwrap_or(&[]),
-            };
-            setter.wrap(&para, wrap_w)
-        })
-        .collect();
+    let (lines, ascent, descent) = set_lines(fonts, style, frame_h, wrap_w)?;
     let words_w = lines.iter().map(|line| line.width).fold(0.0, f32::max);
     if words_w <= 0.0 || lines.is_empty() {
         // Nothing to paint: an empty, valid canvas.

@@ -533,8 +533,7 @@ impl Api {
     }
 
     
-    /// Turn transcript segments into sentences. A long sentence stays one
-    /// caption; the renderer wraps its text within the frame.
+    /// Join Whisper segments into spoken sentences before laying out caption cues.
     fn caption_lines(segments: &[concat_speech::transcribe::Segment]) -> Vec<(String, f64, f64)> {
         let mut out = Vec::new();
         let mut pending: Option<(String, f64, f64)> = None;
@@ -567,6 +566,25 @@ impl Api {
         }
         out.extend(pending);
         out
+    }
+
+    /// Fit words into rows before putting two rows at most in each cue.
+    fn caption_rows(sentence: &str, mut fits: impl FnMut(&str) -> Result<bool, ApiError>) -> Result<Vec<String>, ApiError> {
+        let mut rows = Vec::new();
+        let mut row = String::new();
+        let mut count = 0;
+        for word in sentence.split_whitespace() {
+            let trial = if row.is_empty() { word.to_owned() } else { format!("{row} {word}") };
+            if count > 0 && (count == 7 || !fits(&trial)?) {
+                rows.push(std::mem::replace(&mut row, word.to_owned()));
+                count = 1;
+            } else {
+                row = trial;
+                count += 1;
+            }
+        }
+        if !row.is_empty() { rows.push(row); }
+        Ok(rows)
     }
 
     // start on timeline, start in source, duration on timeline, speed
@@ -688,35 +706,56 @@ impl Api {
             offset += span;
         }
 
-        // Coalesce contiguous timeline coverage before adding any titles.
-        // Separate placements are necessary only if the same media was
-        // deliberately placed in disjoint regions of the timeline.
-        let mut commands = Vec::new();
-        let mut text = Vec::new();
+        // Measure rows with the actual title font so automatic wrapping
+        // cannot make a third line on a narrow portrait frame.
+        let (project, video) = {
+            let session = self.session(path)?;
+            (session.project().clone(), session.video())
+        };
+        let base = concat_project::model::TextStyle {
+            font_family: "Hanken Grotesk".to_owned(),
+            font_size: 0.04,
+            font_weight: 600.0,
+            line_height: 1.12,
+            ..Default::default()
+        };
+        let width_limit = 0.88 * f64::from(video.width);
+        let (mut commands, mut text, mut sentences) = (Vec::new(), Vec::new(), 0);
         for (said, from, to) in Self::caption_lines(&segments) {
-            let ranges = Self::caption_ranges(from, to, &pieces);
-            if ranges.is_empty() {
-                continue;
+            let rows = Self::caption_rows(&said, |line| {
+                let style = concat_project::model::TextStyle { content: line.to_owned(), ..base.clone() };
+                let (width, _) = self.titles.unwrapped_size(&project, &style, video.height).map_err(ApiError::failed)?;
+                Ok(f64::from(width) <= width_limit)
+            })?;
+            let num_cues = rows.len().div_ceil(2);
+            let cue_time = (to - from) / num_cues.max(1) as f64;
+            let mut sentence_placed = false;
+            for (index, pair) in rows.chunks(2).enumerate() {
+                let begin = from + index as f64 * cue_time;
+                let finish = if index + 1 == num_cues { to } else { begin + cue_time };
+                let ranges = Self::caption_ranges(begin, finish, &pieces);
+                if ranges.is_empty() { continue; }
+                let content = pair.join("\n");
+                let mut style = concat_project::model::TextStyle { content: content.clone(), ..base.clone() };
+                let (width, _) = self.titles.unwrapped_size(&project, &style, video.height).map_err(ApiError::failed)?;
+                // Only an unusually wide individual word needs to shrink.
+                if f64::from(width) > width_limit {
+                    style.font_size *= width_limit / f64::from(width);
+                }
+                let (_, height) = self.titles.unwrapped_size(&project, &style, video.height).map_err(ApiError::failed)?;
+                // Bottom of the text box at 91%, leaving 8% clear plus 1%
+                // for shadow and descenders. Positive offsets move down.
+                let offset = 0.41 - f64::from(height) / (2.0 * f64::from(video.height));
+                for (start, end) in ranges {
+                    commands.push(Command::AddTextClip {
+                        track_id: None, above: true, start, style: Some(style.clone()),
+                        duration: Some(end - start), offset_y: Some(offset),
+                    });
+                }
+                sentence_placed = true;
+                text.push(content);
             }
-            for (start, end) in ranges {
-                let style = concat_project::model::TextStyle {
-                    content: said.clone(),
-                    font_family: "Hanken Grotesk".to_owned(),
-                    font_size: 0.05,
-                    font_weight: 600.0,
-                    max_width: 0.9,
-                    ..Default::default()
-                };
-                commands.push(Command::AddTextClip {
-                    track_id: None,
-                    above: true,
-                    start,
-                    style: Some(style),
-                    duration: Some(end - start),
-                    offset_y: Some(0.0),
-                });
-            }
-            text.push(said);
+            if sentence_placed { sentences += 1; }
         }
         let captions = text.len();
         let view = if commands.is_empty() {
@@ -730,6 +769,7 @@ impl Api {
             model,
             downloaded,
             segments: segments.len(),
+            sentences,
             captions,
             text,
             view: Box::new(view),
@@ -1536,6 +1576,17 @@ mod tests {
         assert_eq!(Api::caption_ranges(1.0, 6.0, &pieces), [(1.0, 3.0)]);
         let separate = [(0.0, 0.0, 2.0, 1.0), (4.0, 5.0, 2.0, 1.0)];
         assert_eq!(Api::caption_ranges(1.0, 6.0, &separate), [(1.0, 2.0), (4.0, 5.0)]);
+    }
+
+    #[test]
+    fn caption_rows_cap_words_and_keep_text_without_repetition() {
+        let sentence = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen";
+        let rows = Api::caption_rows(sentence, |_| Ok(true)).expect("rows");
+        assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|row| row.split_whitespace().count() <= 7));
+        assert_eq!(rows.join(" "), sentence);
+        let narrow = Api::caption_rows("one two three four", |row| Ok(row.len() <= 8)).expect("rows");
+        assert_eq!(narrow, ["one two", "three", "four"]);
     }
 
     /// An API whose config and data live in a scratch folder that goes

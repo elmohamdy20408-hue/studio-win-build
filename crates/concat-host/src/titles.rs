@@ -195,6 +195,13 @@ impl LivePaintings {
 }
 
 impl Titles {
+    /// Size of the title's explicit rows before they are painted or wrapped.
+    pub fn unwrapped_size(&self, project: &Project, style: &TextStyle, height: u32) -> Result<(f32, f32), String> {
+        let mut held = self.fonts.lock().unwrap_or_else(|e| e.into_inner());
+        let fonts = self.fonts_for(project, &mut held);
+        concat_text::unwrapped_size(fonts, &title_style(style), height).map_err(|error| error.to_string())
+    }
+
     /// Whether the chosen face lacks Arabic glyphs used in the title, before fallback.
     pub fn needs_arabic_fallback(&self, project: &Project, family: &str, weight: u16, text: &str) -> bool {
         if !text.chars().any(|c| matches!(u32::from(c), 0x0600..=0x06ff | 0x0750..=0x077f | 0x0870..=0x08ff | 0xfb50..=0xfdff | 0xfe70..=0xfeff)) {

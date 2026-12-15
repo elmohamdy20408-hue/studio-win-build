@@ -36,6 +36,7 @@ pub struct PipelineReport {
     pub silence_seconds_removed: f64,
     pub look: String,
     pub captions: usize,
+    pub sentences: usize,
     pub caption_lines: Vec<String>,
     pub captions_model_downloaded: bool,
     pub total_seconds: f64,
@@ -145,7 +146,7 @@ impl Api {
         let report = PipelineReport {
             source, project, output, report: report_path.clone(), width: spec.width, height: spec.height,
             minutes_in: before / 60.0, minutes_out: after / 60.0, silences: cut.count,
-            silence_seconds_removed: cut.removed_seconds, look: spec.look.clone(), captions: captions.captions,
+            silence_seconds_removed: cut.removed_seconds, look: spec.look.clone(), captions: captions.captions, sentences: captions.sentences,
             caption_lines: captions.text, captions_model_downloaded: captions.downloaded,
             total_seconds: started.elapsed().as_secs_f64(), step_seconds: times,
         };

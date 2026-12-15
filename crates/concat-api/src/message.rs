@@ -462,7 +462,9 @@ pub struct CaptionsReport {
     pub downloaded: bool,
     /// How many things were said.
     pub segments: usize,
-    /// How many spoken sentences were placed, counted once per sentence.
+    /// How many spoken sentences were placed.
+    pub sentences: usize,
+    /// How many caption cues were placed; long sentences may use more than one.
     pub captions: usize,
     /// The words, in order, for a caller that wants to read them.
     pub text: Vec<String>,
