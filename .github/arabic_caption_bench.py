@@ -83,6 +83,54 @@ def fixture(installed, location, reference, archive):
     Path('out', 'arabic-90.mp4').write_bytes(video.read_bytes())
 
 
+def egyptian_fixture(installed, location):
+    from urllib.request import Request, urlopen
+    work = Path(location)
+    work.mkdir(parents=True, exist_ok=True)
+    ff = str(Path(installed) / 'ffmpeg.exe')
+    revision = 'b0ae14b4b8fbd209bbadf2cb94dd56fe0b648d45'
+    base = ('https://huggingface.co/datasets/marioraafat10/arzen-clean/resolve/'
+            + revision + '/test/')
+    def fetch(url):
+        with urlopen(Request(url, headers={'User-Agent': 'Elmohamdy-Studio-ASR-QA/1'}), timeout=30) as stream:
+            return stream.read(4_000_000)
+    metadata = list(csv.DictReader(fetch(base + 'metadata.csv').decode('utf-8-sig').splitlines()))
+    conversation = 'C03-R04-S04'
+    rows = sorted((r for r in metadata if r['recording'] == conversation and r['role'] == 'participant'),
+                  key=lambda r: float(r['start']))
+    refs = []
+    combined = work / 'speech.wav'
+    with wave.open(str(combined), 'wb') as audio:
+        audio.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
+        for row in rows:
+            name = row['file_name']
+            if not re.fullmatch(r'audio/[A-Za-z0-9_-]+[.]flac', name):
+                continue
+            tmp = work / 'piece.flac'
+            tmp.write_bytes(fetch(base + name))
+            pcm = work / 'piece.wav'
+            run(ff, '-v', 'error', '-y', '-i', str(tmp), '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(pcm))
+            with wave.open(str(pcm)) as piece:
+                frames = piece.getnframes()
+                if audio.getnframes() + frames > 90 * 16000:
+                    break
+                audio.writeframes(piece.readframes(frames))
+            refs.append({'source': name, 'start': row['start'], 'text': row['text'], 'codeswitched': row['has_codeswitch']})
+            if audio.getnframes() >= 85 * 16000:
+                break
+        total = audio.getnframes() / 16000
+        assert total > 80, total
+        audio.writeframes(b'\0' * (90 * 16000 - audio.getnframes()) * 2)
+    video = work / 'arabic-90.mp4'
+    run(ff, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=640x360:r=30', '-i', str(combined),
+        '-t', '90', '-c:v', 'libopenh264', '-c:a', 'aac', str(video))
+    reference = {'source': 'https://huggingface.co/datasets/marioraafat10/arzen-clean', 'revision': revision,
+                 'recording': conversation, 'license': 'CC BY-SA 4.0', 'clipSeconds': total, 'clips': refs,
+                 'audioSha256': hashlib.sha256(combined.read_bytes()).hexdigest(),
+                 'transcript': ' '.join(r['text'] for r in refs)}
+    Path('out', 'reference.json').write_text(json.dumps(reference, ensure_ascii=False, indent=2), encoding='utf-8')
+
+
 def benchmark(installed, location, models):
     work = Path(location)
     video = work / 'arabic-90.mp4'
@@ -124,6 +172,8 @@ if __name__ == '__main__':
     action, *args = sys.argv[1:]
     if action == 'fixture':
         fixture(*args)
+    elif action == 'egyptian':
+        egyptian_fixture(*args)
     elif action == 'bench':
         benchmark(args[0], args[1], args[2:])
     else:

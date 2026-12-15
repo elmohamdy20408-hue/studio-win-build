@@ -8,7 +8,7 @@ on:
       mode:
         description: Compare model sizes, or compare warm Small sequential vs two workers
         type: choice
-        options: [models, workers]
+        options: [models, workers, egyptian]
         default: models
 permissions:
   actions: read
@@ -29,6 +29,8 @@ jobs:
           path: setup
       - name: Prepare one Arabic test take and install the program
         shell: pwsh
+        env:
+          BENCH_MODE: ${{ inputs.mode }}
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force out | Out-Null
@@ -37,16 +39,21 @@ jobs:
           $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
           $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
-          $rev = 'be675a8bc08e10d67498831e25d9f87e7e498336'
-          $base = "https://huggingface.co/datasets/google/fleurs/resolve/$rev/data/ar_eg"
-          $tsv = "$env:RUNNER_TEMP\arabic.tsv"
-          $archive = "$env:RUNNER_TEMP\arabic.tar.gz"
-          curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 --output $tsv "$base/test.tsv"
-          if ($LASTEXITCODE -ne 0) { throw 'Could not get the FLEURS reference' }
-          curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 --output $archive "$base/audio/test.tar.gz"
-          if ($LASTEXITCODE -ne 0) { throw 'Could not download the FLEURS test audio' }
-          'Google FLEURS, Egyptian Arabic test split. CC BY. https://huggingface.co/datasets/google/fleurs' | Set-Content out\attribution.txt
-          python -u .github\arabic_caption_bench.py fixture $installed "$env:USERPROFILE\ArabicBench" $tsv $archive
+          if ($env:BENCH_MODE -eq 'egyptian') {
+            'ArzEn test speech and human transcription, cleaned ArzEn copy by marioraafat10, CC BY-SA 4.0. https://huggingface.co/datasets/marioraafat10/arzen-clean' | Set-Content out\attribution.txt
+            python -u .github\arabic_caption_bench.py egyptian $installed "$env:USERPROFILE\ArabicBench"
+          } else {
+            $rev = 'be675a8bc08e10d67498831e25d9f87e7e498336'
+            $base = "https://huggingface.co/datasets/google/fleurs/resolve/$rev/data/ar_eg"
+            $tsv = "$env:RUNNER_TEMP\arabic.tsv"
+            $archive = "$env:RUNNER_TEMP\arabic.tar.gz"
+            curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 --output $tsv "$base/test.tsv"
+            if ($LASTEXITCODE -ne 0) { throw 'Could not get the FLEURS reference' }
+            curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 --output $archive "$base/audio/test.tar.gz"
+            if ($LASTEXITCODE -ne 0) { throw 'Could not download the FLEURS test audio' }
+            'Google FLEURS, Egyptian Arabic test split. CC BY. https://huggingface.co/datasets/google/fleurs' | Set-Content out\attribution.txt
+            python -u .github\arabic_caption_bench.py fixture $installed "$env:USERPROFILE\ArabicBench" $tsv $archive
+          }
           if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the test audio' }
           "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
       - name: Run caption benchmarks on the same installed app and runner
@@ -59,7 +66,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
           $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           try {
-            $models = if ($env:BENCH_MODE -eq 'workers') { @('small:cold','small:1','small:2') } else { @('base','small','large-v3-turbo-q5_0') }
+            $models = if ($env:BENCH_MODE -eq 'workers') { @('small:cold','small:1','small:2') } elseif ($env:BENCH_MODE -eq 'egyptian') { @('small','large-v3-turbo-q5_0') } else { @('base','small','large-v3-turbo-q5_0') }
             python -u .github\arabic_caption_bench.py bench $env:STUDIO_INSTALLED "$env:USERPROFILE\ArabicBench" @models
             $result = $LASTEXITCODE
           } finally {
