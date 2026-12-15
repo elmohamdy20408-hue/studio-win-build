@@ -354,7 +354,16 @@ fn check_builtin() -> Result<(), Box<dyn Error>> {
             continue;
         }
         probed += 1;
-        let problems = package_probes(package, &mut gpu);
+        let mut problems = package_probes(package, &mut gpu);
+        // A device that stopped answering is the machine's, not this
+        // package's: the software rasteriser on a runner dies after a dozen
+        // probes and every package after it reads as broken. The device is
+        // made again and the package asked once more, so what is printed is
+        // what this package did.
+        if problems.iter().any(|problem| problem.contains("did not answer")) {
+            gpu = None;
+            problems = package_probes(package, &mut gpu);
+        }
         if problems.is_empty() {
             println!("ok    {id}");
         } else {
