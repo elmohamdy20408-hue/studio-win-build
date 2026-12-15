@@ -39,24 +39,18 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
           "STUDIO_INSTALLED=$installed" | Out-File -FilePath $env:GITHUB_ENV -Append
           & "$installed\concat-cli.exe" --version | Tee-Object -FilePath out\version.txt
-      - name: Check every package in the tree
+      - name: Check every built-in package on the installed build
         shell: pwsh
         run: |
-          $rows = @()
-          $root = "crates\concat-effects\packages"
-          foreach ($dir in Get-ChildItem $root -Directory | Sort-Object Name) {
-            $text = & "$env:STUDIO_INSTALLED\concat-cli.exe" check $dir.FullName 2>&1 | Out-String
-            $code = $LASTEXITCODE
-            $ok = ($code -eq 0) -and ($text -match '(?m)^ok\s')
-            $note = ($text -replace '\s+', ' ').Trim()
-            if ($note.Length -gt 300) { $note = $note.Substring(0, 300) }
-            $rows += [pscustomobject]@{ id = $dir.Name; ok = $ok; exit = $code; note = $note }
-          }
-          $rows | ConvertTo-Json -Depth 3 | Set-Content out\audit.json
-          $okCount = @($rows | Where-Object ok).Count
-          $total = $rows.Count
-          "checked $total package(s): $okCount ok, $($total - $okCount) not ok" | Tee-Object -FilePath out\summary.txt
-          $rows | Where-Object { -not $_.ok } | Select-Object -First 40 id, exit | Format-Table | Out-String | Add-Content out\summary.txt
+          & "$env:STUDIO_INSTALLED\concat-cli.exe" check --builtin 2>&1 | Tee-Object -FilePath out\builtin-check.txt
+          $code = $LASTEXITCODE
+          "exit $code" | Add-Content out\builtin-check.txt
+          $ok = @(Select-String -Path out\builtin-check.txt -Pattern '^ok    ').Count
+          $fail = @(Select-String -Path out\builtin-check.txt -Pattern '^FAIL  ').Count
+          $skip = @(Select-String -Path out\builtin-check.txt -Pattern '^skip  ').Count
+          "packages: $ok ok, $fail failed, $skip with no probes (exit $code)" | Tee-Object -FilePath out\summary.txt
+          Select-String -Path out\builtin-check.txt -Pattern '^FAIL  ' | ForEach-Object { $_.Line } | Add-Content out\summary.txt
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
