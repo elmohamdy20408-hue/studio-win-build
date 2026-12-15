@@ -13,7 +13,7 @@ on:
       route:
         description: Drive one API request or click the desktop button
         type: choice
-        options: [api, button, source-proof, no-captions, draw-workers]
+        options: [api, button, source-proof, no-captions, draw-workers, worker-curve]
         default: api
 permissions:
   actions: read
@@ -118,6 +118,43 @@ jobs:
           }
           if ((Get-FileHash out\workers-1\decoded.txt).Hash -ne (Get-FileHash out\workers-auto\decoded.txt).Hash) {
             throw 'Decoded frames or audio differ between draw modes'
+          }
+      - name: Measure the frame worker curve
+        if: inputs.route == 'worker-curve'
+        shell: pwsh
+        env:
+          TEST_SECONDS: ${{ inputs.seconds }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -u .github\pipeline_run.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          $ff = "$env:STUDIO_INSTALLED\ffmpeg.exe"
+          foreach ($mode in @('1', '2', '3', '4')) {
+            $env:CONCAT_CPU_DRAW_WORKERS = $mode
+            $trial = "out\curve-$mode"
+            New-Item -ItemType Directory -Force $trial | Out-Null
+            $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput "$trial\stdout.txt" -RedirectStandardError "$trial\stderr.txt"
+            $peak = 0
+            try {
+              python -u .github\edit_without_captions.py $env:RAW "$env:USERPROFILE\auto-curve-$mode" $env:STUDIO_INSTALLED $env:TEST_SECONDS
+              $status = $LASTEXITCODE
+              $live = Get-Process -Id $app.Id -ErrorAction SilentlyContinue
+              if ($live) { $peak = $live.PeakWorkingSet64 }
+            } finally {
+              if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+              Remove-Item "$env:LOCALAPPDATA\app.concat.editor\startup\running" -ErrorAction SilentlyContinue
+            }
+            if ($status -ne 0) { throw "Curve trial $mode failed ($status)" }
+            Move-Item -Path out\report.json,out\film-probe.json,out\film.mp4 -Destination $trial
+            & $ff -v error -y -i "$trial\film.mp4" -map 0:v:0 -map 0:a:0 -f framemd5 "$trial\decoded.txt"
+            if ($LASTEXITCODE -ne 0) { throw "Could not hash curve trial $mode" }
+            $peakMb = [math]::Round($peak / 1MB, 1)
+            "$mode workers: peak working set $peakMb MB, export $((Get-Content $trial\report.json -Raw | ConvertFrom-Json).stepSeconds.export) s" | Tee-Object -Append out\worker-curve.txt
+          }
+          foreach ($mode in @('2', '3', '4')) {
+            if ((Get-FileHash "out\curve-1\decoded.txt").Hash -ne (Get-FileHash "out\curve-$mode\decoded.txt").Hash) {
+              throw "Decoded frames or audio differ at $mode workers"
+            }
           }
       - uses: actions/upload-artifact@v4
         if: always()
