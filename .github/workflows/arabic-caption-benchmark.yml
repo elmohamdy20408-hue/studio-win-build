@@ -1,0 +1,65 @@
+name: arabic-caption-benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: Existing tested Windows installer run
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  bench:
+    runs-on: windows-2022
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+      - name: Prepare one Arabic test take and install the program
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force out | Out-Null
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          $rev = 'be675a8bc08e10d67498831e25d9f87e7e498336'
+          $base = "https://huggingface.co/datasets/google/fleurs/resolve/$rev/data/ar_eg"
+          $tsv = "$env:RUNNER_TEMP\arabic.tsv"
+          $archive = "$env:RUNNER_TEMP\arabic.tar.gz"
+          curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 --output $tsv "$base/test.tsv"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not get the FLEURS reference' }
+          curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 --output $archive "$base/audio/test.tar.gz"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the FLEURS test audio' }
+          'Google FLEURS, Egyptian Arabic test split. CC BY. https://huggingface.co/datasets/google/fleurs' | Set-Content out\attribution.txt
+          python -u .github\arabic_caption_bench.py fixture $installed "$env:USERPROFILE\ArabicBench" $tsv $archive
+          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the test audio' }
+          "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
+      - name: Compare base, small and large on the same installed app and runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -u .github\pipeline_run.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          try {
+            python -u .github\arabic_caption_bench.py bench $env:STUDIO_INSTALLED "$env:USERPROFILE\ArabicBench" base small large-v3-turbo-q5_0
+            $result = $LASTEXITCODE
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+          }
+          if ($result -ne 0) { throw "Caption benchmark failed ($result)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arabic-caption-proof
+          path: out/*
