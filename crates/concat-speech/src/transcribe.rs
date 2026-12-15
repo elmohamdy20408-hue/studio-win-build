@@ -840,7 +840,7 @@ impl Transcriber {
         let model_path = model_file(dirs, &request.model_id)?;
         if !model_path.is_file() {
             return Err(format!(
-                "model {} is not downloaded - see Settings > Transcriber",
+                "the {} model is not downloaded yet - open Settings, then Transcriber, and download it",
                 request.model_id
             ));
         }

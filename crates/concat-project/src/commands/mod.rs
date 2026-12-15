@@ -1154,7 +1154,7 @@ pub enum CommandError {
     #[error("That media is not a template slot.")]
     NotASlot,
     /// A clip-placing command named media no longer in the bin.
-    #[error("That media is no longer in the bin.")]
+    #[error("That media is no longer in the media library.")]
     MediaGone,
     /// A clip-placing command named a track no longer on the timeline.
     #[error("That track no longer exists.")]
