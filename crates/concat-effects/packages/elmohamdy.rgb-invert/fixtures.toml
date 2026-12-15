@@ -1,7 +1,15 @@
+# Colours here are the working space: linear light, 1.0 the white of an SDR
+# picture. This package draws in the display encoding (`space = "display"`),
+# so a level x goes to the shader as x^(1/2.4) - the engine's display gamma,
+# 2.4, as `to_display` in shader.rs writes it - comes back negated, and is
+# read as (1 - x^(1/2.4))^2.4. The two full-negative probes below are that
+# formula, not a rounded guess: 0.2 -> 0.1793, 0.4 -> 0.0636, 0.7 -> 0.0086.
+
 [[probe]]
 name = "full display negative preserves alpha"
 input = [0.2, 0.4, 0.7, 0.8]
-expect = [0.8, 0.6, 0.3, 0.8]
+expect = [0.1793, 0.0636, 0.0086, 0.8]
+
 [[probe]]
 name = "zero identity"
 params = { amount = 0 }
@@ -18,4 +26,4 @@ expect = [0.2, 0.4, 0.7, 1]
 name = "maximum is the full negative"
 at = "max"
 input = [0.2, 0.4, 0.7, 0.8]
-expect = [0.8, 0.6, 0.3, 0.8]
+expect = [0.1793, 0.0636, 0.0086, 0.8]
