@@ -19,6 +19,10 @@ pub struct PipelineSpec {
     pub look: String,
     #[serde(default)]
     pub language: Option<String>,
+    /// True when the person has already been told what Arabic costs us and
+    /// wants the captions anyway; see [`Api::captions`].
+    #[serde(default)]
+    pub confirm_arabic: bool,
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -39,6 +43,10 @@ pub struct PipelineReport {
     pub sentences: usize,
     pub caption_lines: Vec<String>,
     pub captions_model_downloaded: bool,
+    /// The language whisper heard, by its code.
+    pub caption_language: Option<String>,
+    /// True when the captions must be read before they are trusted.
+    pub captions_need_review: bool,
     pub total_seconds: f64,
     pub step_seconds: BTreeMap<&'static str, f64>,
 }
@@ -120,7 +128,13 @@ impl Api {
         times.insert("colour", step.elapsed().as_secs_f64());
 
         let step = timer("captions");
-        let captions = self.captions(&project, parts.first().map(String::as_str), None, spec.language.as_deref())?;
+        let captions = self.captions(
+            &project,
+            parts.first().map(String::as_str),
+            None,
+            spec.language.as_deref(),
+            spec.confirm_arabic,
+        )?;
         times.insert("captions", step.elapsed().as_secs_f64());
         self.save(&project, None)?;
 
@@ -148,6 +162,7 @@ impl Api {
             minutes_in: before / 60.0, minutes_out: after / 60.0, silences: cut.count,
             silence_seconds_removed: cut.removed_seconds, look: spec.look.clone(), captions: captions.captions, sentences: captions.sentences,
             caption_lines: captions.text, captions_model_downloaded: captions.downloaded,
+            caption_language: captions.language, captions_need_review: captions.needs_review,
             total_seconds: started.elapsed().as_secs_f64(), step_seconds: times,
         };
         self.writable(&report_path)?;

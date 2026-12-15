@@ -191,6 +191,11 @@ pub enum Request {
         /// decide.
         #[serde(default)]
         language: Option<String>,
+        /// True when the caller has already been told what Arabic costs us
+        /// and wants the captions anyway. Without it an Arabic take stops
+        /// at [`ErrorCode::Confirmation`] and nothing is written.
+        #[serde(default)]
+        confirm_arabic: bool,
     },
 
     /// Reports what is inside a media file without touching any project.
@@ -468,6 +473,11 @@ pub struct CaptionsReport {
     pub captions: usize,
     /// The words, in order, for a caller that wants to read them.
     pub text: Vec<String>,
+    /// The language whisper heard, by its code.
+    pub language: Option<String>,
+    /// True when these captions must be read before they are trusted: the
+    /// language is one we have measured and know to be unreliable.
+    pub needs_review: bool,
     /// The project after the captions went on.
     pub view: Box<EditorView>,
 }
@@ -677,6 +687,9 @@ pub enum ErrorCode {
     /// The edit layer said no. The message is the sentence the window
     /// would show, and the state is as it was.
     Refused,
+    /// The run stopped to ask a person first: nothing was changed, and the
+    /// same request with its confirmation set goes ahead.
+    Confirmation,
     /// A one-at-a-time job is already running.
     Busy,
     /// The job was stopped by [`Request::ExportCancel`].
@@ -703,6 +716,7 @@ impl ErrorCode {
             ErrorCode::Busy => -32004,
             ErrorCode::Cancelled => -32005,
             ErrorCode::Unauthorized => -32006,
+            ErrorCode::Confirmation => -32007,
         }
     }
 }

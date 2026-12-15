@@ -2388,6 +2388,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     width: frame.as_ref().map_or(1080, |frame| frame.width),
                     height: frame.as_ref().map_or(1920, |frame| frame.height),
                     look: concat_api::PIPELINE_LOOK.to_owned(), language: None,
+                    // The window asks its own question when the take turns
+                    // out to be Arabic; see the retry below.
+                    confirm_arabic: false,
                 };
                 let exporter = studio.host.exporter.clone();
                 app.set_automatic_edit_busy(true);

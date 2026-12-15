@@ -476,9 +476,15 @@ impl Api {
                 min_silence,
                 padding,
             ),
-            Request::CaptionsRun { path, clip_id, model_id, language } => Ok(Reply::Captions(
-                self.captions(&path, clip_id.as_deref(), model_id.as_deref(), language.as_deref())?,
-            )),
+            Request::CaptionsRun { path, clip_id, model_id, language, confirm_arabic } => {
+                Ok(Reply::Captions(self.captions(
+                    &path,
+                    clip_id.as_deref(),
+                    model_id.as_deref(),
+                    language.as_deref(),
+                    confirm_arabic,
+                )?))
+            }
             Request::MediaProbe { path } => {
                 Ok(Reply::Media(media::probe(&path).map_err(ApiError::failed)?))
             }
@@ -625,6 +631,7 @@ impl Api {
         clip_id: Option<&str>,
         model_id: Option<&str>,
         language: Option<&str>,
+        confirm_arabic: bool,
     ) -> Result<CaptionsReport, ApiError> {
         let model = model_id.unwrap_or("large-v3-turbo-q5_0").to_owned();
         let (clip_id, file, stream, pieces) = {
@@ -706,6 +713,29 @@ impl Api {
             offset += span;
         }
 
+        // What whisper heard, as it said it. Arabic is the one language we
+        // have measured and know to be unreliable: 17.93% of the words wrong
+        // on read Arabic, 70.06% with Small and 81.36% with Large on a real
+        // Egyptian interview against a human transcript. Captions that are
+        // wrong are worse than none on a client's film, so the caller is
+        // asked first and nothing is written without its yes.
+        let heard = segments.iter().find_map(|segment| segment.language.clone());
+        let arabic = heard
+            .as_deref()
+            .is_some_and(|code| code.to_ascii_lowercase().starts_with("ar"));
+        if arabic && !confirm_arabic {
+            return Err(ApiError::new(
+                ErrorCode::Confirmation,
+                "the speech is Arabic, and our transcription is not reliable there yet: about 18% of the words wrong on read Arabic and about 70% on Egyptian speech. Add captions anyway? They are marked as needing review.",
+            ));
+        }
+        if arabic {
+            log::info!(
+                "captions: Arabic heard ({}) - the captions are marked as needing review",
+                heard.as_deref().unwrap_or("ar")
+            );
+        }
+
         // Measure rows with the actual title font so automatic wrapping
         // cannot make a third line on a narrow portrait frame.
         let (project, video) = {
@@ -772,6 +802,8 @@ impl Api {
             sentences,
             captions,
             text,
+            language: heard,
+            needs_review: arabic,
             view: Box::new(view),
         })
     }
