@@ -32,6 +32,12 @@ assert all(value > 0 for value in reply['stepSeconds'].values()), reply['stepSec
 assert sum(reply['stepSeconds'].values()) <= reply['totalSeconds'] + 0.01
 assert reply['captions'] == len(reply['captionLines']) and reply['captions'] > 0
 assert reply['look'] == 'concat.teal-orange'
+if 'sentences' in reply:
+    assert 0 < reply['sentences'] <= reply['captions']
+    for cue in reply['captionLines']:
+        rows = cue.splitlines()
+        assert 1 <= len(rows) <= 2 and all(1 <= len(row.split()) <= 7 for row in rows), cue
+
 for filename, data in [('report.json', reply), ('film-probe.json', proof)]:
     Path('out', filename).write_text(json.dumps(data, indent=2), encoding='utf-8')
 shutil.copyfile(result, Path('out', 'film.mp4'))
