@@ -1592,6 +1592,75 @@ fn windows_cpu() -> bool {
         .is_ok_and(|mode| mode.trim().eq_ignore_ascii_case("software"))
 }
 
+/// Single-worker by default until the installed comparison proves the pool.
+fn cpu_draw_workers(width: u32, height: u32) -> usize {
+    let available = std::thread::available_parallelism()
+        .map_or(1, |count| count.get().saturating_sub(1).max(1));
+    let frame_bytes = u64::from(width).saturating_mul(u64::from(height)).saturating_mul(4).max(1);
+    let memory_cap = (192 * 1024 * 1024 / (frame_bytes * 3)).max(1) as usize;
+    std::env::var("CONCAT_CPU_DRAW_WORKERS").ok().and_then(|mode| {
+        if mode.eq_ignore_ascii_case("auto") { Some(available) } else { mode.parse::<usize>().ok() }
+    }).unwrap_or(1).clamp(1, available.min(memory_cap).min(8))
+}
+
+type CpuResult = (Frame, std::time::Duration);
+type CpuWork = (FramePlan, std::sync::mpsc::Sender<CpuResult>);
+
+/// Decode still advances in order on the export thread. Independent render
+/// workers only consume fully owned plans; their results reach the encoders
+/// in input order, regardless of when the workers finish.
+struct CpuDrawPool {
+    workers: Vec<std::sync::mpsc::SyncSender<CpuWork>>,
+    threads: Vec<std::thread::JoinHandle<()>>,
+    pending: std::collections::VecDeque<std::sync::mpsc::Receiver<CpuResult>>,
+    next: usize,
+}
+
+impl CpuDrawPool {
+    fn new(count: usize, treatments: &[Treatment], transitions: &[TransitionSpan]) -> Result<Self, String> {
+        let mut out = Self { workers: Vec::new(), threads: Vec::new(), pending: Default::default(), next: 0 };
+        let treatments: Arc<[Treatment]> = Arc::from(treatments.to_vec());
+        let transitions: Arc<[TransitionSpan]> = Arc::from(transitions.to_vec());
+        for index in 0..count {
+            let (send, work) = std::sync::mpsc::sync_channel::<CpuWork>(1);
+            let treatments = treatments.clone();
+            let transitions = transitions.clone();
+            let thread = std::thread::Builder::new().name(format!("concat-cpu-draw-{index}"))
+                .spawn(move || {
+                    let mut compositor = CpuCompositor;
+                    while let Ok((plan, answer)) = work.recv() {
+                        let begun = std::time::Instant::now();
+                        let frame = composite_treated(&mut compositor, &plan, &treatments, &transitions);
+                        if answer.send((frame, begun.elapsed())).is_err() { break; }
+                    }
+                }).map_err(|error| format!("Could not start CPU draw worker: {error}"))?;
+            out.workers.push(send);
+            out.threads.push(thread);
+        }
+        Ok(out)
+    }
+
+    fn submit(&mut self, plan: FramePlan) -> Result<(), String> {
+        let (answer, result) = std::sync::mpsc::channel();
+        self.workers[self.next].send((plan, answer)).map_err(|_| "A CPU draw worker stopped".to_owned())?;
+        self.next = (self.next + 1) % self.workers.len();
+        self.pending.push_back(result);
+        Ok(())
+    }
+
+    fn collect(&mut self) -> Result<Option<CpuResult>, String> {
+        self.pending.pop_front().map(|rx| rx.recv().map_err(|_| "A CPU draw worker did not return its frame".to_owned())).transpose()
+    }
+}
+
+impl Drop for CpuDrawPool {
+    fn drop(&mut self) {
+        self.pending.clear();
+        self.workers.clear();
+        for thread in self.threads.drain(..) { let _ = thread.join(); }
+    }
+}
+
 fn cpu_picture_supported(request: &ExportRequest, visible: &[&ExportClip], transitions: &[TransitionSpan]) -> Result<(), String> {
     if request.hdr || request.color_space != ColorSpace::Sdr || request.ten_bit {
         return Err("CPU export supports 8-bit SDR only. Choose SDR and turn off 10-bit colour.".into());
@@ -1792,6 +1861,7 @@ fn render_picture(
         cpu_picture_supported(request, visible, &transitions)?;
     }
     let mut cpu = CpuCompositor;
+    let cpu_workers = if cpu_only { cpu_draw_workers(request.width, request.height) } else { 0 };
     // Which chip and API the file is drawn on: the first thing a report of
     // an export gone wrong needs to say, and until now could not (#202).
     if let Some(gpu) = &compositor {
@@ -1802,7 +1872,7 @@ fn render_picture(
             return Err(format!("{}×{} is more than {} can draw; the most it takes is {most} a side", request.width, request.height, adapter.name));
         }
     } else {
-        log::info!("export: drawing with the CPU compositor, no graphics device");
+        log::info!("export: drawing with the CPU compositor, {cpu_workers} frame worker(s), no graphics device");
     }
 
     let BuiltTimeline {
@@ -1898,6 +1968,9 @@ fn render_picture(
         // drawing the frame, and handing it to the encoder.
         let begun = std::time::Instant::now();
         let mut spent = Spent::default();
+        let mut cpu_pool = if cpu_workers > 1 {
+            Some(CpuDrawPool::new(cpu_workers, &treatments, &transitions)?)
+        } else { None };
 
         // The frames on their way back from the device, oldest first, each
         // with its index and the plan it was drawn from; see `Device`. A
@@ -2091,7 +2164,17 @@ fn render_picture(
                 if frame_plan.layers.iter().any(|layer| layer.effects.iter().any(|pass| !concat_render::cpu_pass_supported(pass)) || !layer.warp.is_none()) {
                     return Err("CPU rendering cannot draw a shader in this frame.".into());
                 }
-                drawn.push(Drawn::Rgba(composite_treated(&mut cpu, &frame_plan, &treatments, &transitions)));
+                if let Some(pool) = &mut cpu_pool {
+                    if pool.pending.len() == cpu_workers && let Some((frame, elapsed)) = pool.collect()? {
+                        spent.cpu_work += elapsed;
+                        drawn.push(Drawn::Rgba(frame));
+                    }
+                    pool.submit(frame_plan)?;
+                } else {
+                    let began = std::time::Instant::now();
+                    drawn.push(Drawn::Rgba(composite_treated(&mut cpu, &frame_plan, &treatments, &transitions)));
+                    spent.cpu_work += began.elapsed();
+                }
             }
             let queueing = std::time::Instant::now();
             spent.drawing += queueing - drawing;
@@ -2137,6 +2220,19 @@ fn render_picture(
                 taken = drawn.into_iter().all(|frame| writer.write(frame));
             }
         }
+        if let Some(pool) = &mut cpu_pool {
+            while taken && !pool.pending.is_empty() {
+                reporter.cancelled()?;
+                let drawing = std::time::Instant::now();
+                if let Some((frame, elapsed)) = pool.collect()? {
+                    spent.cpu_work += elapsed;
+                    spent.drawing += drawing.elapsed();
+                    let queueing = std::time::Instant::now();
+                    taken = writer.write(Drawn::Rgba(frame));
+                    spent.waiting += queueing.elapsed();
+                }
+            }
+        }
         if !taken {
             let (written, error) = match writer.finish() {
                 Err(stopped) => stopped,
@@ -2154,6 +2250,7 @@ fn render_picture(
             Ok(encoding) => {
                 spent.encoding = encoding;
                 spent.log(total_frames, begun.elapsed());
+                if cpu_only { log::info!("export: CPU draw workers {cpu_workers}; {:.2} s aggregate draw time", spent.cpu_work.as_secs_f64()); }
                 return Ok(());
             }
             Err((written, error)) => {
@@ -2328,6 +2425,7 @@ impl Drop for Writer {
 struct Spent {
     reading: std::time::Duration,
     drawing: std::time::Duration,
+    cpu_work: std::time::Duration,
     /// On the encoder's own thread, alongside the reading and drawing.
     encoding: std::time::Duration,
     /// The reading and drawing held up by an encoder behind them.
