@@ -35,14 +35,17 @@ if (Select-String -Path "$out\run.log" -SimpleMatch 'MODE gpu ADAPTER' | Select-
 }
 
 foreach ($mode in @('gpu', 'cpu')) {
+  if (-not (Test-Path "$out\$mode.mp4")) { continue }
   & "$here\ffprobe.exe" -v error -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate -show_entries format=duration,size -of json "$out\$mode.mp4" |
     Set-Content "$out\$mode-probe.json"
-}
-& "$here\ffmpeg.exe" -v error -i "$out\gpu.mp4" -i "$out\cpu.mp4" -lavfi psnr -f null - 2>&1 |
-  Set-Content "$out\psnr.txt"
-Get-Content "$out\psnr.txt" | Add-Content "$out\results.txt"
-foreach ($mode in @('gpu', 'cpu')) {
   & "$here\ffmpeg.exe" -v error -y -ss 5 -i "$out\$mode.mp4" -frames:v 1 "$out\$mode-frame.png"
+}
+if ((Test-Path "$out\gpu.mp4") -and (Test-Path "$out\cpu.mp4")) {
+  & "$here\ffmpeg.exe" -v error -i "$out\gpu.mp4" -i "$out\cpu.mp4" -lavfi psnr -f null - 2>&1 |
+    Set-Content "$out\psnr.txt"
+  Get-Content "$out\psnr.txt" | Add-Content "$out\results.txt"
+} else {
+  'No gpu.mp4 beside cpu.mp4: the graphics-card run did not happen on this machine.' | Add-Content "$out\results.txt"
 }
 
 Compress-Archive -Path "$out\*" -DestinationPath "$here\gpu-bench-results.zip" -Force

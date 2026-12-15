@@ -75,6 +75,13 @@ fn main() {
                         "MODE {mode} ADAPTER {} {:?} {:?}",
                         adapter.name, adapter.device_type, adapter.backend
                     );
+                    // A software rasteriser is not the card this was asked
+                    // about, and on the runner it loses the device at the
+                    // first frame: nothing to compare, so nothing is drawn.
+                    if adapter.device_type == concat_render::wgpu::DeviceType::Cpu {
+                        println!("MODE {mode} SKIPPED the machine offers no graphics card");
+                        continue;
+                    }
                     Some(gpu)
                 }
                 None => {
