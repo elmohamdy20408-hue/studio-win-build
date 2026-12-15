@@ -1685,7 +1685,10 @@ impl Ink {
 /// Measure explicit rows without wrapping or painting, using the same glyph
 /// shaping and line spacing that the title compositor uses.
 pub fn unwrapped_size(fonts: &Fonts, style: &TitleStyle, height: u32) -> Result<(f32, f32), Error> {
-    let (lines, ascent, descent) = set_lines(fonts, style, height as f32, 0.0)?;
+    let (looks, look_of) = looks_of(style);
+    let casting = fonts.cast_looks(style, &looks, &look_of)?;
+    let faces = shape_faces(&casting)?;
+    let (lines, ascent, descent) = set_lines(style, height as f32, 0.0, &looks, &look_of, &casting, &faces);
     let width = lines.iter().map(|line| line.width).fold(0.0, f32::max);
     let pitch = style.line_height.max(0.5) as f32;
     let drops: f32 = lines.windows(2).map(|pair| pitch * pair[0].em.max(pair[1].em)).sum();
@@ -1693,25 +1696,25 @@ pub fn unwrapped_size(fonts: &Fonts, style: &TitleStyle, height: u32) -> Result<
         + lines.last().map_or(descent, |line| line.descent)))
 }
 
-fn set_lines(fonts: &Fonts, style: &TitleStyle, frame_h: f32, wrap_w: f32) -> Result<(Vec<Line>, f32, f32), Error> {
-    let em = (style.font_size.clamp(0.005, 1.0) as f32) * frame_h;
-    let tracking = style.tracking as f32 * frame_h;
-    // The title's own look and its runs', and which each byte is in.
-    let (looks, look_of) = looks_of(style);
-    let casting = fonts.cast_looks(style, &looks, &look_of)?;
+fn shape_faces(casting: &Casting) -> Result<Vec<rustybuzz::Face<'_>>, Error> {
     let own = {
         let (data, index) = &casting.faces[0];
         rustybuzz::Face::from_slice((**data).as_ref(), *index).ok_or(Error::BadFont)?
     };
     // A borrowed face that will not parse sets its characters in the
     // style's own: boxes, but the line still holds together.
-    let faces: Vec<rustybuzz::Face<'_>> = casting
+    Ok(casting
         .faces
         .iter()
         .map(|(data, index)| {
             rustybuzz::Face::from_slice((**data).as_ref(), *index).unwrap_or_else(|| own.clone())
         })
-        .collect();
+        .collect())
+}
+
+fn set_lines(style: &TitleStyle, frame_h: f32, wrap_w: f32, looks: &[Look], look_of: &[usize], casting: &Casting, faces: &[rustybuzz::Face<'_>]) -> (Vec<Line>, f32, f32) {
+    let em = (style.font_size.clamp(0.005, 1.0) as f32) * frame_h;
+    let tracking = style.tracking as f32 * frame_h;
     // A line's metrics are its looks' own faces', whatever they borrow:
     // the pitch and the block should not jump because one character came
     // from elsewhere. A title in one look is the style's face's.
@@ -1733,10 +1736,10 @@ fn set_lines(fonts: &Fonts, style: &TitleStyle, frame_h: f32, wrap_w: f32) -> Re
     // once the block's width is known. Each look's colour goes along: a
     // `COLR` palette entry of 0xFFFF means "paint it with the text's own".
     let setter = Setter {
-        faces: &faces,
+        faces,
         em,
         tracking,
-        looks: &looks,
+        looks,
         metrics: &metrics,
     };
     let lines: Vec<Line> = style
@@ -1754,7 +1757,7 @@ fn set_lines(fonts: &Fonts, style: &TitleStyle, frame_h: f32, wrap_w: f32) -> Re
             setter.wrap(&para, wrap_w)
         })
         .collect();
-    Ok((lines, ascent, descent))
+    (lines, ascent, descent)
 }
 
 fn paint(
@@ -1805,7 +1808,10 @@ fn paint(
         (room - 2.0 * pad_x).max(em)
     };
 
-    let (lines, ascent, descent) = set_lines(fonts, style, frame_h, wrap_w)?;
+    let (looks, look_of) = looks_of(style);
+    let casting = fonts.cast_looks(style, &looks, &look_of)?;
+    let faces = shape_faces(&casting)?;
+    let (lines, ascent, descent) = set_lines(style, frame_h, wrap_w, &looks, &look_of, &casting, &faces);
     let words_w = lines.iter().map(|line| line.width).fold(0.0, f32::max);
     if words_w <= 0.0 || lines.is_empty() {
         // Nothing to paint: an empty, valid canvas.
