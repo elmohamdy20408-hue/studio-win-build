@@ -1771,6 +1771,12 @@ impl App {
         let r = self.inv_root("open-settings", &[]).expect("invoke open-settings");
         let _ = r;
     }
+    pub fn on_automatic_edit(&self, f: impl Fn() + 'static) {
+        let _ = self.cb_root("automatic-edit", move |_| { f(); Value::Void });
+    }
+    pub fn set_automatic_edit_busy(&self, busy: bool) {
+        let _ = self.inner.set_property("automatic-edit-busy", Value::Bool(busy));
+    }
     pub fn on_export_clicked(&self, f: impl FnMut() + 'static) {
         let f = std::cell::RefCell::new(f);
         self.cb_root("export-clicked", move |args: &[Value]| {

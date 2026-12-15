@@ -2369,6 +2369,59 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         });
     });
 
+    app.on_automatic_edit(|| {
+        host::pick_files_then(
+            "مونتاج أوتوماتيك: اختار فيديو".to_owned(),
+            Some(("Video".to_owned(), &["mp4", "mov", "mkv", "webm", "m4v", "avi"])),
+            |studio, app, _, files| {
+                let [file] = files.as_slice() else {
+                    studio.notify("اختار فيديو واحد بس.", true);
+                    return;
+                };
+                let Some(source) = file.to_str().map(str::to_owned) else {
+                    studio.notify("مسار الفيديو غير مدعوم.", true);
+                    return;
+                };
+                let frame = studio.session.as_ref().map(|session| session.video());
+                let spec = concat_api::PipelineSpec {
+                    source, location: None,
+                    width: frame.as_ref().map_or(1080, |frame| frame.width),
+                    height: frame.as_ref().map_or(1920, |frame| frame.height),
+                    look: concat_api::PIPELINE_LOOK.to_owned(), language: None,
+                };
+                let exporter = studio.host.exporter.clone();
+                app.set_automatic_edit_busy(true);
+                std::thread::spawn(move || {
+                    let result = (|| {
+                        let mut api = concat_api::Api::new(std::sync::Arc::new(|_| {}))?;
+                        api.share_exporter(exporter);
+                        api.pipeline(&spec, |step| {
+                            let note = match step {
+                                "import" => "جاري استيراد الفيديو…",
+                                "silenceCut" => "جاري قطع الصمت…",
+                                "colour" => "جاري تطبيق اللون…",
+                                "captions" => "جاري كتابة الكابشن…",
+                                _ => "جاري تصدير MP4…",
+                            };
+                            host::on_ui(move |studio, _, _| studio.notify(note, false));
+                        }).map_err(|error| error.to_string())
+                    })();
+                    host::on_ui(move |studio, app, _| {
+                        app.set_automatic_edit_busy(false);
+                        match result {
+                            Ok(report) => studio.notify(&format!(
+                                "خلص المونتاج: {:.2} دقيقة دخلت، {:.2} خرجت، {} سكتة، {} كابشن. الوقت {:.1} ثانية. {}",
+                                report.minutes_in, report.minutes_out, report.silences, report.captions,
+                                report.total_seconds, report.output,
+                            ), false),
+                            Err(error) => studio.notify(&format!("المونتاج وقف: {error}"), true),
+                        }
+                    });
+                });
+            },
+        );
+    });
+
     // ── the dialogs ──
     app.on_export_clicked(on_window!(|state| {
         state.handle(Msg::Export(ExportMsg::Open));

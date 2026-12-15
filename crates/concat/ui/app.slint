@@ -456,6 +456,8 @@ export component App inherits Window {
 
     callback open-settings();
     callback export-clicked();
+    callback automatic-edit();
+    in-out property <bool> automatic-edit-busy: false;
 
     /// The project sheet, opened from the Details panel.
     in property <ProjectSheetData> project-sheet;
@@ -798,6 +800,9 @@ export component App inherits Window {
                 open-software-roadmap => { root.software-roadmap-open = true; }
                 open-settings => { root.open-settings(); }
                 add-pane(kind) => { Editor.dock-add(kind); }
+                automatic-edit-visible: true;
+                automatic-edit-busy: root.automatic-edit-busy;
+                automatic-edit => { root.automatic-edit(); }
                 export-clicked => { root.export-clicked(); }
             }
 

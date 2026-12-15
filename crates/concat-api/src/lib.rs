@@ -30,6 +30,8 @@
 
 mod job;
 pub mod message;
+mod pipeline;
+pub use pipeline::{PIPELINE_LOOK, PipelineReport, PipelineSpec};
 pub mod rpc;
 
 use std::collections::BTreeMap;
@@ -435,6 +437,7 @@ impl Api {
         let view = |view: EditorView| Ok(Reply::View(Box::new(view)));
         match request {
             Request::Version => Ok(Reply::Version(self.version())),
+            Request::PipelineRun { spec } => Ok(Reply::Pipeline(self.pipeline(&spec, |_| {})?)),
             Request::ProjectCreate {
                 location,
                 name,

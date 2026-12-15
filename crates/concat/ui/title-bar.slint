@@ -155,6 +155,9 @@ export component TitleBar inherits Rectangle {
     /// A view was picked from the add-panel list.
     callback add-pane(kind: PaneKind);
     callback export-clicked();
+    callback automatic-edit();
+    in property <bool> automatic-edit-visible: false;
+    in property <bool> automatic-edit-busy: false;
 
     height: 32px;
     // The window's ground, not a panel's: the strip is the frame the panes
@@ -330,6 +333,29 @@ export component TitleBar inherits Rectangle {
             HeaderIconButton {
                 glyph: Glyph.settings;
                 clicked => { root.open-settings(); }
+            }
+        }
+
+        if root.automatic-edit-visible: VerticalLayout {
+            alignment: center;
+            padding-left: 4px;
+            Rectangle {
+                width: auto-label.preferred-width + 18px;
+                height: 24px;
+                border-radius: Theme.r-sm;
+                background: auto-touch.has-hover ? Theme.accent-hover : Theme.accent;
+                auto-label := Text {
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    text: root.automatic-edit-busy ? "جارٍ المونتاج…" : "مونتاج أوتوماتيك";
+                    color: Theme.on-accent;
+                    font-size: Theme.fs;
+                }
+                auto-touch := TouchArea {
+                    enabled: !root.automatic-edit-busy;
+                    mouse-cursor: pointer;
+                    clicked => { root.automatic-edit(); }
+                }
             }
         }
 

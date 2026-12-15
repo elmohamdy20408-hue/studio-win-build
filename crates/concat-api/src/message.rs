@@ -57,6 +57,13 @@ pub enum Request {
     #[serde(rename = "version")]
     Version,
 
+    /// Imports, cuts silence, applies a colour look, captions and exports one video.
+    #[serde(rename = "pipeline.run")]
+    PipelineRun {
+        #[serde(flatten)]
+        spec: crate::PipelineSpec,
+    },
+
     /// Creates a project folder under `location`, named `name`, and opens
     /// it. Refuses a folder that already holds a project.
     #[serde(rename = "project.create")]
@@ -355,6 +362,8 @@ pub struct ExportSpec {
 pub enum Reply {
     /// [`Request::Version`].
     Version(VersionInfo),
+    /// The movie and report from a completed pipeline.
+    Pipeline(crate::PipelineReport),
     /// The project after a change, or as it stands.
     View(Box<EditorView>),
     /// [`Request::ProjectList`].
