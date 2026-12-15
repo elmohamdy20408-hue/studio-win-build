@@ -63,7 +63,8 @@ try {
     $report = Get-Content $result -Raw | ConvertFrom-Json
     if ($report.captions -lt 1 -or $report.stepSeconds.PSObject.Properties.Name.Count -ne 5) { throw 'Result lacks captions or step timings' }
     Copy-Item $result out\report.json
-    Copy-Item $report.output out\film.mp4
+    $film = Join-Path $folder "film.mp4"
+    [System.IO.File]::Copy($film, (Join-Path $PWD "out\film.mp4"))
     & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries format=duration:stream=codec_type,codec_name,width,height -of json out\film.mp4 | Set-Content out\film-probe.json
 } finally {
     if (-not $proc.HasExited) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
