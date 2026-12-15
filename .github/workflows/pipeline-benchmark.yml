@@ -1,0 +1,73 @@
+name: pipeline-benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: The run holding the tested Windows setup
+        required: true
+      seconds:
+        description: Use a short smoke test or the full 10-minute benchmark
+        type: choice
+        options: ['20', '600']
+        default: '600'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  pipeline:
+    runs-on: windows-2022
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+      - name: Install and prepare real source footage
+        shell: pwsh
+        env:
+          TEST_SECONDS: ${{ inputs.seconds }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force out | Out-Null
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          if (Test-Path $installed) { throw 'An installation already exists in the test directory' }
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          $movie = "$env:RUNNER_TEMP\nasa-lecture.mp4"
+          $raw = "$env:RUNNER_TEMP\real-take.mp4"
+          $source = 'https://svs.gsfc.nasa.gov/vis/a010000/a013500/a013584/GarvinVenuslecture2.mp4'
+          curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 --output $movie $source
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the NASA lecture' }
+          @('Credit: NASA Goddard Space Flight Center', 'Lecture: Venus: Forgotten Sister Planet or Our Next Frontier?', 'https://svs.gsfc.nasa.gov/13584/', $source, "Excerpt starts at 30 seconds and lasts $env:TEST_SECONDS seconds.") | Set-Content out\footage-attribution.txt
+          & "$installed\ffmpeg.exe" -v error -y -ss 30 -i $movie -t $env:TEST_SECONDS -map 0:v:0 -map 0:a:0 -vf 'scale=960:-2' -c:v libopenh264 -b:v 3M -c:a aac -b:a 128k $raw
+          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the lecture excerpt' }
+          "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
+          "RAW=$raw" | Out-File -Append $env:GITHUB_ENV
+      - name: Time one request against the installed app
+        shell: pwsh
+        env:
+          TEST_SECONDS: ${{ inputs.seconds }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -u .github\pipeline_run.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          try {
+            python -u .github\pipeline_benchmark.py $env:RAW "$env:RUNNER_TEMP\automatic-edit" $env:STUDIO_INSTALLED $env:TEST_SECONDS
+            $result = $LASTEXITCODE
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+          }
+          if ($result -ne 0) { throw "Benchmark failed ($result)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: automatic-edit-proof
+          path: out/*
