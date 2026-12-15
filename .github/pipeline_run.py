@@ -40,7 +40,7 @@ class Api:
         self.request_id = 0
         self.call('auth', token=token)
 
-    def call(self, method, **params):
+    def call(self, method, allow_error=False, **params):
         self.request_id += 1
         self.wire.write(json.dumps({'jsonrpc': '2.0', 'id': self.request_id,
                                     'method': method, 'params': params}).encode('ascii') + b'\n')
@@ -50,6 +50,8 @@ class Api:
             if obj.get('id') != self.request_id:
                 continue
             if 'error' in obj:
+                if allow_error:
+                    return {'error': obj['error']}
                 raise RuntimeError(f"{method}: {obj['error'].get('message', 'refused')}")
             return obj['result']
         raise ConnectionError(f'the app closed the connection during {method}')

@@ -8,7 +8,7 @@ on:
       mode:
         description: Compare model sizes, or compare warm Small sequential vs two workers
         type: choice
-        options: [models, workers, egyptian]
+        options: [models, workers, egyptian, gate]
         default: models
 permissions:
   actions: read
@@ -39,7 +39,7 @@ jobs:
           $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
           $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
-          if ($env:BENCH_MODE -eq 'egyptian') {
+          if ($env:BENCH_MODE -in @('egyptian', 'gate')) {
             'ArzEn test speech and human transcription, cleaned ArzEn copy by marioraafat10, CC BY-SA 4.0. https://huggingface.co/datasets/marioraafat10/arzen-clean' | Set-Content out\attribution.txt
             python -u .github\arabic_caption_bench.py egyptian $installed "$env:USERPROFILE\ArabicBench"
           } else {
@@ -66,8 +66,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
           $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           try {
-            $models = if ($env:BENCH_MODE -eq 'workers') { @('small:cold','small:1','small:2') } elseif ($env:BENCH_MODE -eq 'egyptian') { @('base','small','large-v3-turbo-q5_0') } else { @('base','small','large-v3-turbo-q5_0') }
-            python -u .github\arabic_caption_bench.py bench $env:STUDIO_INSTALLED "$env:USERPROFILE\ArabicBench" @models
+            if ($env:BENCH_MODE -eq 'gate') {
+              python -u .github\arabic_caption_bench.py gate $env:STUDIO_INSTALLED "$env:USERPROFILE\ArabicBench"
+            } else {
+              $models = if ($env:BENCH_MODE -eq 'workers') { @('small:cold','small:1','small:2') } else { @('base','small','large-v3-turbo-q5_0') }
+              python -u .github\arabic_caption_bench.py bench $env:STUDIO_INSTALLED "$env:USERPROFILE\ArabicBench" @models
+            }
             $result = $LASTEXITCODE
           } finally {
             if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }

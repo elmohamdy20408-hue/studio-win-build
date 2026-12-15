@@ -168,10 +168,58 @@ def benchmark(installed, location, models):
         print(json.dumps({k: v for k, v in result.items() if k != 'hypothesis'}), flush=True)
 
 
+def gate(installed, location):
+    """What the Arabic caption gate does, measured: it refuses, it marks, it
+    carries on without captions."""
+    work = Path(location)
+    video = work / 'arabic-90.mp4'
+    api = Api()
+    api.sock.settimeout(20000)
+    name = 'gate QA'
+    project = str(work / name)
+    api.call('project.create', location=str(work), name=name)
+    imported = api.call('media.import', path=project, file=str(video))
+    track = api.call('edit.apply', path=project, command={'op': 'addTrack', 'bottom': True})['createdId']
+    clip = api.call('edit.apply', path=project, command={'op': 'addClip',
+                    'mediaId': imported['project']['media'][-1]['id'], 'trackId': track, 'start': 0})['createdId']
+    before = len(api.call('project.get', path=project)['project']['active']['clips'])
+
+    asked = api.call('captions.run', allow_error=True, path=project, clipId=clip, modelId='small', language='ar')
+    code = asked.get('error', {}).get('code')
+    message = asked.get('error', {}).get('message', '')
+    after = len(api.call('project.get', path=project)['project']['active']['clips'])
+    refused = {'code': code, 'message': message, 'clipsBefore': before, 'clipsAfter': after}
+    print('refused:', json.dumps(refused, ensure_ascii=False), flush=True)
+
+    confirmed = api.call('captions.run', path=project, clipId=clip, modelId='small', language='ar', confirmArabic=True)
+    print('confirmed:', json.dumps({'captions': confirmed['captions'], 'needsReview': confirmed.get('needsReview'),
+                                    'language': confirmed.get('language')}, ensure_ascii=False), flush=True)
+
+    spec = {'source': str(video), 'location': str(work), 'width': 1080, 'height': 1920,
+            'look': 'concat.teal-orange', 'language': 'ar', 'captions': False}
+    quiet = api.call('pipeline.run', spec=spec)
+    print('no captions:', json.dumps({'captions': quiet['captions'], 'needReview': quiet.get('captionsNeedReview'),
+                                      'output': quiet['output'], 'minutesOut': quiet['minutesOut']}, ensure_ascii=False), flush=True)
+
+    verdict = {
+        'refusedWithCode': code,
+        'nothingWritten': after == before,
+        'confirmedWroteCaptions': confirmed['captions'] > 0,
+        'confirmedMarkedReview': bool(confirmed.get('needsReview')),
+        'quietPipelineRan': quiet['captions'] == 0 and not quiet.get('captionsNeedReview'),
+    }
+    Path('out', 'gate.json').write_text(json.dumps(verdict, ensure_ascii=False, indent=2), encoding='utf-8')
+    print('verdict:', json.dumps(verdict), flush=True)
+    if not (verdict['nothingWritten'] and verdict['confirmedWroteCaptions'] and verdict['confirmedMarkedReview'] and verdict['quietPipelineRan']):
+        raise SystemExit('the gate did not hold')
+
+
 if __name__ == '__main__':
     action, *args = sys.argv[1:]
     if action == 'fixture':
         fixture(*args)
+    elif action == 'gate':
+        gate(*args)
     elif action == 'egyptian':
         egyptian_fixture(*args)
     elif action == 'bench':
