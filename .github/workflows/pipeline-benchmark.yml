@@ -13,7 +13,7 @@ on:
       route:
         description: Drive one API request or click the desktop button
         type: choice
-        options: [api, button]
+        options: [api, button, source-proof]
         default: api
 permissions:
   actions: read
@@ -76,6 +76,17 @@ jobs:
         if: inputs.route == 'button'
         shell: pwsh
         run: .\.github\pipeline_button.ps1
+      - name: Capture the original slide and the expected centre crop
+        if: inputs.route == 'source-proof'
+        shell: pwsh
+        run: |
+          $ff = "$env:STUDIO_INSTALLED\ffmpeg.exe"
+          & $ff -v error -y -ss 2 -i $env:RAW -frames:v 1 out\source-frame.png
+          if ($LASTEXITCODE -ne 0) { throw 'Could not capture source frame' }
+          & $ff -v error -y -ss 2 -i $env:RAW -frames:v 1 -vf 'scale=1707:960,crop=540:960' out\expected-cover.png
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create independent cover reference' }
+          & $ff -v error -y -ss 2 -i $env:RAW -frames:v 1 -vf 'scale=540:304,pad=540:960:0:328' out\expected-fit.png
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create independent fit reference' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
