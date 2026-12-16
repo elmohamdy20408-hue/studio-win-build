@@ -11,3 +11,11 @@ chain = "aresample=48000,asetrate=30238.105197,aresample=48000,atempo=1.58740105
 name = "maximum"
 at = "max"
 chain = "aresample=48000,asetrate=45305.967009,aresample=48000,atempo=1.05946309,highpass=f=55,equalizer=f=140:t=q:w=1.0:g=8.00,equalizer=f=2600:t=q:w=0.9:g=-1.2,alimiter=limit=0.94:attack=5:release=60"
+
+# What the chain does to a known sound, measured against the same sound with
+# no chain: three tones at 100 Hz, 1 kHz and 8 kHz, two seconds, and how far
+# each one moves in decibels. Rendered and measured, not worked out on paper.
+[[audio]]
+name = "the chain at its defaults"
+expect_db = [-14.3, -59.3, -83.1]
+tolerance_db = 8.0

@@ -14,6 +14,8 @@
 //! an effect package before sharing it: the same load the window does, its
 //! fixtures, and its probes on the GPU, with every fault named.
 
+mod audio_probe;
+
 use std::error::Error;
 use std::io::{BufRead, Write};
 use std::net::SocketAddr;
@@ -348,13 +350,15 @@ fn check_builtin() -> Result<(), Box<dyn Error>> {
     let (mut failed, mut probed, mut skipped) = (0, 0, 0);
     for package in packages {
         let id = package.id().to_owned();
-        if package.probes.is_empty() {
+        if package.probes.is_empty() && package.audio.is_empty() {
             skipped += 1;
             println!("skip  {id}");
             continue;
         }
         probed += 1;
         let mut problems = package_probes(package, &mut gpu);
+        // A sound package is measured, not drawn: no device is involved.
+        problems.extend(audio_probe::check(package));
         // A device that stopped answering is the machine's, not this
         // package's: the software rasteriser on a runner dies after a dozen
         // probes and every package after it reads as broken. The device is

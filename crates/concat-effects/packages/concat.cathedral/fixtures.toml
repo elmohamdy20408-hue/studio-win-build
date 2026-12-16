@@ -11,3 +11,11 @@ chain = "aecho=0.8:0.9:60|115|195|300:0.6|0.5|0.4|0.3"
 name = "maximum"
 at = "max"
 chain = "aecho=0.8:0.9:240|460|780|1200:0.6|0.5|0.4|0.3"
+
+# What the chain does to a known sound, measured against the same sound with
+# no chain: three tones at 100 Hz, 1 kHz and 8 kHz, two seconds, and how far
+# each one moves in decibels. Rendered and measured, not worked out on paper.
+[[audio]]
+name = "the chain at its defaults"
+expect_db = [-5.6, 4.5, 4.5]
+tolerance_db = 2.0

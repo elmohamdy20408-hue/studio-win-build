@@ -11,3 +11,11 @@ chain = "highpass=f=300,lowpass=f=3400,acrusher=bits=16:mode=log:mix=0.6,alimite
 name = "maximum"
 at = "max"
 chain = "highpass=f=300,lowpass=f=3400,acrusher=bits=4:mode=log:mix=0.6,alimiter=limit=0.9"
+
+# What the chain does to a known sound, measured against the same sound with
+# no chain: three tones at 100 Hz, 1 kHz and 8 kHz, two seconds, and how far
+# each one moves in decibels. Rendered and measured, not worked out on paper.
+[[audio]]
+name = "the chain at its defaults"
+expect_db = [-18.2, 0.8, -15.5]
+tolerance_db = 2.0

@@ -11,3 +11,11 @@ chain = "bass=g=0.00:f=110:w=0.6,alimiter=limit=0.95"
 name = "maximum"
 at = "max"
 chain = "bass=g=12.00:f=110:w=0.6,alimiter=limit=0.95"
+
+# What the chain does to a known sound, measured against the same sound with
+# no chain: three tones at 100 Hz, 1 kHz and 8 kHz, two seconds, and how far
+# each one moves in decibels. Rendered and measured, not worked out on paper.
+[[audio]]
+name = "the chain at its defaults"
+expect_db = [3.6, 0.4, 0.4]
+tolerance_db = 2.0

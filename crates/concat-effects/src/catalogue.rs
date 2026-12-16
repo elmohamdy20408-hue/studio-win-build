@@ -55,6 +55,9 @@ pub struct Package {
     /// The pinned colours shipped with the package: what its shader makes
     /// of a picture, checked on a GPU.
     pub probes: Vec<Probe>,
+    /// The pinned measurements shipped with the package: what its FFmpeg
+    /// chain makes of a known sound, checked by rendering it.
+    pub audio: Vec<AudioProbe>,
     /// The folder the package was loaded from; None for a built-in.
     pub folder: Option<std::path::PathBuf>,
     /// The table the manifest's `[lut]` names, read at load.
@@ -175,6 +178,8 @@ struct FixtureFile {
     cases: Vec<Fixture>,
     #[serde(default, rename = "probe")]
     probes: Vec<Probe>,
+    #[serde(default, rename = "audio")]
+    audio: Vec<AudioProbe>,
 }
 
 impl Package {
@@ -334,14 +339,32 @@ impl Package {
             }
         };
 
-        let (fixtures, probes) = match fixtures {
-            None => (Vec::new(), Vec::new()),
+        let (fixtures, probes, audio) = match fixtures {
+            None => (Vec::new(), Vec::new(), Vec::new()),
             Some(source) => {
                 let file: FixtureFile = toml::from_str(source)
                     .map_err(|error| invalid(format!("fixtures: {error}")))?;
-                (file.cases, file.probes)
+                (file.cases, file.probes, file.audio)
             }
         };
+        if !audio.is_empty() && manifest.ffmpeg.is_none() {
+            return Err(invalid(
+                "fixtures: an [[audio]] probe measures an FFmpeg chain, and the package has none"
+                    .to_owned(),
+            ));
+        }
+        for (n, probe) in audio.iter().enumerate() {
+            if let Some(key) = probe
+                .params
+                .keys()
+                .find(|key| manifest.owner(key).is_none())
+            {
+                return Err(invalid(format!(
+                    "fixtures: audio probe `{}` sets `{key}`, which is not a parameter",
+                    probe.label(n)
+                )));
+            }
+        }
         if !probes.is_empty() && shader.is_none() && transition.is_none() {
             return Err(invalid(
                 "fixtures: a [[probe]] pins what a shader draws, and the package has none"
@@ -393,6 +416,7 @@ impl Package {
             transition,
             fixtures,
             probes,
+            audio,
             folder,
             lut,
         };
@@ -739,6 +763,13 @@ impl Package {
             .render(&env)
             .map(Some)
             .map_err(|error| invalid(format!("chain: {error}")))
+    }
+
+    /// The FFmpeg chain this package is, at these parameters: what a sound
+    /// package's own check measures, on its own rather than spliced into a
+    /// clip's graph. None when the package has no chain.
+    pub fn audio_fragment(&self, set: &BTreeMap<String, f64>) -> Option<String> {
+        self.ffmpeg_fragment(set, 0).ok().flatten()
     }
 
     /// Loads a package from its folder: the manifest, and beside it the

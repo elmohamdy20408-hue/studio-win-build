@@ -11,3 +11,11 @@ chain = "loudnorm=I=-30.0:TP=-1.5:LRA=11"
 name = "maximum"
 at = "max"
 chain = "loudnorm=I=-12.0:TP=-1.5:LRA=11"
+
+# What the chain does to a known sound, measured against the same sound with
+# no chain: three tones at 100 Hz, 1 kHz and 8 kHz, two seconds, and how far
+# each one moves in decibels. Rendered and measured, not worked out on paper.
+[[audio]]
+name = "the chain at its defaults"
+expect_db = [-7.2, -7.1, -7.2]
+tolerance_db = 2.0
