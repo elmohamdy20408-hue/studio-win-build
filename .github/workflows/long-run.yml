@@ -12,6 +12,14 @@ on:
         description: How long the test file is, in minutes
         required: false
         default: "40"
+      cycle:
+        description: Seconds from one pause to the next
+        required: false
+        default: "3.5"
+      pause:
+        description: Seconds each pause lasts
+        required: false
+        default: "0.5"
 permissions:
   actions: read
   contents: read
@@ -49,9 +57,14 @@ jobs:
           $folder = Join-Path $env:RUNNER_TEMP 'long take'
           New-Item -ItemType Directory -Force $folder | Out-Null
           $minute = Join-Path $folder 'minute.mp4'
-          # One minute, made once: three seconds of tone then half a second of
-          # nothing, over a moving test picture.
-          & $ff -v error -y -f lavfi -i "testsrc2=size=1080x1920:rate=60:duration=60" -f lavfi -i "sine=frequency=320:sample_rate=48000:duration=60,volume='if(lt(mod(t,3.5),3),1,0)':eval=frame" -ac 1 -c:v libopenh264 -b:v 3M -c:a aac -b:a 96k $minute
+          $inv = [cultureinfo]::InvariantCulture
+          $cycle = [double]::Parse("${{ inputs.cycle }}", $inv)
+          $pause = [double]::Parse("${{ inputs.pause }}", $inv)
+          $tone = $cycle - $pause
+          $gate = "volume='if(lt(mod(t," + $cycle.ToString($inv) + ")," + $tone.ToString($inv) + "),1,0)':eval=frame"
+          # One minute, made once: the tone, then a pause, over a moving test
+          # picture, repeated for as long as the take is asked to be.
+          & $ff -v error -y -f lavfi -i "testsrc2=size=1080x1920:rate=60:duration=60" -f lavfi -i "sine=frequency=320:sample_rate=48000:duration=60,$gate" -ac 1 -c:v libopenh264 -b:v 3M -c:a aac -b:a 96k $minute
           if ($LASTEXITCODE -ne 0) { throw 'Could not make the minute' }
           # The same minute, end to end, until the take is as long as asked:
           # the same picture and the same pauses, without encoding an hour of
@@ -68,6 +81,11 @@ jobs:
           $probe
           $measured = [double](($probe | ConvertFrom-Json).format.duration)
           if ([math]::Abs($measured - $minutes * 60) -gt 5) { throw "The take is $measured s, not $($minutes * 60)" }
+          # How many pauses are really in the sound, at the app's own
+          # threshold and minimum, so the count the app reports can be checked.
+          & $ff -hide_banner -nostats -i $clip -af "silencedetect=noise=-35dB:d=0.5" -f null NUL 2> out\source-silences.txt
+          $spans = (Select-String -Path out\source-silences.txt -Pattern 'silence_start' -AllMatches).Count
+          "pauses at or over the half second in the source: $spans" | Tee-Object -FilePath out\source-silences.txt -Append
           "LONG_CLIP=$clip" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: The automatic edit, with memory watched while it runs
         shell: pwsh
