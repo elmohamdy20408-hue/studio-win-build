@@ -305,7 +305,8 @@ mod tests {
     /// so a span's length is exactly what it was given and the cut's own
     /// arithmetic is the only thing the test measures.
     fn many_pauses(count: usize) -> Vec<SilentSpan> {
-        (0..count).map(|i| s(i as f64 * 0.25, i as f64 * 0.25 + 0.125)).collect()
+        // Half a second in, so the first pause is not at the take's own start.
+        (0..count).map(|i| s(i as f64 * 0.25 + 0.5, i as f64 * 0.25 + 0.625)).collect()
     }
 
     #[test]
@@ -316,16 +317,20 @@ mod tests {
         };
         assert_eq!(commands.len(), 3, "900 pauses, {MAX_SPANS} a batch");
         let mut seen = Vec::new();
+        let mut batches = Vec::new();
         for command in &commands {
             let Command::CutSilences { spec } = command else { panic!("a batch is a cut") };
             assert!(spec.spans.len() <= MAX_SPANS, "{} spans in one cut", spec.spans.len());
             assert_eq!(spec.clip_ids, vec!["c1".to_string()]);
             assert!(spec.spans.windows(2).all(|w| w[0].end <= w[1].start + EPS), "in time order");
             seen.extend(spec.spans.iter().cloned());
+            batches.push(spec.spans.clone());
         }
-        // The latest pause goes first, and every pause goes once.
+        // The latest pause goes first, the earliest last, and every pause
+        // goes once: the batches are the take's own pauses, in order.
+        assert_eq!(batches.first().unwrap().last().unwrap(), spans.last().unwrap());
+        assert_eq!(batches.last().unwrap().first().unwrap(), spans.first().unwrap());
         assert_eq!(seen.len(), 900);
-        assert_eq!(seen.first().unwrap().end, spans.last().unwrap().end);
         seen.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap());
         assert_eq!(seen, spans);
     }
@@ -333,7 +338,7 @@ mod tests {
     #[test]
     fn a_take_with_more_pauses_than_one_cut_takes_is_cut_whole() {
         // 900 pauses of an eighth of a second, one every quarter: 112.5 s
-        // of a 250 s take.
+        // of a 250 s take, cut in three batches.
         let (mut e, id) = take_of(250.0);
         let spans = many_pauses(900);
         e.apply(cut(vec![id], spans)).unwrap();
