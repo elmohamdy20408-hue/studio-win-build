@@ -212,6 +212,21 @@ export component TitleBar inherits Rectangle {
         // No mark and no wordmark: the strip opens on the menus. A window
         // does not need to say whose it is on every frame, and the launch
         // screen's heading already carries the name where it means something.
+        //
+        // The launch screen has no menus, though, and a strip that opens on
+        // nothing reads as a window that failed to say what it is - the first
+        // thing anyone sees of the program. There the name sits where the
+        // menus do, in the quiet weight the editor's strip gives a project.
+        if root.minimal: VerticalLayout {
+            alignment: center;
+            padding-left: 4px;
+
+            Text {
+                text: "Elmohamdy Studio";
+                color: Theme.fg-muted;
+                font-size: Theme.fs;
+            }
+        }
 
         // Each label reports its own position rather than a fixed one: they
         // are sized from their text, so where "View" starts depends on how
