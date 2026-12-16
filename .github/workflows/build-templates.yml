@@ -7,7 +7,7 @@ on:
       source_ref:
         description: Studio source branch
         type: choice
-        options: [templates, windows-cpu]
+        options: [templates, windows-cpu, windows-cpu-threads]
         default: templates
 
 permissions:
