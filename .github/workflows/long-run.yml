@@ -1,0 +1,98 @@
+name: long-run
+# The automatic edit on a file as long as the ones he actually has: a vertical
+# sixty, mono, with pauses every few seconds, and thirty to forty minutes of
+# it. Numbers only; nothing here changes the app.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: Run holding the tested-windows-setup to measure
+        required: true
+      minutes:
+        description: How long the test file is, in minutes
+        required: false
+        default: "40"
+permissions:
+  actions: read
+  contents: read
+jobs:
+  long:
+    runs-on: windows-2022
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+      - name: Install the build under test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          "STUDIO_INSTALLED=$installed" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: A long take of the shape he shoots
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $ff = "$env:STUDIO_INSTALLED\ffmpeg.exe"
+          $folder = Join-Path $env:RUNNER_TEMP 'long take'
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          $minute = Join-Path $folder 'minute.mp4'
+          # One minute, made once: three seconds of tone then half a second of
+          # nothing, over a moving test picture.
+          & $ff -v error -y -f lavfi -i "testsrc2=size=1080x1920:rate=60:duration=60" -f lavfi -i "sine=frequency=320:sample_rate=48000:duration=60,volume='if(lt(mod(t,3.5),3),1,0)':eval=frame" -ac 1 -c:v libopenh264 -b:v 3M -c:a aac -b:a 96k $minute
+          if ($LASTEXITCODE -ne 0) { throw 'Could not make the minute' }
+          # Copied end to end until it is as long as asked: the same picture
+          # and the same pauses, without encoding an hour of frames.
+          $minutes = [int]"${{ inputs.minutes }}"
+          $clip = Join-Path $folder "take $minutes minutes.mp4"
+          $list = Join-Path $folder 'list.txt'
+          (1..$minutes | ForEach-Object { "file '$($minute -replace '\\','/')'" }) | Set-Content $list
+          & $ff -v error -y -f concat -safe 0 -i $list -c copy $clip
+          if ($LASTEXITCODE -ne 0) { throw 'Could not make the long take' }
+          & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries stream=codec_type,width,height,avg_frame_rate,channels -show_entries format=duration,size -of json $clip | Set-Content out\source.json
+          "LONG_CLIP=$clip" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Get-Content out\source.json
+      - name: The automatic edit, watched while it runs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          python -u .github\pipeline_run.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          $work = Start-Job -ScriptBlock {
+            param($root, $clip, $installed)
+            Set-Location $root
+            python -u .github\long_run.py $clip "$env:USERPROFILE\long" $installed long
+          } -ArgumentList $env:GITHUB_WORKSPACE, $env:LONG_CLIP, $env:STUDIO_INSTALLED
+          # Peak memory of every concat process, sampled while the edit runs.
+          $peak = 0
+          while ($work.State -eq 'Running') {
+            $procs = @(Get-Process concat -ErrorAction SilentlyContinue)
+            if ($procs.Count -gt 0) {
+              $sum = ($procs | Measure-Object WorkingSet64 -Sum).Sum
+              if ($sum -gt $peak) { $peak = $sum }
+            }
+            Start-Sleep -Milliseconds 500
+          }
+          Receive-Job $work -Wait
+          $status = $LASTEXITCODE
+          "peak working set: $([math]::Round($peak / 1MB, 1)) MB" | Tee-Object -FilePath out\memory.txt
+          if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+          if ($status -ne 0) { throw "The automatic edit failed on the long take ($status)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: long-run-out
+          path: out/*
