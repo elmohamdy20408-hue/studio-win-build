@@ -171,6 +171,52 @@ fn case_label(name: &str, n: usize) -> String {
     }
 }
 
+/// One pinned measurement from `fixtures.toml`'s `[[audio]]`s: a known sound
+/// through the package's FFmpeg chain, measured against the same sound with no
+/// chain at all.
+///
+/// A sound package is a filter, and what a filter does is change the level of
+/// what passes through it, so what is pinned is how far each of three tones -
+/// 100 Hz, 1 kHz and 8 kHz held together for two seconds - moves in decibels.
+/// A bass shelf lifts the low one and leaves the other two; a telephone drops
+/// both ends; a pitch shifter moves all three out of their own bands.
+#[derive(Deserialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct AudioProbe {
+    /// A name for the failure message.
+    #[serde(default)]
+    pub name: String,
+    /// The starting point every parameter takes.
+    #[serde(default)]
+    pub at: At,
+    /// Parameters set on top of `at`.
+    #[serde(default)]
+    pub params: BTreeMap<String, f64>,
+    /// How far each tone moves, in dB, against the sound with no chain: the
+    /// low tone, the middle one, the high one.
+    pub expect_db: [f64; 3],
+    /// How far a tone may land from that, in dB. A filter is measured, not
+    /// drawn: two builds of the same library differ in the last places, and a
+    /// pitch shifter's own bands differ by more than a shelf does.
+    #[serde(default = "AudioProbe::default_tolerance")]
+    pub tolerance_db: f64,
+}
+
+impl AudioProbe {
+    fn default_tolerance() -> f64 {
+        2.0
+    }
+
+    /// A name for a failure message: the one it was given, or its position.
+    pub fn label(&self, n: usize) -> String {
+        if self.name.is_empty() {
+            format!("audio probe {}", n + 1)
+        } else {
+            self.name.clone()
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FixtureFile {
