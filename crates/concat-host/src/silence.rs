@@ -175,11 +175,15 @@ fn widen(
     threshold_db: f64,
 ) -> Span {
     let step = ((rate * 0.001).round() as usize).max(1);
-    let mut start = first * window;
+    // The window the run was found in starts here; the walk below moves the
+    // start back to the last millisecond of speech before it, and no further
+    // than the window before.
+    let boundary = first * window;
+    let mut start = boundary;
     let mut end = ((last + 1) * window).min(samples.len());
-    let before = start.saturating_sub(window);
-    for at in (before..start).step_by(step) {
-        let to = (at + step).min(start);
+    let before = boundary.saturating_sub(window);
+    for at in (before..boundary).step_by(step) {
+        let to = (at + step).min(boundary);
         if level_db(&samples[at..to]) >= threshold_db {
             start = to;
         }

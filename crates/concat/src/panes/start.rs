@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+use concat_host::media;
 use concat_host::projects;
 
 use crate::i18n::{t, tf};
@@ -412,10 +413,10 @@ impl StartPane {
         let Some(path) = self.dropped.first() else {
             return;
         };
-        let Ok(summary) = crate::host::media::probe(&path.to_string_lossy()) else {
+        let Ok(summary) = media::probe(&path.to_string_lossy()) else {
             return;
         };
-        let Some((width, height, num, den)) = crate::host::media::shape(&summary) else {
+        let Some((width, height, num, den)) = media::shape(&summary) else {
             return;
         };
         // A shape the sheet's own two lists name exactly is picked from them,
