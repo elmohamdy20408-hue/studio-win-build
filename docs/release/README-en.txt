@@ -48,6 +48,8 @@ English captions are not affected by that warning.
 EXPORTING
 Export, top right. Choose where the file goes and the format, and it comes out at the project's own size and rate. The export runs entirely on your machine.
 
+How long it takes: ten minutes of material took 28 minutes 52 seconds to export on the test machine, which draws on the processor because it has no graphics card. A machine with a card should be faster, but that is not measured. So plan for a long export on a long video.
+
 
 UNINSTALLING
 Windows Settings, Apps, Installed apps, Elmohamdy Studio, Uninstall. The editor is removed; your projects and footage stay where they are.
