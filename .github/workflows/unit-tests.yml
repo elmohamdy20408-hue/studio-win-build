@@ -30,8 +30,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: unit-tests
+      # The same filter the build runs, so this is the fast copy of that
+      # gate: a minute here instead of twenty-five on Windows.
       - name: The silence cut's tests
         shell: bash
         run: |
           set -o pipefail
-          cargo test -p concat-project --lib 2>&1 | tail -60
+          cargo test -p concat-project --lib silence_cut 2>&1 | tail -40
