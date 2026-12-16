@@ -21,7 +21,10 @@ use crate::model::Project;
 use serde::{Deserialize, Serialize};
 
 const EPS: f64 = 1e-6;
-const MAX_SPANS: usize = 400;
+/// The most spans one cut takes. A take with more pauses than this is cut in
+/// batches by [`cut`], so the ceiling bounds one command's work without
+/// putting a ceiling on the length of a lecture.
+pub const MAX_SPANS: usize = 400;
 const MIN_SPAN: f64 = 0.05;
 
 /// One stretch to remove, in timeline seconds.
@@ -57,9 +60,6 @@ impl SilenceCutSpec {
 /// Whether the spans are ones a cut can be made from: in order, not
 /// overlapping, and each long enough to be worth a cut.
 fn spans_are_cuttable(spans: &[SilentSpan]) -> bool {
-    if spans.is_empty() || spans.len() > MAX_SPANS {
-        return false;
-    }
     let mut previous_end = f64::NEG_INFINITY;
     for span in spans {
         if span.start < 0.0 || span.end - span.start < MIN_SPAN || span.start < previous_end - EPS {
@@ -68,6 +68,30 @@ fn spans_are_cuttable(spans: &[SilentSpan]) -> bool {
         previous_end = span.end;
     }
     true
+}
+
+/// The cut as the command that makes it, in the order the engine must apply
+/// it: the latest pauses first, in batches one cut takes. A take whose pauses
+/// fit in one cut is cut with one command exactly as before; a lecture with
+/// more pauses than [`MAX_SPANS`] is cut in several, still as one undo step
+/// and one line in the edit log.
+///
+/// Every batch names the same clips: the head of a split keeps the clip's id,
+/// so the clip named here is still the one holding the earlier pauses when
+/// the next batch is applied.
+pub fn cut(clip_ids: Vec<String>, spans: Vec<SilentSpan>) -> Command {
+    let mut commands: Vec<Command> = spans
+        .chunks(MAX_SPANS)
+        .rev()
+        .map(|batch| Command::CutSilences {
+            spec: SilenceCutSpec { clip_ids: clip_ids.clone(), spans: batch.to_vec() },
+        })
+        .collect();
+    match commands.len() {
+        0 => Command::Batch { commands },
+        1 => commands.pop().expect("one command"),
+        _ => Command::Batch { commands },
+    }
 }
 
 /// The refusal a person reads when this cut cannot be made as asked.
@@ -82,9 +106,21 @@ pub(super) fn apply(
     mint: &mut IdMint,
     spec: SilenceCutSpec,
 ) -> Result<Outcome, CommandError> {
-    if spec.clip_ids.is_empty() || spec.clip_ids.len() > 20 || !spans_are_cuttable(&spec.spans) {
+    if spec.clip_ids.is_empty() || spec.clip_ids.len() > 20 {
+        return Err(invalid_cut("name 1 to 20 clips to cut the silence out of"));
+    }
+    if spec.spans.is_empty() {
+        return Err(invalid_cut("give at least one silent span to cut"));
+    }
+    if spec.spans.len() > MAX_SPANS {
+        return Err(invalid_cut(&format!(
+            "that is {} pauses and one cut takes {MAX_SPANS}: cut them in batches, the way the automatic edit does",
+            spec.spans.len()
+        )));
+    }
+    if !spans_are_cuttable(&spec.spans) {
         return Err(invalid_cut(
-            "name 1 to 20 clips and give 1 or more silent spans in time order, each at least 0.05 s",
+            "the silent spans must be in time order, not overlapping, and each at least 0.05 s",
         ));
     }
     let mut lanes = Vec::new();
@@ -164,6 +200,10 @@ mod tests {
     }
 
     fn take() -> (Editor, String) {
+        take_of(20.0)
+    }
+
+    fn take_of(seconds: f64) -> (Editor, String) {
         let mut e = Editor::with_video(VideoSettings {
             width: 1920,
             height: 1080,
@@ -174,7 +214,7 @@ mod tests {
                 item: NewMedia {
                     path: "/take.mov".into(),
                     name: "take.mov".into(),
-                    duration: Some(20.0),
+                    duration: Some(seconds),
                     kind: MediaKind::Video,
                     width: Some(1920),
                     height: Some(1080),
@@ -252,5 +292,54 @@ mod tests {
         })
         .unwrap();
         assert_eq!(e.project().active().clips.len(), before);
+    }
+
+    #[test]
+    fn a_take_that_fits_in_one_cut_is_cut_with_one_command() {
+        let spans: Vec<SilentSpan> = (0..5).map(|i| s(i as f64, i as f64 + 0.5)).collect();
+        assert!(matches!(cut(vec!["c1".into()], spans), Command::CutSilences { .. }));
+    }
+
+    #[test]
+    fn more_pauses_than_one_cut_takes_are_batched_latest_first() {
+        // 900 pauses of 0.05 s, one every 0.06 s: 54 s of them.
+        let spans: Vec<SilentSpan> =
+            (0..900).map(|i| s(i as f64 * 0.06, i as f64 * 0.06 + 0.05)).collect();
+        let Command::Batch { commands } = cut(vec!["c1".into()], spans.clone()) else {
+            panic!("900 pauses are more than one cut takes");
+        };
+        assert_eq!(commands.len(), 3, "900 pauses, {MAX_SPANS} a batch");
+        let mut seen = Vec::new();
+        for command in &commands {
+            let Command::CutSilences { spec } = command else { panic!("a batch is a cut") };
+            assert!(spec.spans.len() <= MAX_SPANS, "{} spans in one cut", spec.spans.len());
+            assert_eq!(spec.clip_ids, vec!["c1".to_string()]);
+            assert!(spec.spans.windows(2).all(|w| w[0].end <= w[1].start + EPS), "in time order");
+            seen.extend(spec.spans.iter().cloned());
+        }
+        // The latest pause goes first, and every pause goes once.
+        assert_eq!(seen.len(), 900);
+        assert_eq!(seen.last().unwrap().end, spans.last().unwrap().end);
+        seen.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap());
+        assert_eq!(seen, spans);
+    }
+
+    #[test]
+    fn a_take_with_more_pauses_than_one_cut_takes_is_cut_whole() {
+        let (mut e, id) = take_of(100.0);
+        // 900 pauses of 0.05 s, one every 0.06 s: 45 s of the 100.
+        let spans: Vec<SilentSpan> =
+            (0..900).map(|i| s(i as f64 * 0.06, i as f64 * 0.06 + 0.05)).collect();
+        e.apply(cut(vec![id], spans)).unwrap();
+        let tl = e.project().active();
+        let total: f64 = tl.clips.iter().map(|c| c.duration).sum();
+        assert!((total - (100.0 - 900.0 * 0.05)).abs() < 1e-6, "total {total}");
+        let end = tl.clips.iter().map(|c| c.start + c.duration).fold(0.0, f64::max);
+        assert!((end - total).abs() < 1e-6, "no hole is left: end {end}");
+        assert_eq!(tl.clips.len(), 901, "every pause is cut");
+        assert!(e.undo());
+        let tl = e.project().active();
+        assert_eq!(tl.clips.len(), 1);
+        assert!((tl.clips[0].duration - 100.0).abs() < 1e-9);
     }
 }

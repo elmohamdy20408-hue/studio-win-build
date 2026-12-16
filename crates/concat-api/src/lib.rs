@@ -894,11 +894,12 @@ impl Api {
         }
         let count = spans.len();
         let removed_seconds: f64 = spans.iter().map(|s| s.end - s.start).sum();
-        let spec = concat_project::commands::silence_cut::SilenceCutSpec {
-            clip_ids: vec![clip_id.clone()],
-            spans: spans.clone(),
-        };
-        let view = self.apply(path, Command::CutSilences { spec })?;
+        // One command per 400 pauses, latest first, so a lecture longer than
+        // one cut takes is still cut whole and still undoes in one step.
+        let view = self.apply(
+            path,
+            concat_project::commands::silence_cut::cut(vec![clip_id.clone()], spans.clone()),
+        )?;
         let after = view
             .project
             .active()

@@ -9,7 +9,7 @@
 
 use super::*;
 
-use concat_project::commands::silence_cut::{SilenceCutSpec, SilentSpan};
+use concat_project::commands::silence_cut::{SilentSpan, cut};
 
 impl Studio {
     /// Cuts the silence out of one clip's take, in one undo step.
@@ -66,9 +66,9 @@ impl Studio {
         let seconds: f64 = spans.iter().map(|span| span.end - span.start).sum();
         self.flush_commit();
         self.selection = vec![id.to_owned()];
-        self.apply(Command::CutSilences {
-            spec: SilenceCutSpec { clip_ids: vec![id.to_owned()], spans },
-        });
+        // Batched when the take has more pauses than one cut takes, so a
+        // long lecture is still cut whole and still one Ctrl+Z.
+        self.apply(cut(vec![id.to_owned()], spans));
         self.notify(&tf("studio.silencesCut", &[&count, &format!("{seconds:.1}")]), false);
     }
 }
