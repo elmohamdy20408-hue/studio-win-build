@@ -53,43 +53,57 @@ jobs:
           # nothing, over a moving test picture.
           & $ff -v error -y -f lavfi -i "testsrc2=size=1080x1920:rate=60:duration=60" -f lavfi -i "sine=frequency=320:sample_rate=48000:duration=60,volume='if(lt(mod(t,3.5),3),1,0)':eval=frame" -ac 1 -c:v libopenh264 -b:v 3M -c:a aac -b:a 96k $minute
           if ($LASTEXITCODE -ne 0) { throw 'Could not make the minute' }
-          # Copied end to end until it is as long as asked: the same picture
-          # and the same pauses, without encoding an hour of frames.
+          # The same minute, end to end, until the take is as long as asked:
+          # the same picture and the same pauses, without encoding an hour of
+          # frames to get them.
           $minutes = [int]"${{ inputs.minutes }}"
           $clip = Join-Path $folder "take $minutes minutes.mp4"
           $list = Join-Path $folder 'list.txt'
-          (1..$minutes | ForEach-Object { "file '$($minute -replace '\\','/')'" }) | Set-Content $list
+          $lines = 1..$minutes | ForEach-Object { "file '$($minute -replace '\\','/')'" }
+          Set-Content -Path $list -Value $lines
           & $ff -v error -y -f concat -safe 0 -i $list -c copy $clip
           if ($LASTEXITCODE -ne 0) { throw 'Could not make the long take' }
-          & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries stream=codec_type,width,height,avg_frame_rate,channels -show_entries format=duration,size -of json $clip | Set-Content out\source.json
+          $probe = & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries stream=codec_type,width,height,avg_frame_rate,channels -show_entries format=duration,size -of json $clip
+          $probe | Set-Content out\source.json
+          $probe
+          $measured = [double](($probe | ConvertFrom-Json).format.duration)
+          if ([math]::Abs($measured - $minutes * 60) -gt 5) { throw "The take is $measured s, not $($minutes * 60)" }
           "LONG_CLIP=$clip" | Out-File -FilePath $env:GITHUB_ENV -Append
-          Get-Content out\source.json
-      - name: The automatic edit, watched while it runs
+      - name: The automatic edit, with memory watched while it runs
         shell: pwsh
         run: |
           $ErrorActionPreference = "Continue"
           python -u .github\pipeline_run.py enable
           if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
           $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
-          $work = Start-Job -ScriptBlock {
-            param($root, $clip, $installed)
-            Set-Location $root
-            python -u .github\long_run.py $clip "$env:USERPROFILE\long" $installed long
-          } -ArgumentList $env:GITHUB_WORKSPACE, $env:LONG_CLIP, $env:STUDIO_INSTALLED
-          # Peak memory of every concat process, sampled while the edit runs.
-          $peak = 0
-          while ($work.State -eq 'Running') {
-            $procs = @(Get-Process concat -ErrorAction SilentlyContinue)
-            if ($procs.Count -gt 0) {
-              $sum = ($procs | Measure-Object WorkingSet64 -Sum).Sum
-              if ($sum -gt $peak) { $peak = $sum }
+          Start-Sleep -Seconds 12
+          # Every concat process, sampled twice a second while the edit runs:
+          # the highest the working set ever got.
+          $peakFile = "$PWD\out\peak.txt"
+          $stopFile = "$PWD\out\peak.stop"
+          $sampler = Start-Job -ScriptBlock {
+            param($peakFile, $stopFile)
+            $peak = 0
+            while (-not (Test-Path $stopFile)) {
+              $procs = @(Get-Process concat -ErrorAction SilentlyContinue)
+              if ($procs.Count -gt 0) {
+                $sum = ($procs | Measure-Object WorkingSet64 -Sum).Sum
+                if ($sum -gt $peak) { $peak = $sum; Set-Content -Path $peakFile -Value $peak }
+              }
+              Start-Sleep -Milliseconds 500
             }
-            Start-Sleep -Milliseconds 500
-          }
-          Receive-Job $work -Wait
+          } -ArgumentList $peakFile, $stopFile
+          python -u .github\long_run.py $env:LONG_CLIP "$env:USERPROFILE\long" $env:STUDIO_INSTALLED long
           $status = $LASTEXITCODE
-          "peak working set: $([math]::Round($peak / 1MB, 1)) MB" | Tee-Object -FilePath out\memory.txt
+          New-Item -ItemType File -Force -Path $stopFile | Out-Null
+          Receive-Job $sampler -Wait | Out-Null
+          Remove-Job $sampler
           if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+          if (Test-Path $peakFile) {
+            $peak = [double](Get-Content $peakFile)
+            "peak working set: $([math]::Round($peak / 1MB, 1)) MB" | Tee-Object -FilePath out\memory.txt
+          } else { "no concat process was seen" | Tee-Object -FilePath out\memory.txt }
+          Copy-Item out\stdout.txt, out\stderr.txt -Destination out -ErrorAction SilentlyContinue
           if ($status -ne 0) { throw "The automatic edit failed on the long take ($status)" }
       - uses: actions/upload-artifact@v4
         if: always()
