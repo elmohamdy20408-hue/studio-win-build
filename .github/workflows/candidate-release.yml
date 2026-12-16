@@ -63,6 +63,10 @@ jobs:
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           $bmp.Save("$PWD\out\window.png")
           $g.Dispose(); $bmp.Dispose()
+          # Refreshed first: MainWindowTitle is read off a handle the
+          # process object caches, so a title read without it comes back
+          # empty and reads as a window that never said what it was.
+          $proc.Refresh()
           "window title: $($proc.MainWindowTitle)" | Tee-Object -FilePath out\window.txt
           if (-not $proc.HasExited) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
       - name: Cut and export a clip shaped like client material
