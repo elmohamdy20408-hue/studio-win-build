@@ -1,0 +1,68 @@
+name: shape-check
+# The pipeline on a source shaped like the user's own: vertical, 60 fps, mono,
+# with pauses half a second long. Numbers only; nothing here changes the app.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: Run holding the tested-windows-setup to measure
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+      - name: Install the build under test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          "STUDIO_INSTALLED=$installed" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: A vertical sixty, mono, with half-second pauses
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ff = "$env:STUDIO_INSTALLED\ffmpeg.exe"
+          $folder = Join-Path $env:RUNNER_TEMP 'portrait sixty'
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          $clip = Join-Path $folder 'take 60fps mono.mp4'
+          # 0.5 s of silence every 3.5 s, so the pauses are exactly the
+          # shortest the cutter is told to take.
+          & $ff -v error -y -f lavfi -i "testsrc2=size=1080x1920:rate=60:duration=24" -f lavfi -i "sine=frequency=320:sample_rate=48000:duration=24,volume='if(lt(mod(t,3.5),3),1,0)':eval=frame" -ac 1 -c:v libopenh264 -b:v 6M -c:a aac -b:a 128k $clip
+          if ($LASTEXITCODE -ne 0) { throw 'Could not make the portrait clip' }
+          & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries stream=codec_type,width,height,avg_frame_rate,channels,sample_rate -show_entries format=duration -of json $clip | Set-Content out\source.json
+          python -u .github\pipeline_run.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          try {
+            python -u .github\edit_without_captions.py $clip "$env:USERPROFILE\portrait-take" $env:STUDIO_INSTALLED 24
+            $status = $LASTEXITCODE
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+          }
+          if ($status -ne 0) { throw "The pipeline failed on the portrait sixty ($status)" }
+          & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate,channels,sample_rate -show_entries format=duration -of json out\film.mp4 | Set-Content out\output.json
+          Get-Content out\report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shape-check-out
+          path: out/*
