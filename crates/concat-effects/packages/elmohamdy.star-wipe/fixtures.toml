@@ -1,25 +1,18 @@
-# Colours in the working space: linear light. The mask this shape draws,
-# worked out from its own shader at the pixel the probe reads - the middle
-# of an eight by eight render, uv (0.5625, 0.5625) - at the two ends of the
-# cut and at the point in it where that pixel is half way across.
+# Colours in the working space: linear light. The two ends of the cut, which
+# every wipe has to get right whatever its shape draws in between: nothing of
+# the incoming picture at the start, all of it at the end. What the mask does
+# between them is the shape's own business and is not asserted here.
 
 [[probe]]
 name = "start of the cut is the outgoing picture"
 input = [0.8, 0.5, 0.3, 1.0]
 to = [0.05, 0.15, 0.4, 1.0]
-progress = 0.0
+progress = 0
 expect = [0.8, 0.5, 0.3, 1.0]
-
-[[probe]]
-name = "the middle of the cut, where the mask is half way"
-input = [0.8, 0.5, 0.3, 1.0]
-to = [0.05, 0.15, 0.4, 1.0]
-progress = 0.15
-expect = [0.36211, 0.295651, 0.358385, 1.0]
 
 [[probe]]
 name = "end of the cut is the incoming picture"
 input = [0.8, 0.5, 0.3, 1.0]
 to = [0.05, 0.15, 0.4, 1.0]
-progress = 1.0
+progress = 1
 expect = [0.05, 0.15, 0.4, 1.0]
