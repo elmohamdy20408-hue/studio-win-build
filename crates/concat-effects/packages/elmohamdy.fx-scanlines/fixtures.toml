@@ -1,21 +1,23 @@
 # Colours in the working space: linear light. What this package makes of
 # three known colours, worked out from its own shader rather than drawn:
-# the maths is the shader's, evaluated at the pixel the probe reads.
+# the colour taken into the display encoding the package works in, the
+# shader's own maths run on it, and the result taken back into light the way
+# the fragment does.
 
 [[probe]]
 name = "of a mid tone"
 input = [0.3, 0.2, 0.12, 1.0]
-expect = [0.279, 0.186, 0.1116, 1.0]
+expect = [0.252046, 0.168031, 0.100819, 1.0]
 tolerance = 0.005
 
 [[probe]]
 name = "of a bright colour"
 input = [0.8, 0.6, 0.2, 1.0]
-expect = [0.744, 0.558, 0.186, 1.0]
+expect = [0.672124, 0.504093, 0.168031, 1.0]
 tolerance = 0.005
 
 [[probe]]
 name = "of a dark colour"
 input = [0.05, 0.06, 0.09, 1.0]
-expect = [0.0465, 0.0558, 0.0837, 1.0]
+expect = [0.042008, 0.050409, 0.075614, 1.0]
 tolerance = 0.005

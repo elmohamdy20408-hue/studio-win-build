@@ -1,10 +1,12 @@
 # Colours in the working space: linear light. What this package makes of
 # three known colours, worked out from its own shader rather than drawn:
-# the maths is the shader's, evaluated at the pixel the probe reads.
+# the colour taken into the display encoding the package works in, the
+# shader's own maths run on it, and the result taken back into light the way
+# the fragment does.
 #
-# This one samples its neighbours rather than only the pixel under it, and a
-# probe hands it one colour everywhere - so what is pinned here is that a
-# flat colour comes through as itself: it tints nothing and moves nothing.
+# This one reads its neighbours rather than only the pixel under it, and a probe
+# hands it one colour everywhere - so what is pinned here is that a flat
+# colour comes through as itself: it tints nothing and moves nothing.
 
 [[probe]]
 name = "of a mid tone"
