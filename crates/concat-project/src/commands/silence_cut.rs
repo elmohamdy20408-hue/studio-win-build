@@ -300,11 +300,17 @@ mod tests {
         assert!(matches!(cut(vec!["c1".into()], spans), Command::CutSilences { .. }));
     }
 
+    /// Pauses a lecture might really have: `count` of them, each an eighth of
+    /// a second, one every quarter second. Both numbers are exact in binary,
+    /// so a span's length is exactly what it was given and the cut's own
+    /// arithmetic is the only thing the test measures.
+    fn many_pauses(count: usize) -> Vec<SilentSpan> {
+        (0..count).map(|i| s(i as f64 * 0.25, i as f64 * 0.25 + 0.125)).collect()
+    }
+
     #[test]
     fn more_pauses_than_one_cut_takes_are_batched_latest_first() {
-        // 900 pauses of 0.05 s, one every 0.06 s: 54 s of them.
-        let spans: Vec<SilentSpan> =
-            (0..900).map(|i| s(i as f64 * 0.06, i as f64 * 0.06 + 0.05)).collect();
+        let spans = many_pauses(900);
         let Command::Batch { commands } = cut(vec!["c1".into()], spans.clone()) else {
             panic!("900 pauses are more than one cut takes");
         };
@@ -319,27 +325,27 @@ mod tests {
         }
         // The latest pause goes first, and every pause goes once.
         assert_eq!(seen.len(), 900);
-        assert_eq!(seen.last().unwrap().end, spans.last().unwrap().end);
+        assert_eq!(seen.first().unwrap().end, spans.last().unwrap().end);
         seen.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap());
         assert_eq!(seen, spans);
     }
 
     #[test]
     fn a_take_with_more_pauses_than_one_cut_takes_is_cut_whole() {
-        let (mut e, id) = take_of(100.0);
-        // 900 pauses of 0.05 s, one every 0.06 s: 45 s of the 100.
-        let spans: Vec<SilentSpan> =
-            (0..900).map(|i| s(i as f64 * 0.06, i as f64 * 0.06 + 0.05)).collect();
+        // 900 pauses of an eighth of a second, one every quarter: 112.5 s
+        // of a 250 s take.
+        let (mut e, id) = take_of(250.0);
+        let spans = many_pauses(900);
         e.apply(cut(vec![id], spans)).unwrap();
         let tl = e.project().active();
         let total: f64 = tl.clips.iter().map(|c| c.duration).sum();
-        assert!((total - (100.0 - 900.0 * 0.05)).abs() < 1e-6, "total {total}");
+        assert!((total - (250.0 - 900.0 * 0.125)).abs() < 1e-6, "total {total}");
         let end = tl.clips.iter().map(|c| c.start + c.duration).fold(0.0, f64::max);
         assert!((end - total).abs() < 1e-6, "no hole is left: end {end}");
         assert_eq!(tl.clips.len(), 901, "every pause is cut");
         assert!(e.undo());
         let tl = e.project().active();
         assert_eq!(tl.clips.len(), 1);
-        assert!((tl.clips[0].duration - 100.0).abs() < 1e-9);
+        assert!((tl.clips[0].duration - 250.0).abs() < 1e-9);
     }
 }
