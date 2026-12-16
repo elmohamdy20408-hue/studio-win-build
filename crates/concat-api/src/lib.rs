@@ -442,7 +442,15 @@ impl Api {
                 location,
                 name,
                 video,
-            } => view(self.create(&location, &name, video.unwrap_or_default())?),
+                media,
+            } => {
+                let video = match (video, media) {
+                    (Some(video), _) => video,
+                    (None, Some(media)) => Self::settings_of(&media)?,
+                    (None, None) => VideoSettings::default(),
+                };
+                view(self.create(&location, &name, video)?)
+            }
             Request::ProjectOpen { path } => view(self.open(&path)?),
             Request::ProjectClose { path, save } => {
                 self.close(&path, save)?;
@@ -914,6 +922,27 @@ impl Api {
             duration_after: after,
             view: Box::new(view),
         }))
+    }
+
+    /// The frame and rate a project made from this clip starts with: the
+    /// picture's own size and its own exact rate. The window's sheet does the
+    /// same with a file dropped on it.
+    fn settings_of(media: &str) -> Result<VideoSettings, ApiError> {
+        let summary = concat_host::media::probe(media).map_err(ApiError::failed)?;
+        let (width, height, rate_num, rate_den) =
+            concat_host::media::shape(&summary).ok_or_else(|| {
+                ApiError::new(
+                    ErrorCode::Invalid,
+                    format!("{media} has no picture to take a frame and a rate from"),
+                )
+            })?;
+        Ok(VideoSettings {
+            width,
+            height,
+            rate_num,
+            rate_den,
+            ..VideoSettings::default()
+        })
     }
 
     /// [`Request::ProjectCreate`]: the folder, its manifest, and a session
@@ -1691,6 +1720,7 @@ mod tests {
             location: location.clone(),
             name: name.to_owned(),
             video: None,
+            media: None,
         }));
         scratch.path().join(name).to_string_lossy().into_owned()
     }
@@ -1772,6 +1802,7 @@ mod tests {
                 rate_den: 1,
                 color_space: Default::default(),
             }),
+            media: None,
         })));
         assert_eq!(created.settings.width, 1080);
         assert_eq!(created.settings.height, 1920);
@@ -1955,6 +1986,7 @@ mod tests {
             location: location.clone(),
             name: "Twice".to_owned(),
             video: None,
+            media: None,
         };
         ok(api.dispatch(create()));
         let again = err(api.dispatch(create()));
@@ -2169,6 +2201,7 @@ mod tests {
             location: outside.clone(),
             name: "Out".to_owned(),
             video: None,
+            media: None,
         }));
         assert_eq!(refused.code, ErrorCode::Refused);
         assert!(!scratch.path().join("elsewhere").exists(), "nothing made");
@@ -2177,6 +2210,7 @@ mod tests {
             location: inside.clone(),
             name: "In".to_owned(),
             video: None,
+            media: None,
         }));
         let path = format!("{inside}/In");
         for output in [

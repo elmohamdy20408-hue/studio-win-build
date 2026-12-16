@@ -391,7 +391,60 @@ impl StartPane {
             }
         }
         if !self.composing {
+            // The drop is what makes the project, so the sheet starts as the
+            // file is rather than as the last project was.
+            self.adopt_dropped();
             self.update(StartMsg::Compose, studio);
+        }
+    }
+
+    /// Where the sheet starts, given the file that was dropped to make it:
+    /// the clip's own shape and its own rate, so a vertical sixty starts a
+    /// vertical sixty and not the 1080p thirty the sheet otherwise opens on.
+    /// A pick of the sheet's own afterwards still wins - this only sets the
+    /// values it opens with, and only for the drop that brings the sheet up.
+    ///
+    /// The probe reads the file's header on this thread. It is the same read
+    /// the sheet's own create already does, and a drop is one file the person
+    /// just chose; a probe that fails leaves the sheet on its defaults rather
+    /// than refusing the drop.
+    fn adopt_dropped(&mut self) {
+        let Some(path) = self.dropped.first() else {
+            return;
+        };
+        let Ok(summary) = crate::host::media::probe(&path.to_string_lossy()) else {
+            return;
+        };
+        let Some((width, height, num, den)) = crate::host::media::shape(&summary) else {
+            return;
+        };
+        // A shape the sheet's own two lists name exactly is picked from them,
+        // so the sheet reads "9:16 · 1080p" and not "custom"; anything else
+        // is typed in, which is what the sheet does with a frame it has no
+        // name for.
+        let aspect = ASPECTS
+            .iter()
+            .position(|&(_, w, h)| u64::from(w) * u64::from(height) == u64::from(h) * u64::from(width));
+        let size = SIZES
+            .iter()
+            .position(|&(_, short)| short == width.min(height))
+            .filter(|&index| aspect.is_some_and(|aspect| frame_size(aspect, index) == (width, height)));
+        match (aspect, size) {
+            (Some(aspect), Some(size)) => {
+                self.aspect = aspect;
+                self.size = size;
+            }
+            _ => {
+                self.size = SIZES.len();
+                self.custom_size = (width, height);
+            }
+        }
+        match RATES.iter().position(|&(_, n, d)| n * den == num * d) {
+            Some(index) => self.rate = index,
+            None => {
+                self.rate = RATES.len();
+                self.custom_rate = (num, den);
+            }
         }
     }
 

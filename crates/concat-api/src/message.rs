@@ -75,6 +75,11 @@ pub enum Request {
         /// Frame and rate; 1080p at 30 when absent.
         #[serde(default)]
         video: Option<VideoSettings>,
+        /// A clip to shape the project after: its own frame and its own
+        /// rate, so a project made from a vertical sixty is a vertical
+        /// sixty. Ignored when `video` is given.
+        #[serde(default)]
+        media: Option<String>,
     },
     /// Opens a project folder. Opening one already open returns its state
     /// as it stands, edits and all.

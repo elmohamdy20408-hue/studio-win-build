@@ -133,31 +133,70 @@ pub fn spans_of(samples: &[f32], window: usize, rate: f64, settings: SilenceSett
     if samples.is_empty() || window == 0 || rate <= 0.0 {
         return Vec::new();
     }
-    let mut spans = Vec::new();
-    let mut run: Option<Span> = None;
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut run: Option<(usize, usize)> = None;
     for (index, chunk) in samples.chunks(window).enumerate() {
-        let start = index as f64 * window as f64 / rate;
-        let end = start + chunk.len() as f64 / rate;
         let quiet = level_db(chunk) < settings.threshold_db;
-        match (&mut run, quiet) {
-            (None, true) => run = Some(Span { start, end }),
-            (Some(span), true) => span.end = end,
-            (Some(span), false) => {
-                let done = *span;
+        match (run, quiet) {
+            (None, true) => run = Some((index, index)),
+            (Some((first, _)), true) => run = Some((first, index)),
+            (Some((first, last)), false) => {
+                runs.push((first, last));
                 run = None;
-                if let Some(kept) = tighten(done, settings) {
-                    spans.push(kept);
-                }
             }
             (None, false) => {}
         }
     }
-    if let Some(span) = run {
-        if let Some(kept) = tighten(span, settings) {
-            spans.push(kept);
+    if let Some((first, last)) = run {
+        runs.push((first, last));
+    }
+    runs.into_iter()
+        .map(|(first, last)| widen(samples, window, rate, first, last, settings.threshold_db))
+        .filter_map(|span| tighten(span, settings))
+        .collect()
+}
+
+/// A run as the samples it really covers.
+///
+/// Detection reads the sound in windows, so a run it finds begins somewhere
+/// inside the window before its first quiet one and ends somewhere inside the
+/// one after its last. Taken at the window edges, half a second of silence
+/// measures 0.48 s - two windows' worth of its ends belong to the speech
+/// either side - and fails a half-second minimum it was written for, so a
+/// take whose pauses are half a second long comes out all but uncut. This
+/// walks those two boundary windows a millisecond at a time and moves the
+/// edges to where the sound actually stops and starts.
+fn widen(
+    samples: &[f32],
+    window: usize,
+    rate: f64,
+    first: usize,
+    last: usize,
+    threshold_db: f64,
+) -> Span {
+    let step = ((rate * 0.001).round() as usize).max(1);
+    let mut start = first * window;
+    let mut end = ((last + 1) * window).min(samples.len());
+    let before = start.saturating_sub(window);
+    for at in (before..start).step_by(step) {
+        let to = (at + step).min(start);
+        if level_db(&samples[at..to]) >= threshold_db {
+            start = to;
         }
     }
-    spans
+    let after = (end + window).min(samples.len());
+    for at in (end..after).step_by(step) {
+        let to = (at + step).min(after);
+        if level_db(&samples[at..to]) < threshold_db {
+            end = to;
+        } else {
+            break;
+        }
+    }
+    Span {
+        start: start as f64 / rate,
+        end: end as f64 / rate,
+    }
 }
 
 /// A run as a cut: long enough to be a pause, and pulled in by the padding on
@@ -192,6 +231,21 @@ mod tests {
 
     fn settings() -> SilenceSettings {
         SilenceSettings { threshold_db: -35.0, min_silence: 0.5, padding: 0.1 }
+    }
+
+    #[test]
+    fn a_pause_of_half_a_second_is_a_pause() {
+        // A phone's own rate and the detector's own window: a second of
+        // speech, 0.512 s of nothing, and a second more.
+        let rate = 16_000.0;
+        let window = 320;
+        let mut samples = vec![0.3f32; 16_000];
+        samples.extend(std::iter::repeat(0.0).take(8_192));
+        samples.extend(std::iter::repeat(0.3f32).take(16_000));
+        let spans = spans_of(&samples, window, rate, settings());
+        assert_eq!(spans.len(), 1, "{spans:?}");
+        let cut = spans[0].duration();
+        assert!((cut - 0.312).abs() < 0.02, "{cut} from {spans:?}");
     }
 
     #[test]

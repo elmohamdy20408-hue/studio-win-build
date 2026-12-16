@@ -186,7 +186,7 @@ pub fn catalogue() -> Vec<Tool> {
         method(
             "project_create",
             "Create a project",
-            "Create/open location/name inside an existing location directory. video sets frame/rate (default 1920x1080, 30fps). Returns project summary; later tools use location/name as path. Refuses a folder already holding a project.",
+            "Create/open location/name inside an existing location directory. video sets frame/rate (default 1920x1080, 30fps); media names a clip to take the frame and rate from instead, so a vertical sixty makes a vertical sixty. Returns project summary; later tools use location/name as path. Refuses a folder already holding a project.",
             "project.create",
             Summary,
         ),

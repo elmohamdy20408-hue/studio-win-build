@@ -250,6 +250,38 @@ pub fn probe(path: &str) -> Result<MediaSummary, String> {
         .map_err(describe)
 }
 
+/// The frame and rate a clip asks a project for: the picture's own size and
+/// its own exact rate, or None when the file has no picture.
+///
+/// A project made from a clip starts as the clip is, so a vertical sixty
+/// stays a vertical sixty instead of being conformed to the 1080p thirty a
+/// project otherwise opens on. Somebody's own pick still wins over this; it
+/// only decides where the sheet starts.
+pub fn shape(summary: &MediaSummary) -> Option<(u32, u32, i64, i64)> {
+    let video = summary.video.as_ref()?;
+    let (width, height) = (video.width.max(1), video.height.max(1));
+    let (num, den) = rate_fraction(&video.frame_rate_fraction, video.frame_rate);
+    Some((width, height, num, den))
+}
+
+/// A rate as the exact fraction the file works in: "30000/1001" as it comes,
+/// or the decimal beside it when the string is not one.
+fn rate_fraction(fraction: &str, decimal: f64) -> (i64, i64) {
+    if let Some((num, den)) = fraction.split_once('/')
+        && let (Ok(num), Ok(den)) = (num.trim().parse::<i64>(), den.trim().parse::<i64>())
+        && num > 0
+        && den > 0
+    {
+        return (num, den);
+    }
+    let rate = if decimal.is_finite() && decimal > 0.0 {
+        decimal
+    } else {
+        30.0
+    };
+    (rate.round().max(1.0) as i64, 1)
+}
+
 /// The most [`read_bytes`] will hand back at once.
 ///
 /// Its callers decode still images and register fonts - assets that are
