@@ -1,0 +1,21 @@
+# Colours in the working space: linear light. What this package makes of
+# three known colours, worked out from its own shader rather than drawn:
+# the maths is the shader's, evaluated at the pixel the probe reads.
+
+[[probe]]
+name = "of a mid tone"
+input = [0.3, 0.2, 0.12, 1.0]
+expect = [0.327757, 0.23707, 0.16724, 1.0]
+tolerance = 0.005
+
+[[probe]]
+name = "of a bright colour"
+input = [0.8, 0.6, 0.2, 1.0]
+expect = [0.801913, 0.606441, 0.210025, 1.0]
+tolerance = 0.005
+
+[[probe]]
+name = "of a dark colour"
+input = [0.05, 0.06, 0.09, 1.0]
+expect = [0.116932, 0.124994, 0.149508, 1.0]
+tolerance = 0.005
