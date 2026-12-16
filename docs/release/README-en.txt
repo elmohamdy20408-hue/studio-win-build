@@ -50,6 +50,8 @@ Export, top right. Choose where the file goes and the format, and it comes out a
 
 How long it takes: ten minutes of material took 28 minutes 52 seconds to export on the test machine, which draws on the processor because it has no graphics card. A machine with a card should be faster, but that is not measured. So plan for a long export on a long video.
 
+Memory: a long file takes more. An hour-long 1080x1920 60 fps file peaked at 9.5 GB while exporting on the test machine, and a 40-minute one at 4.8 GB. So it is worth closing heavy programs while a long file exports.
+
 
 UNINSTALLING
 Windows Settings, Apps, Installed apps, Elmohamdy Studio, Uninstall. The editor is removed; your projects and footage stay where they are.
@@ -61,6 +63,7 @@ THE REAL NUMBERS
 - 7 are not measured yet, because the test machine has no real graphics card; they need to be measured on a machine that has one.
 - Arabic captions are not measured well enough, and the seven-in-ten figure above comes from one test on one recording.
 - Export: a vertical 1080x1920 clip of 24 seconds, 22 seconds after the silence cut, took 19 seconds to export on the test machine, which draws on the processor because it has no graphics card. A machine with a card should be faster, but that is not measured.
+- A long file: 60 minutes of vertical 60 fps, with 480 pauses, cut 479 of them (149 seconds), came out at 57.5 minutes, and the export took 68 minutes. A 30-minute file with 900 pauses was cut whole, came out at 24 minutes, in 37.6 minutes of work. Both exports were decoded end to end afterwards with no errors.
 
 What has not been measured is written here so that you know it, not so that you worry: "not measured" means we have not tried it on this machine, not that it is broken.
 
