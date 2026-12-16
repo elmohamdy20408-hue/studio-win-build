@@ -35,8 +35,14 @@ api = Api()
 steps = {}
 start = time.perf_counter()
 step = start
-api.call('project.create', location=str(folder), name='Take',
-         video={'width': 1080, 'height': 1920, 'rateNum': int(rate), 'rateDen': 1})
+if rate == 'media':
+    # A project made from the clip: the app's own rule decides the frame and
+    # the rate, which is what a file dropped on the window does.
+    api.call('project.create', location=str(folder), name='Take', media=source)
+else:
+    api.call('project.create', location=str(folder), name='Take',
+             video={'width': 1080, 'height': 1920, 'rateNum': int(rate), 'rateDen': 1})
+settings = api.call('project.get', path=project)['project']['settings']
 media = api.call('media.import', path=project, file=source)['project']['media'][-1]['id']
 track = api.call('edit.apply', path=project,
                  command={'op': 'addTrack', 'bottom': True})['createdId']
@@ -79,7 +85,10 @@ total = round(time.perf_counter() - start, 3)
 
 after = probe(film)
 report = {
-    'tag': tag, 'projectRate': int(rate), 'minSilence': cut.get('minSilence'),
+    'tag': tag, 'asked': rate,
+    'project': {k: settings.get(k) for k in ('width', 'height', 'rateNum', 'rateDen')},
+    'projectRate': int(rate) if rate != 'media' else round(settings.get('rateNum', 0) / max(settings.get('rateDen', 1), 1), 3),
+    'minSilence': cut.get('minSilence'),
     'thresholdDb': cut.get('thresholdDb'), 'padding': cut.get('padding'),
     'sourceSeconds': before, 'outputSeconds': float(after['format']['duration']),
     'silences': cut.get('count'), 'silenceSecondsRemoved': cut.get('removedSeconds'),
