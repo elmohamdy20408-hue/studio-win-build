@@ -42,7 +42,7 @@ if rate == 'media':
 else:
     api.call('project.create', location=str(folder), name='Take',
              video={'width': 1080, 'height': 1920, 'rateNum': int(rate), 'rateDen': 1})
-settings = api.call('project.get', path=project)['project']['settings']
+settings = api.call('project.get', path=project)['settings']
 media = api.call('media.import', path=project, file=source)['project']['media'][-1]['id']
 track = api.call('edit.apply', path=project,
                  command={'op': 'addTrack', 'bottom': True})['createdId']
