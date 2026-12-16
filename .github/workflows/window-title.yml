@@ -1,0 +1,90 @@
+name: window-title
+# What Windows calls the app's window. Lists every top-level window the
+# process owns, with its title and class, so an empty answer can be told
+# apart from a window the probe never looked at.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: Run holding the tested-windows-setup to open
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  title:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+      - name: Open the window and ask Windows what it is called
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          $b = @(Get-ChildItem setup -File -Filter '*-setup.exe')[0]
+          $p = Start-Process $b.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Text;
+          using System.Collections.Generic;
+          using System.Runtime.InteropServices;
+          public class Win {
+            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
+            public delegate bool EnumProc(IntPtr h, IntPtr p);
+            [DllImport("user32.dll")] public static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll")] public static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint c);
+            public static List<string> For(uint want) {
+              var rows = new List<string>();
+              EnumWindows((h, p) => {
+                uint pid; GetWindowThreadProcessId(h, out pid);
+                if (pid == want) {
+                  var t = new StringBuilder(512); GetWindowTextW(h, t, 512);
+                  var c = new StringBuilder(256); GetClassNameW(h, c, 256);
+                  rows.Add(string.Format("0x{0:X} visible={1} owner=0x{2:X} class={3} title=[{4}]",
+                    h.ToInt64(), IsWindowVisible(h), GetWindow(h, 4).ToInt64(), c, t));
+                }
+                return true;
+              }, IntPtr.Zero);
+              return rows;
+            }
+          }
+"@
+          $proc = Start-Process -FilePath "$installed\concat.exe" -PassThru
+          $deadline = (Get-Date).AddSeconds(120)
+          while (-not $proc.HasExited -and $proc.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500; $proc.Refresh()
+          }
+          Start-Sleep -Seconds 8
+          $proc.Refresh()
+          "MainWindowHandle: $($proc.MainWindowHandle)" | Out-File out\title.txt
+          "MainWindowTitle: [$($proc.MainWindowTitle)]" | Out-File out\title.txt -Append
+          "--- top-level windows of pid $($proc.Id)" | Out-File out\title.txt -Append
+          [Win]::For([uint32]$proc.Id) | Out-File out\title.txt -Append
+          Get-Content out\title.txt
+          $bb = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $bb.Width, $bb.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($bb.Location, [System.Drawing.Point]::Empty, $bb.Size)
+          $bmp.Save("$PWD\out\window.png"); $g.Dispose(); $bmp.Dispose()
+          if (-not $proc.HasExited) { Stop-Process -Id $proc.Id; $proc.WaitForExit() }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-title-out
+          path: out/*
