@@ -109,7 +109,17 @@ impl Api {
         let project = local(&folder)?;
         let output = local(&folder.join("film.mp4"))?;
         let report_path = local(&folder.join("report.json"))?;
-        self.create(&location_str, &name, VideoSettings { width: spec.width, height: spec.height, ..Default::default() })?;
+        // The frame is the one asked for; the rate is the source's own, so a
+        // vertical sixty is edited and exported as a vertical sixty rather
+        // than conformed to the thirty a fresh project starts on.
+        let (rate_num, rate_den) = concat_host::media::shape(&summary)
+            .map(|(_, _, num, den)| (num, den))
+            .unwrap_or((30, 1));
+        self.create(
+            &location_str,
+            &name,
+            VideoSettings { width: spec.width, height: spec.height, rate_num, rate_den, ..Default::default() },
+        )?;
         let added = self.apply(&project, Command::AddMedia { item: summary.to_new_media() })?;
         let media_id = added.created_id.ok_or_else(|| ApiError::failed("Import returned no media".to_owned()))?;
         let track_id = self.apply(&project, Command::AddTrack { bottom: true })?.created_id
