@@ -54,10 +54,21 @@ jobs:
           $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
           $status = 0
           try {
+            # The launch screen as it opens, before anything else: what the
+            # window says about itself is the first thing anybody sees.
+            Start-Sleep -Seconds 12
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\out\launch.png")
+            $g.Dispose()
+            $bmp.Dispose()
             python -u .github\shape_run.py $clip "$env:USERPROFILE\takes" $env:STUDIO_INSTALLED 24 30 rate30
             if ($LASTEXITCODE -ne 0) { $status = $LASTEXITCODE }
             if ($status -eq 0) {
-              python -u .github\shape_run.py $clip "$env:USERPROFILE\takes" $env:STUDIO_INSTALLED 24 60 rate60
+              python -u .github\shape_run.py $clip "$env:USERPROFILE\takes" $env:STUDIO_INSTALLED 24 media from-media
               if ($LASTEXITCODE -ne 0) { $status = $LASTEXITCODE }
             }
             if ($status -eq 0) {
