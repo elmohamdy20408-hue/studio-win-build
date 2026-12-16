@@ -75,6 +75,12 @@ jobs:
               python -u .github\shape_run.py $clip "$env:USERPROFILE\takes" $env:STUDIO_INSTALLED 24 30 rate30-short 0.3
               if ($LASTEXITCODE -ne 0) { $status = $LASTEXITCODE }
             }
+            if ($status -eq 0) {
+              # The automatic edit's own path, end to end: one call, and what
+              # the file it wrote actually is.
+              python -u .github\pipeline_shape.py $clip "$env:USERPROFILE\takes" $env:STUDIO_INSTALLED auto
+              if ($LASTEXITCODE -ne 0) { $status = $LASTEXITCODE }
+            }
           } finally {
             if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
           }
