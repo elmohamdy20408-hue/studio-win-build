@@ -168,6 +168,11 @@ jobs:
             ForEach-Object { [S]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }
           Start-Sleep -Seconds 1
           [S]::ShowWindow($prep.MainWindowHandle, 9) | Out-Null
+          # Restoring puts the window back where it last sat, which is not
+          # where it was moved to before the hold: the app re-centres itself
+          # as it finishes starting. It is placed again so the whole window is
+          # inside the frame, then raised and settled.
+          [S]::MoveWindow($prep.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
           [S]::SetForegroundWindow($prep.MainWindowHandle) | Out-Null
           Start-Sleep -Seconds 2
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
