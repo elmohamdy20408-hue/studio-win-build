@@ -13,6 +13,7 @@ pub(super) fn fixture() -> (tempfile::TempDir, Session) {
         rate_num: 24,
         rate_den: 1,
         canvas: [0, 0, 0, 255],
+            ..Default::default()
     };
     let mut project = Project::new();
     project.media = ["m10", "m11"]

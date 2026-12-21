@@ -298,6 +298,7 @@ mod tests {
             rate_den: 1,
             canvas: [0, 0, 0, 255],
         }
+            ..Default::default()
     }
     fn editor(fps: u32) -> Editor {
         Editor::with_video(VideoSettings {
@@ -453,6 +454,7 @@ mod wire_qualification_tests {
             rate_num: 24,
             rate_den: 1,
             canvas: [0, 0, 0, 255],
+                    ..Default::default()
         };
         let mut old = Editor::with_video(VideoSettings {
             rate_num: 24,

@@ -994,6 +994,7 @@ impl Api {
             video.rate_num,
             video.rate_den,
             video.canvas,
+            ""
         )
         .map_err(ApiError::failed)?;
         self.adopt(info)

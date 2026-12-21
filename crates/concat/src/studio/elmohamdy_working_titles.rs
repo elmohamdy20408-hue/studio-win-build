@@ -62,6 +62,7 @@ mod tests {
             rate_num: 30,
             rate_den: 1,
             canvas: [0, 0, 0, 255],
+                    ..Default::default()
         };
         let before = editor.to_document(&settings);
         let id = editor
@@ -98,6 +99,7 @@ mod tests {
             rate_num: 30,
             rate_den: 1,
             canvas: [0, 0, 0, 255],
+                    ..Default::default()
         };
         let before = editor.to_document(&settings);
         for duration in [0.0, -1.0, f64::NAN, f64::INFINITY] {

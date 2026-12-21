@@ -1418,6 +1418,7 @@ mod tests {
                 height: 32,
                 rate_num: 30,
                 rate_den: 1,
+                            ..Default::default()
             };
             let document = concat_project::to_document(&settings, editor.project());
             let root = scratch.join(name);

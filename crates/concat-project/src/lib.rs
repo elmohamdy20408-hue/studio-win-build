@@ -304,6 +304,7 @@ mod tests {
             rate_den: 1,
             canvas: [0, 0, 0, 255],
         }
+            ..Default::default()
     }
 
     /// Over JSON a null crop takes the crop off, as the patch documents:

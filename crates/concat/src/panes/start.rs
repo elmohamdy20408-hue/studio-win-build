@@ -467,7 +467,7 @@ impl StartPane {
             self.error = t("start.chooseWhereProjectFolder");
             return;
         }
-        let opened = projects::create(&self.location, &name, width, height, num, den, self.canvas)
+        let opened = projects::create(&self.location, &name, width, height, num, den, self.canvas, &crate::i18n::current())
             .and_then(|info| studio.open_project(info));
         self.busy = false;
         match opened {
@@ -665,6 +665,7 @@ mod tests {
                 rate_num: 30,
                 rate_den: 1,
                 opened_at: 0,
+                            language: String::new(),
             },
             present: true,
             edited_at: None,

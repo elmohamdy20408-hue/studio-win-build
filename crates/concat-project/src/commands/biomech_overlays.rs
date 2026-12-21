@@ -1424,6 +1424,7 @@ mod tests {
             rate_den: 1,
             canvas: [0, 0, 0, 255],
         }
+            ..Default::default()
     }
 
     fn point(x: f64, y: f64) -> Anchor {

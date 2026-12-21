@@ -300,6 +300,7 @@ pub fn instantiate(
         info.rate_num,
         info.rate_den,
         [0, 0, 0, 255],
+        ""
     )?;
     let root = PathBuf::from(&project.path);
 
@@ -349,6 +350,7 @@ pub fn instantiate(
         rate_num: info.rate_num,
         rate_den: info.rate_den,
         canvas: editor.project().active().video.canvas,
+            ..Default::default()
     };
     projects::save(&project.path, &editor.to_document(&settings))?;
 
@@ -495,6 +497,7 @@ mod tests {
             height: 1080,
             rate_num: 30,
             rate_den: 1,
+                    ..Default::default()
         };
         let info = save(
             &config,

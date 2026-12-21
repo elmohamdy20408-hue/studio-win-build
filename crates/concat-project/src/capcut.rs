@@ -157,6 +157,7 @@ pub fn import(draft: &Draft) -> Result<Imported, CapcutError> {
             rate_num: video.rate_num,
             rate_den: video.rate_den,
             canvas: video.canvas,
+                    ..Default::default()
         });
         let transitions = std::mem::take(&mut media.transitions);
         let id = timeline.id.clone();

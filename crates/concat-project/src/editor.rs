@@ -63,8 +63,15 @@ impl Editor {
 
     /// A fresh editor whose first timeline renders to `video`.
     pub fn with_video(video: crate::model::VideoSettings) -> Self {
+        Self::with_video_named(video, crate::model::DEFAULT_TIMELINE_NAME)
+    }
+
+    /// The same, with the first timeline named by the caller - the host
+    /// passes the interface language's default; see
+    /// [`Project::with_video_named`].
+    pub fn with_video_named(video: crate::model::VideoSettings, first_timeline: &str) -> Self {
         Self {
-            project: Project::with_video(video),
+            project: Project::with_video_named(video, first_timeline),
             mint: IdMint::default(),
             undo: VecDeque::new(),
             redo: Vec::new(),

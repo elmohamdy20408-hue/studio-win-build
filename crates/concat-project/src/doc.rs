@@ -330,6 +330,26 @@ pub struct DocumentSettings {
     /// What shows where no picture covers the frame; see
     /// `VideoSettings::canvas`.
     pub canvas: [u8; 4],
+    /// The language the interface is in when the project is created, as a
+    /// tag ("ar", "en"). The first timeline's default name is written in
+    /// it - "المخطط الزمني 1" in Arabic - once, at creation: a project keeps
+    /// whatever name it was made with, and renaming later would put a
+    /// project's own history in a language it was not made in.
+    pub language: String,
+}
+
+impl Default for DocumentSettings {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            width: 1920,
+            height: 1080,
+            rate_num: 30,
+            rate_den: 1,
+            canvas: [0, 0, 0, 255],
+            language: String::new(),
+        }
+    }
 }
 
 impl DocumentSettings {
@@ -345,6 +365,7 @@ impl DocumentSettings {
             canvas: self.canvas,
         }
     }
+    ..Default::default()
 }
 
 /// Builds the full `concat.json` document.

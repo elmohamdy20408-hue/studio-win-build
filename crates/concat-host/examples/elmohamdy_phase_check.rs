@@ -123,6 +123,7 @@ fn project_check(
         rate_num: 30,
         rate_den: 1,
         canvas: [0, 0, 0, 255],
+            ..Default::default()
     };
     let before = editor.to_document(&settings);
     let mut filter = AppliedFilter::new(ID);

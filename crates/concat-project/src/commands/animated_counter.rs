@@ -660,6 +660,7 @@ mod tests {
             rate_num: 25,
             rate_den: 1,
             canvas: [0, 0, 0, 255],
+                    ..Default::default()
         };
         let mut e = Editor::with_video(VideoSettings {
             rate_num: 25,
@@ -711,6 +712,7 @@ mod tests {
             rate_num: 24,
             rate_den: 1,
             canvas: [0, 0, 0, 255],
+                    ..Default::default()
         };
         let mut e = Editor::with_video(VideoSettings {
             rate_num: 24,

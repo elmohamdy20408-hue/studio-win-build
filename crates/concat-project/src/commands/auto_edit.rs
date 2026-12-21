@@ -217,6 +217,7 @@ mod tests {
             rate_num: 25,
             rate_den: 1,
             canvas: [0, 0, 0, 255],
+                    ..Default::default()
         };
         let editor = Editor::from_document(&crate::doc::to_document(&settings, &project)).unwrap();
         let plan = Plan {

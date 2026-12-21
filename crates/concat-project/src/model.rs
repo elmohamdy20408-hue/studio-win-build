@@ -3010,6 +3010,10 @@ pub struct Timeline {
     pub extra: Map<String, Value>,
 }
 
+/// The first timeline's name when the caller says nothing: the CLI, the
+/// tests, and any host that does not know a language.
+pub const DEFAULT_TIMELINE_NAME: &str = "Timeline 1";
+
 impl Default for Timeline {
     fn default() -> Self {
         Timeline {
@@ -3299,13 +3303,21 @@ impl Project {
     /// A new project whose one timeline renders to `video` - what a project
     /// created from the launch screen's size and rate pickers starts as.
     pub fn with_video(video: VideoSettings) -> Self {
+        Self::with_video_named(video, DEFAULT_TIMELINE_NAME)
+    }
+
+    /// The same, with the first timeline's name written by the caller: the
+    /// host passes the interface language's own default ("المخطط الزمني 1"),
+    /// so a project created in Arabic is named in Arabic from its first
+    /// save. Written once, here, and never renamed afterwards.
+    pub fn with_video_named(video: VideoSettings, first_timeline: &str) -> Self {
         Self {
             media: Vec::new(),
             fonts: Vec::new(),
             extra: Map::new(),
             timelines: vec![Arc::new(Timeline {
                 id: "TL1".to_owned(),
-                name: "Timeline 1".to_owned(),
+                name: first_timeline.to_owned(),
                 video,
                 background: Background::None,
                 tracks: (1..=4)

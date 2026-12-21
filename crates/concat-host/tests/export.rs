@@ -478,6 +478,7 @@ impl Studio {
             video.rate_num,
             video.rate_den,
             [0, 0, 0, 255],
+            ""
         )
         .expect("creates the project");
         let session = Session::open_info(&info).expect("opens the project");

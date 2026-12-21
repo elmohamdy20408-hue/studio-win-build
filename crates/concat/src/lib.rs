@@ -3534,6 +3534,7 @@ mod tests {
             30,
             1,
             [0, 0, 0, 255],
+            ""
         )
         .expect("creates the project");
         let manifest = projects::manifest_path(Path::new(&info.path));
@@ -3620,6 +3621,7 @@ mod tests {
             30,
             1,
             [0, 0, 0, 255],
+            ""
         )
         .expect("creates the project");
         let mut session = Session::open_info(&info).expect("opens the session");

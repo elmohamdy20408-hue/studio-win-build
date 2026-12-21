@@ -69,6 +69,12 @@ pub struct ProjectInfo {
     pub rate_num: i64,
     /// Denominator of the frame rate.
     pub rate_den: i64,
+    /// The language the interface was in when the project was created, as a
+    /// tag ("ar", "en"). The first timeline's default name is written in it,
+    /// once, at creation; a project made before this field existed reads as
+    /// English, which is what its timelines are called.
+    #[serde(default)]
+    pub language: String,
     /// What shows where no picture covers the frame, for a project's first
     /// timeline; see `VideoSettings::canvas`. Opaque black for a recents
     /// entry written before there was one.
@@ -90,6 +96,10 @@ struct Manifest {
     concat: String,
     name: String,
     video: Video,
+    /// The interface's language when the project was created; see
+    /// [`ProjectInfo::language`]. Absent in manifests written before it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    language: String,
     /// Everything else in the file is ignored when reading settings for the
     /// recents list. `flatten` keeps it from being dropped on a rewrite.
     #[serde(flatten)]
@@ -141,6 +151,7 @@ pub fn create(
     rate_num: i64,
     rate_den: i64,
     canvas: [u8; 4],
+    language: &str,
 ) -> Result<ProjectInfo, String> {
     let root = Path::new(location).join(folder_name(name));
     let manifest = root.join(MANIFEST);
@@ -170,6 +181,7 @@ pub fn create(
             rate_den,
             canvas,
         },
+        language: language.to_owned(),
         rest: serde_json::Map::new(),
     };
 
@@ -186,6 +198,7 @@ pub fn create(
         rate_num,
         rate_den,
         canvas,
+        language: language.to_owned(),
         opened_at: now_millis(),
     })
 }
@@ -489,6 +502,7 @@ pub fn open(path: &str) -> Result<ProjectInfo, String> {
         canvas: document.video.canvas,
         rate_num: document.video.rate_num,
         rate_den: document.video.rate_den,
+        language: document.language.clone(),
         opened_at: now_millis(),
     })
 }

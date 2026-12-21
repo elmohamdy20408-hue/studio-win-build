@@ -26,6 +26,7 @@ fn main() {
         30,
         1,
         [0, 0, 0, 255],
+        ""
     )
     .unwrap();
     let mut session = Session::open_info(&info).unwrap();

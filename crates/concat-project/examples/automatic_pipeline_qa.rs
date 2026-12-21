@@ -14,6 +14,7 @@ fn main() {
         rate_num: 25,
         rate_den: 1,
         canvas: [0, 0, 0, 255],
+            ..Default::default()
     };
     let mut project = Editor::with_video(VideoSettings {
         width: 640,

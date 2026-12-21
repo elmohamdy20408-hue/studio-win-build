@@ -47,7 +47,7 @@ fn export_check(
     samples: &[usize],
 ) -> Vec<Stats> {
     let info =
-        projects::create(out.to_str().unwrap(), name, 640, 360, 30, 1, [0, 0, 0, 255]).unwrap();
+        projects::create(out.to_str().unwrap(), name, 640, 360, 30, 1, [0, 0, 0, 255], "").unwrap();
     let mut session = Session::open_info(&info).unwrap();
     let before = serde_json::to_value(session.project()).unwrap();
     session.apply(command).unwrap();

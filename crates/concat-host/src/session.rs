@@ -100,7 +100,7 @@ impl Session {
                 // closed before its first edit reopens empty, it is not
                 // corrupt.
                 None if projects::is_settings_only(&document) => {
-                    Editor::with_video(settings.video())
+                    Editor::with_video_named(settings.video(), &first_timeline_name(settings))
                 }
                 None if concat_project::document_version(&document)
                     > concat_project::DOCUMENT_VERSION =>
@@ -114,7 +114,7 @@ impl Session {
                 }
             },
             // No document yet - a project created moments ago.
-            Ok(None) => Editor::with_video(settings.video()),
+            Ok(None) => Editor::with_video_named(settings.video(), &first_timeline_name(settings)),
             // Unreadable or not JSON: a save cut short, a disk in trouble.
             // The one thing open must not do is answer with an empty
             // project, since the next save would replace what was edited.
@@ -164,6 +164,8 @@ impl Session {
                 rate_num: info.rate_num,
                 rate_den: info.rate_den,
                 canvas: info.canvas,
+                language: info.language.clone(),
+                            ..Default::default()
             },
         )
     }
@@ -204,6 +206,7 @@ impl Session {
             rate_den: video.rate_den,
             canvas: video.canvas,
         }
+            ..Default::default()
     }
 
     /// The active timeline's frame and rate.
@@ -346,6 +349,7 @@ mod tests {
             rate_num: 30,
             rate_den: 1,
         }
+            ..Default::default()
     }
 
     #[test]
@@ -362,6 +366,7 @@ mod tests {
             30,
             1,
             [0, 0, 0, 255],
+            ""
         )
         .expect("creates");
 
@@ -437,5 +442,18 @@ mod tests {
         let opened = Session::open(&scratch.to_string_lossy(), settings());
         assert!(opened.is_err(), "a half document is not an empty project");
         let _ = std::fs::remove_dir_all(&scratch);
+    }
+}
+
+/// The first timeline's default name, in the language the interface was in
+/// when the project was made. Written into the document once, at creation:
+/// a project keeps whatever name it was created with, so nothing is renamed
+/// later and a project made in English stays English when the interface is
+/// switched to Arabic.
+fn first_timeline_name(settings: &DocumentSettings) -> String {
+    if settings.language.to_ascii_lowercase().starts_with("ar") {
+        "المخطط الزمني 1".to_owned()
+    } else {
+        concat_project::model::DEFAULT_TIMELINE_NAME.to_owned()
     }
 }

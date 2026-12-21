@@ -139,6 +139,7 @@ mod tests {
             rate_den: 1,
             canvas: [0, 0, 0, 255],
         }
+            ..Default::default()
     }
     #[test]
     fn authored_stagger_shared_exit_and_atomic_history() {
