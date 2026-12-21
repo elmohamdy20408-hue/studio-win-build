@@ -58,6 +58,12 @@ ort = { workspace = true, optional = true, features = ["directml"] }
 
 [features]
 chatterbox = ["dep:ort", "dep:tokenizers", "dep:concat-vision"]
+# The GPU path for Windows and Linux: whisper.cpp's cuBLAS backend, built by
+# cmake against the CUDA toolkit. Off by default, because the released
+# installer is a CPU build that has to start on a machine with no driver at
+# all; a build with it answers on a card and falls back to the CPU without
+# one. Measured, not assumed: see the Egyptian model's numbers.
+cuda = ["whisper-rs/cuda"]
 # Voice isolation: DeepFilterNet 3, carried in the app, run on ONNX Runtime's
 # CPU provider on every platform. See isolate.rs.
 isolate = ["dep:concat-vision", "dep:realfft"]
