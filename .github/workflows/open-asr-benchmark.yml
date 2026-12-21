@@ -1,0 +1,59 @@
+name: open-asr-benchmark
+# A model nobody shipped with the app, measured on the app's own Arabic
+# fixture: same 90 seconds of ArzEn Egyptian speech, same reference
+# transcript, same normalisation and word-edit distance. CTranslate2 is what
+# faster-whisper runs, so this says whether a candidate is worth converting
+# to ggml and putting in the program at all.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: Run holding tested-windows-setup, for its ffmpeg
+        required: true
+      models:
+        description: CTranslate2 model ids, space separated
+        required: true
+        default: "Systran/faster-whisper-small nabbra/whisper-medium-egyptian-arabic-ct2 SohailElsek/whisper-large-v3-arabic-dialectal-v2-ct2"
+permissions:
+  actions: read
+  contents: read
+jobs:
+  bench:
+    runs-on: windows-2022
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+      - name: Install the program for its ffmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force out | Out-Null
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          "STUDIO_INSTALLED=$installed" | Out-File -Append $env:GITHUB_ENV
+      - name: CTranslate2, and the models asked for
+        shell: pwsh
+        env:
+          MODELS: ${{ inputs.models }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --quiet --disable-pip-version-check faster-whisper
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install faster-whisper' }
+          python -u .github\open_asr_bench.py $env:STUDIO_INSTALLED "$env:USERPROFILE\OpenASR" $env:MODELS.Split(' ')
+          if ($LASTEXITCODE -ne 0) { throw "Open ASR benchmark failed ($LASTEXITCODE)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: open-asr-proof
+          path: out/*
