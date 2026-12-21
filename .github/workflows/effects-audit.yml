@@ -9,6 +9,10 @@ on:
       installer_run_id:
         description: Run holding the tested-windows-setup to audit
         required: true
+      release_tag:
+        description: Release tag whose setup.exe must be this exact installer (optional)
+        required: false
+        default: ""
 permissions:
   actions: read
   contents: read
@@ -27,6 +31,29 @@ jobs:
           run-id: ${{ inputs.installer_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: setup
+      # The number this run reports belongs to the file people download, so
+      # the file is checked rather than assumed: the installer in the artifact
+      # must be the one on the release page, byte for byte, or the run stops
+      # before it measures anything.
+      - name: Check the release asset is this installer
+        if: inputs.release_tag != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer in the artifact' }
+          $artifact = (Get-FileHash $bundles[0].FullName -Algorithm SHA256).Hash.ToLower()
+          $published = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:TAG" --jq '.assets[] | select(.name | endswith("-setup.exe")) | "\(.name) \(.digest)"'
+          if (-not $published) { throw "No setup.exe on release $env:TAG" }
+          $parts = $published -split ' '
+          $digest = ($parts[1] -replace '^sha256:', '')
+          "artifact  $artifact"
+          "published $digest  ($($parts[0]))"
+          if ($artifact -ne $digest) { throw "The release asset is not this installer: $env:TAG" }
+
       - name: Install the build under test
         shell: pwsh
         run: |
