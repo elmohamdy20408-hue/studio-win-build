@@ -168,13 +168,17 @@ component LibraryTab inherits Rectangle {
 // it reads as continuing rather than cut.
 component StripEnd inherits Rectangle {
     in property <Glyph> glyph;
-    in property <brush> fade;
+    // Opaque, not a fade: a chip used to show through the last third of this
+    // button, so a cut word sat under a chevron and read as broken. A chip
+    // clipped at the strip's edge is what a scroll area looks like; a word
+    // with a button on top of it is not.
+    in property <brush> mask;
 
     callback clicked();
 
     y: 0;
     width: 22px;
-    background: root.fade;
+    background: root.mask;
 
     Rectangle {
         x: root.glyph == Glyph.chevron-left ? 2px : parent.width - self.width - 2px;
@@ -2020,7 +2024,7 @@ export component MediaPane inherits Rectangle {
                         x: 0;
                         height: parent.height;
                         glyph: Glyph.chevron-left;
-                        fade: @linear-gradient(90deg, Theme.panel 60%, transparent);
+                        mask: Theme.panel;
                         clicked => {
                             strip.content-x = Math.min(0px, strip.content-x + strip.width * 0.6);
                         }
@@ -2029,7 +2033,7 @@ export component MediaPane inherits Rectangle {
                         x: parent.width - self.width;
                         height: parent.height;
                         glyph: Glyph.chevron-right;
-                        fade: @linear-gradient(270deg, Theme.panel 60%, transparent);
+                        mask: Theme.panel;
                         clicked => {
                             strip.content-x = Math.max(root.strip-floor, strip.content-x - strip.width * 0.6);
                         }

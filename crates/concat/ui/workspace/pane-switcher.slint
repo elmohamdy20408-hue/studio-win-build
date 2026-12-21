@@ -262,12 +262,15 @@ export component PaneSwitcher inherits Rectangle {
     property <length> menu-h: Math.min(root.list-h, Math.max(3 * 26px + 8px,
         Panes.room-below(root.absolute-position.y + root.height + 4px)));
 
-    // The mark, a gap, and the chevron, with even padding either side.
-    property <length> mark: 14px;
+    // The chevron alone, with even padding either side. The mark that used
+    // to sit beside it is in the list the chevron opens, where every view is
+    // already drawn with its own: the corner needs to say "there is a list
+    // here", and the list says the rest. The room the mark took goes to the
+    // library's page chips, which need it more than this button does.
     property <length> caret: 10px;
     property <length> pad: 6px;
 
-    width: 2 * root.pad + root.mark + 3px + root.caret;
+    width: 2 * root.pad + root.caret;
     height: 24px;
 
     // The drag only starts once the press has travelled past the threshold,
@@ -304,19 +307,12 @@ export component PaneSwitcher inherits Rectangle {
 
             animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
-            Icon {
-                x: root.pad;
-                y: (parent.height - self.height) / 2;
-                glyph: Panes.glyph(root.kind);
-                size: root.mark;
-                tint: touch.has-hover ? Theme.fg : Theme.fg-muted;
-            }
-
             // The chevron: what says this is a picker and not a button that does
-            // something. Dimmer than the mark beside it, because the mark is the
-            // answer and this is only the invitation to change it.
+            // something. It is the whole button now that the mark lives in the
+            // list, so it is drawn in the body colour rather than the dimmer
+            // invitation grey it wore while a mark sat beside it.
             Icon {
-                x: parent.width - root.pad - self.width;
+                x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 glyph: Glyph.chevron-down;
                 size: root.caret;
@@ -324,7 +320,7 @@ export component PaneSwitcher inherits Rectangle {
                 // than anything else in the window: at 1.9 on a 10-unit glyph the
                 // stroke is under a pixel and the chevron greys out to a smudge.
                 weight: 2.6;
-                tint: touch.has-hover ? Theme.fg-muted : Theme.fg-dim;
+                tint: touch.has-hover ? Theme.fg : Theme.fg-muted;
             }
 
             touch := TouchArea {
