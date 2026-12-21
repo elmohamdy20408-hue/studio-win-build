@@ -355,14 +355,27 @@ export component TitleBar inherits Rectangle {
             alignment: center;
             padding-left: 4px;
             Rectangle {
-                width: auto-label.preferred-width + 18px;
+                // A width the label fits inside whatever the face measures:
+                // the Arabic label measured narrower than it drew, and the
+                // words spilled out of the red on both sides. Fixed, and the
+                // text elided rather than left to overflow, so a longer word
+                // in a translation ends in an ellipsis inside the pill.
+                width: 112px;
                 height: 24px;
                 border-radius: Theme.r-sm;
                 background: auto-touch.has-hover ? Theme.accent-hover : Theme.accent;
                 auto-label := Text {
+                    x: 9px;
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width - 18px;
                     horizontal-alignment: center;
                     vertical-alignment: center;
-                    text: root.automatic-edit-busy ? "جارٍ المونتاج…" : "مونتاج أوتوماتيك";
+                    overflow: elide;
+                    // In the translation table, not in the file: the button
+                    // read Arabic on an English interface too.
+                    text: root.automatic-edit-busy
+                        ? I18n.t("titleBar.automaticEditBusy")
+                        : I18n.t("titleBar.automaticEdit");
                     color: Theme.on-accent;
                     font-size: Theme.fs;
                 }

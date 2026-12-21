@@ -62,7 +62,16 @@ pub fn apply_ui_scale(window: &slint::Window) {
     if std::env::var_os("SLINT_SCALE_FACTOR").is_some() {
         return;
     }
-    let Some(native) = window.with_winit_window(|winit| winit.scale_factor()) else {
+    // The display's own scale, and how tall the display is in its own
+    // pixels: a screen that is not a laptop's 1080 rows is a small screen,
+    // and there 100% of a 12px interface reads as a caption. See the
+    // `chosen` below.
+    let Some((native, screen_height)) = window.with_winit_window(|winit| {
+        (
+            winit.scale_factor(),
+            winit.current_monitor().map(|monitor| monitor.size().height),
+        )
+    }) else {
         // Not up yet, as at startup: try again shortly, a few times over,
         // or the chosen scale waits for the next pick in Settings (#462).
         static TRIES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -75,7 +84,17 @@ pub fn apply_ui_scale(window: &slint::Window) {
     };
     let percent = UI_SCALE.load(std::sync::atomic::Ordering::Relaxed);
     let chosen = if percent == 0 {
-        1.0
+        // Nobody has chosen a scale, so the display decides. A screen under
+        // a thousand rows - 1024x768, 1366x768 - gets a quarter larger than
+        // its own scale, because the interface's 12px body is drawn for a
+        // laptop panel and on those screens it is unreadable at 100%. A
+        // 1080-row screen and up is left alone, and a scale picked in
+        // Settings always wins over this.
+        if screen_height.is_some_and(|height| height < 1000) {
+            1.25
+        } else {
+            1.0
+        }
     } else {
         crate::prefs::Preferences::scale_factor(percent)
     };

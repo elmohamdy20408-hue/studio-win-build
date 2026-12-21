@@ -646,7 +646,7 @@
   "start.dropToStartNote": "يُفتح مجلد المشروع، وتبدأ الوسائط مشروعًا جديدًا",
   "start.droppedFiles": "ستُضاف الملفات المُفلَتة ({0}) إلى هذا المشروع عند إنشائه.",
   "start.droppedOneFile": "سيُضاف الملف المُفلَت إلى هذا المشروع عند إنشائه.",
-  "start.firstEdit": "تحريرك الأول",
+  "start.firstEdit": "أنشئ أول مشروع",
   "start.firstEditNote": "من مشروع جديد إلى التصدير في خمس خطوات",
   "start.folderMissing": "لم يعد {0} موجودًا: ربما فُصل محرك الأقراص، أو نُقل المجلد أو حُذف.",
   "start.folderNotFound": "المجلد غير موجود",
@@ -658,7 +658,7 @@
   "start.newProject": "مشروع جديد",
   "start.newProjectNote": "اختر الشكل ومعدّل الإطارات",
   "start.noMatches": "لا يوجد مشروع يطابق «{0}».",
-  "start.noProjectsNote": "يظهر هنا كل ما تُنشئه أو تفتحه. جديد على التحرير؟ ينقلك دليل «تحريرك الأول» من مخطط زمني فارغ إلى فيديو مُصدَّر في خمس خطوات.",
+  "start.noProjectsNote": "يظهر هنا كل ما تُنشئه أو تفتحه. ابدأ مشروع، وزرار المونتاج الأوتوماتيك بيعمل خمس خطوات من مخطط زمني فارغ لحد فيديو مُصدَّر.",
   "start.noProjectsYet": "لا توجد مشاريع بعد",
   "start.notConcatProjectFolder": "{0} ليس مجلد مشروع Elmohamdy Studio",
   "start.openAProject": "فتح مشروع",
@@ -954,5 +954,7 @@
   "studio.selectOneClip": "اختار مقطع واحد الأول",
   "studio.cutSilences": "قص الصمت",
   "studio.silenceSettingsRefused": "إعدادات الصمت دي خارج المدى",
-  "studio.trimToPlayhead": "القص حتى المؤشر"
+  "studio.trimToPlayhead": "القص حتى المؤشر",
+  "titleBar.automaticEdit": "مونتاج أوتوماتيك",
+  "titleBar.automaticEditBusy": "جارٍ المونتاج…"
 }
