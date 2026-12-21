@@ -1078,8 +1078,9 @@ impl Transcriber {
         }
 
         let eot = context.token_eot();
+        let logprob_bar = logprob_bar(language);
         let lines = state.as_iter().filter_map(|segment| {
-            if recipe.prune && made_up(&segment, eot) {
+            if recipe.prune && made_up(&segment, eot, logprob_bar) {
                 log::debug!(
                     "transcribe: dropped as made up of silence: {:?}",
                     segment.to_str_lossy().unwrap_or_default()
