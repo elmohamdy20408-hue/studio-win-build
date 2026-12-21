@@ -54,11 +54,40 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item build\bin\whisper-cli.exe out\
+          # The Vulkan loader: ggml-vulkan.dll links against it, so without it
+          # beside the exe the program does not start at all (0xC0000135), even
+          # on a machine that has its own copy in System32.
+          Copy-Item "$env:VULKAN_SDK\Bin\vulkan-1.dll" out\
           Get-ChildItem build\bin\*.dll -ErrorAction SilentlyContinue | Copy-Item -Destination out\
           if (-not (Test-Path out\whisper-cli.exe)) { throw "no whisper-cli.exe" }
           Get-ChildItem out | Select-Object Name, Length | Format-Table | Out-String | Write-Host
           & out\whisper-cli.exe --help 2>&1 | Select-Object -First 5 | Write-Host
           Compress-Archive -Path out\* -DestinationPath whisper-cli-vulkan-windows-x64.zip -Force
+      - name: Measure the two models on this take
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $base = "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download"
+          curl.exe --fail --silent --show-error --location --retry 3 --max-time 900 --output arzen-90s.wav "$base/whisper-vulkan-v1/arzen-90s.wav"
+          curl.exe --fail --silent --show-error --location --retry 3 --max-time 1800 --output ggml-medium-egyptian.bin "$base/asr-egyptian-medium-v1/ggml-medium-egyptian.bin"
+          curl.exe --fail --silent --show-error --location --retry 3 --max-time 900 --output ggml-small.bin "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin"
+          New-Item -ItemType Directory -Force timing | Out-Null
+          foreach ($model in @('ggml-small.bin', 'ggml-medium-egyptian.bin')) {
+            foreach ($pass in @(1, 2)) {
+              $log = "timing\$model-$pass.txt"
+              & out\whisper-cli.exe -m $model -f arzen-90s.wav -l ar -t 4 *> $log
+              $code = $LASTEXITCODE
+              "=== $model pass $pass exit $code" | Out-File -FilePath timing\summary.txt -Append -Encoding utf8
+              (Select-String -Path $log -Pattern 'total time' -ErrorAction SilentlyContinue | Select-Object -Last 1) | Out-File -FilePath timing\summary.txt -Append -Encoding utf8
+              (Select-String -Path $log -Pattern '^\[' | ForEach-Object { $_.Line }) -join "`n" | Out-File -FilePath "timing\$model-$pass-words.txt" -Encoding utf8
+            }
+          }
+          Get-Content timing\summary.txt | Write-Host
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: whisper-timing
+          path: timing/*
       - name: Publish it
         shell: bash
         env:
