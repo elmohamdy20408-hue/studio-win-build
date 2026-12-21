@@ -1054,5 +1054,11 @@
   "templates.title": "Elmohamdy Studio | Templates",
   "templates.heading": "Ten built-in templates",
   "templates.intro": "Each one takes the clip below and writes a rendered MP4 into the folder below. The source file is not changed.",
-  "common.close": "Close"
+  "common.close": "Close",
+  "trackHeader.roleHeading": "Track role (label only)",
+  "trackHeader.applyLabel": "Apply label",
+  "trackHeader.clearRole": "Clear role",
+  "inspector.savedPlan": "Saved editorial plan (read-only)",
+  "tray.slipTool": "Slip tool",
+  "common.select": "Select"
 }

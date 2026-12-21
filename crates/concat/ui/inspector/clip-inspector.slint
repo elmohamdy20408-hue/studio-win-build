@@ -1403,7 +1403,7 @@ export component VideoPanel inherits VerticalLayout {
     changed selected => { root.seed(); }
 
     if root.selected.editorial-note != "": Section {
-        SectionHeader { title: "Saved editorial plan (read-only)"; }
+        SectionHeader { title: I18n.t("inspector.savedPlan"); }
         SectionBody {
             padding-left: Theme.pad;
             padding-right: Theme.pad;

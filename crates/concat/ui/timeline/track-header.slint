@@ -176,14 +176,14 @@ component MoreMenu inherits Rectangle {
                 padding: 10px;
                 spacing: 6px;
                 alignment: start;
-                Text { text: "Track role (label only)"; color: Theme.fg; font-size: Theme.fs; }
+                Text { text: I18n.t("trackHeader.roleHeading"); color: Theme.fg; font-size: Theme.fs; }
                 Text { text: root.role-unrecognized ? "Unrecognized metadata is preserved until replaced or cleared." : "No automatic routing. Duplicate labels are allowed."; color: Theme.fg-muted; font-size: Theme.fs-xs; wrap: word-wrap; }
                 Field { value: root.draft; placeholder: "e.g. A-roll, VO, Music"; edited(text) => { root.draft = text; } }
                 Text { text: root.error; color: Theme.danger; font-size: Theme.fs-xs; wrap: word-wrap; min-height: 26px; }
                 HorizontalLayout {
                     spacing: 6px;
-                    Button { label: "Apply label"; primary: true; clicked => { root.error = root.role-validate(root.draft); if (root.error == "") { root.role-set(root.draft); list.close(); } } }
-                    Button { label: "Clear role"; clicked => { root.role-cleared(); list.close(); } }
+                    Button { label: I18n.t("trackHeader.applyLabel"); primary: true; clicked => { root.error = root.role-validate(root.draft); if (root.error == "") { root.role-set(root.draft); list.close(); } } }
+                    Button { label: I18n.t("trackHeader.clearRole"); clicked => { root.role-cleared(); list.close(); } }
                     Button { label: "Cancel"; clicked => { list.close(); } }
                 }
 

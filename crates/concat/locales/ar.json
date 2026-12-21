@@ -1054,5 +1054,11 @@
   "templates.title": "Elmohamdy Studio | القوالب",
   "templates.heading": "عشرة قوالب جاهزة",
   "templates.intro": "كل قالب بياخد المقطع اللي تحت وبيعمل منه MP4 في المجلد اللي تحت. ملف المصدر مابيتغيرش.",
-  "common.close": "إغلاق"
+  "common.close": "إغلاق",
+  "trackHeader.roleHeading": "دور المسار (اسم بس)",
+  "trackHeader.applyLabel": "طبّق الاسم",
+  "trackHeader.clearRole": "شيل الدور",
+  "inspector.savedPlan": "خطة المونتاج المحفوظة (للقراءة بس)",
+  "tray.slipTool": "أداة الإزاحة",
+  "common.select": "اختار"
 }

@@ -284,7 +284,7 @@ export component TimelineTray inherits Rectangle {
         // in-point travels, nothing on the timeline moves. Premiere's Y.
         TrayButton {
             glyph: Glyph.move;
-            label: "Slip tool";
+            label: I18n.t("tray.slipTool");
             icon-size: 16px;
             checked: root.tool == TimelineTool.slip;
             clicked => {
