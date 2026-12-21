@@ -64,6 +64,8 @@ for spec in models:
                                           vad_filter=False, condition_on_previous_text=False)
         text = ' '.join(segment.text for segment in segments).strip()
     except Exception as error:
+        import traceback
+        traceback.print_exc()
         row = {'model': spec, 'error': f'{type(error).__name__}: {error}'}
         print(json.dumps(row, ensure_ascii=False), flush=True)
         (out / (re.sub(r'[^A-Za-z0-9]+', '_', spec) + '.json')).write_text(
