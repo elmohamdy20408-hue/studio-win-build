@@ -956,5 +956,11 @@
   "studio.silenceSettingsRefused": "إعدادات الصمت دي خارج المدى",
   "studio.trimToPlayhead": "القص حتى المؤشر",
   "titleBar.automaticEdit": "مونتاج أوتوماتيك",
-  "titleBar.automaticEditBusy": "جارٍ المونتاج…"
+  "titleBar.automaticEditBusy": "جارٍ المونتاج…",
+  "titleBar.tools": "أدوات",
+  "titleBar.roadmap": "خريطة الطريق",
+  "titleBar.anatomy": "أناتومي",
+  "titleBar.firstCut": "القص الأول",
+  "titleBar.paperCut": "القص الورقي",
+  "common.unsaved": "تغييرات غير محفوظة"
 }

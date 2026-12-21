@@ -1562,10 +1562,13 @@ impl Studio {
         app.set_on_start(self.on_start);
         app.set_project_name(self.project_name.as_str().into());
         app.set_project_status(
+            // In the language the window is in: this line is the little
+            // truth beside the project's name, and "saved" in English beside
+            // an Arabic interface is the sort of detail that reads as a build.
             if self.dirty {
-                "unsaved changes"
+                crate::i18n::t("common.unsaved")
             } else {
-                "saved"
+                crate::i18n::t("common.saved")
             }
             .into(),
         );

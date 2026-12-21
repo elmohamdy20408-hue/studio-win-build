@@ -272,25 +272,25 @@ export component TitleBar inherits Rectangle {
         }
 
         if !root.minimal: MenuLabel {
-            label: "Tools";
+            label: I18n.t("titleBar.tools");
             clicked => { root.open-motion(); }
         }
         if !root.minimal: MenuLabel {
-            label: "Roadmap";
+            label: I18n.t("titleBar.roadmap");
             clicked => { root.open-software-roadmap(); }
         }
 
         if !root.minimal: MenuLabel {
-            label: "Anatomy";
+            label: I18n.t("titleBar.anatomy");
             clicked => { root.open-anatomy-library(); }
         }
 
         if !root.minimal: MenuLabel {
-            label: "First cut";
+            label: I18n.t("titleBar.firstCut");
             clicked => { root.open-first-cut(); }
         }
         if !root.minimal: MenuLabel {
-            label: "Paper cut";
+            label: I18n.t("titleBar.paperCut");
             clicked => { root.open-paper-cut(); }
         }
 

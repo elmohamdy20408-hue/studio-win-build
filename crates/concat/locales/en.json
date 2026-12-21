@@ -956,5 +956,11 @@
   "studio.cutSilences": "Cut silences",
   "studio.silenceSettingsRefused": "Those silence settings are out of range",
   "titleBar.automaticEdit": "Automatic edit",
-  "titleBar.automaticEditBusy": "Editing…"
+  "titleBar.automaticEditBusy": "Editing…",
+  "titleBar.tools": "Tools",
+  "titleBar.roadmap": "Roadmap",
+  "titleBar.anatomy": "Anatomy",
+  "titleBar.firstCut": "First cut",
+  "titleBar.paperCut": "Paper cut",
+  "common.unsaved": "unsaved changes"
 }
