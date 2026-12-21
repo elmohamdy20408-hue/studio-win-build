@@ -128,6 +128,24 @@ jobs:
           python .github\gui_export_project.py enable
           if ($LASTEXITCODE -ne 0) { throw "Could not configure the fixture" }
           $prep = Start-Process -FilePath $app -PassThru -RedirectStandardOutput out\prep-stdout.txt -RedirectStandardError out\prep-stderr.txt
+          # The start screen, photographed before any fixture is opened. It is the
+          # first thing anyone sees after installing, so it comes from the same
+          # build as the rest of the release page rather than from the one before.
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Milliseconds 500
+            $prep.Refresh()
+            if ($prep.MainWindowHandle -ne 0) { break }
+          }
+          Start-Sleep -Seconds 2
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:GITHUB_WORKSPACE\out\00-start.png")
+          $g.Dispose(); $bmp.Dispose()
+          "start screen: $((Get-Item out\00-start.png).Length) bytes"
           try {
             python .github\gui_export_project.py seed $clip $env:QA_MODE $env:QA_FIXTURE $overlay 2>&1 | Tee-Object -FilePath out\run.txt -Append
             if ($LASTEXITCODE -ne 0) { throw "Could not seed the project through the running app" }
