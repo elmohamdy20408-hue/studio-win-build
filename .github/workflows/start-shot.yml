@@ -76,14 +76,15 @@ jobs:
           Start-Sleep -Seconds 14
           if ($bigshot) {
             Add-Type -AssemblyName System.Drawing
-            Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public class Win {
-  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
-  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
-}
-'@
+            $code = @'
+            using System;
+            using System.Runtime.InteropServices;
+            public class Win {
+              [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+              [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+            }
+            '@
+            Add-Type -TypeDefinition $code
             $app.Refresh()
             $handle = $app.MainWindowHandle
             if ($handle -eq 0) { throw 'No window to photograph at the size asked for' }
