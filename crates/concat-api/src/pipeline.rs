@@ -119,6 +119,9 @@ impl Api {
             &location_str,
             &name,
             VideoSettings { width: spec.width, height: spec.height, rate_num, rate_den, ..Default::default() },
+            // A pipeline names no interface language; the project it makes
+            // is the English default it has always been.
+            "",
         )?;
         let added = self.apply(&project, Command::AddMedia { item: summary.to_new_media() })?;
         let media_id = added.created_id.ok_or_else(|| ApiError::failed("Import returned no media".to_owned()))?;
