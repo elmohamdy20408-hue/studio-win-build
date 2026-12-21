@@ -1805,9 +1805,9 @@ component WideHome inherits Rectangle {
                     // window size and the page never opens on a cut card.
                     if !root.learn-cards: Pressable {
                         height: 52px;
-                        background: root.lit ? Theme.launch-raised : Theme.launch-panel;
+                        background: Theme.launch-panel;
                         border-width: 1px;
-                        border-color: root.lit ? Theme.line-strong : Theme.line;
+                        border-color: Theme.line;
                         label: I18n.t("start.learnAndCommunity");
                         clicked => { root.learn-open = true; }
 
