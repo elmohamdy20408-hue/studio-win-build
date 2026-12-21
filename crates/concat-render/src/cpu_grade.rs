@@ -56,6 +56,7 @@ pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
         || Spot::new(pass).is_some()
         || Sweep::new(pass).is_some()
         || Contour::new(pass).is_some()
+        || ArtcraftLook::new(pass).is_some()
         || (pass.stages.is_empty() && cpu_grade_supported(&pass.package))
 }
 
@@ -95,6 +96,10 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass], time: f32) -> Frame 
         }
         if let Some(contour) = Contour::new(pass) {
             out = contour.apply(&out, time);
+            continue;
+        }
+        if let Some(look) = ArtcraftLook::new(pass) {
+            out = look.apply(&out, time);
             continue;
         }
         if !pass.stages.is_empty() {
@@ -624,6 +629,11 @@ pub fn cpu_probe(pass: &ShaderPass, colour: [f32; 4], side: u32) -> Option<[f32;
     if pass.package == "elmohamdy.matte-contour" {
         return Some(colour);
     }
+    if let Some(look) = ArtcraftLook::new(pass) {
+        // A look is a point operation, so the probe is its own pixel in
+        // floats - and its fixtures read past what eight bits can carry.
+        return Some(look.probe(colour));
+    }
     let side = side.max(1);
     let mut frame = Frame::black(side, side);
     for pixel in frame.pixels_mut().chunks_exact_mut(4) {
@@ -911,6 +921,149 @@ impl Contour {
             }
         }
         out
+    }
+}
+
+/// `elmohamdy.artcraft-looks`, drawn natively: one of nine fixed SDR looks
+/// over the picture, mixed in by the amount. The look is worked in the
+/// display encoding, as the package's own shader works it, and decoded back
+/// to light; alpha is never touched, and no look reaches past black or white.
+struct ArtcraftLook {
+    index: i32,
+    amount: f32,
+}
+
+/// The display encoding the look is worked in, and its inverse.
+fn artcraft_encode(v: f32) -> f32 {
+    if v <= 0.0031308 {
+        v * 12.92
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
+    }
+}
+
+fn artcraft_decode(v: f32) -> f32 {
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// The look's own soft S-curve: `k` of the way from the colour to a
+/// smoothstep of itself.
+fn artcraft_curve(c: Rgb, k: f32) -> Rgb {
+    std::array::from_fn(|channel| {
+        let x = c[channel].clamp(0.0, 1.0);
+        x + (x * x * (3.0 - 2.0 * x) - x) * k
+    })
+}
+
+/// One of the nine looks, in the display encoding.
+fn artcraft_look(index: i32, c: Rgb) -> Rgb {
+    let l = luma(c);
+    let grey = [l, l, l];
+    match index {
+        1 => {
+            let v: Rgb = std::array::from_fn(|channel| {
+                c[channel]
+                    + [0.0, 0.08, 0.1][channel] * (1.0 - l)
+                    + [0.1, 0.04, -0.06][channel] * l
+            });
+            artcraft_curve(v, 0.35)
+        }
+        2 => {
+            let v: Rgb = std::array::from_fn(|channel| {
+                c[channel] * [1.06, 1.0, 0.9][channel] + [0.02, 0.01, 0.0][channel]
+            });
+            std::array::from_fn(|channel| {
+                (v[channel] * 0.85 + grey[channel] * 0.15) * 0.94 + 0.04
+            })
+        }
+        3 => artcraft_curve(
+            std::array::from_fn(|channel| {
+                c[channel] * [0.9, 0.98, 1.1][channel] + [0.0, 0.0, 0.02][channel]
+            }),
+            0.2,
+        ),
+        4 => artcraft_curve(
+            std::array::from_fn(|channel| c[channel] * 0.45 + grey[channel] * 0.55),
+            0.6,
+        ),
+        5 => std::array::from_fn(|channel| {
+            0.08 + (c[channel] * 0.75 + grey[channel] * 0.25) * 0.84
+        }),
+        6 => artcraft_curve(grey, 0.3),
+        7 => artcraft_curve(
+            std::array::from_fn(|channel| {
+                c[channel] * [1.1, 1.02, 0.82][channel] + [0.03, 0.01, 0.0][channel]
+            }),
+            0.15,
+        ),
+        8 => std::array::from_fn(|channel| c[channel] * [0.75, 0.85, 1.15][channel] * 0.8),
+        _ => c,
+    }
+}
+
+impl ArtcraftLook {
+    fn new(pass: &ShaderPass) -> Option<Self> {
+        if pass.package != "elmohamdy.artcraft-looks" {
+            return None;
+        }
+        Some(Self {
+            index: scalar(pass, 0).round() as i32,
+            amount: scalar(pass, 1),
+        })
+    }
+
+    /// One pixel: the amount's share of the look, over the display-encoded
+    /// colour, decoded back to light.
+    fn point(&self, c: Rgb) -> Rgb {
+        let k = (self.amount / 100.0).clamp(0.0, 1.0);
+        if k <= 0.0 || self.index == 0 {
+            return c;
+        }
+        let encoded: Rgb = std::array::from_fn(|channel| artcraft_encode(c[channel].max(0.0)));
+        let treated = artcraft_look(self.index, encoded);
+        std::array::from_fn(|channel| {
+            let mixed = encoded[channel] * (1.0 - k) + treated[channel] * k;
+            artcraft_decode(mixed.clamp(0.0, 1.0))
+        })
+    }
+
+    fn apply(&self, picture: &Frame, time: f32) -> Frame {
+        let width = picture.width() as usize;
+        let height = picture.height() as usize;
+        if width == 0 || height == 0 {
+            return picture.clone();
+        }
+        let k = (self.amount / 100.0).clamp(0.0, 1.0);
+        if k <= 0.0 || self.index == 0 {
+            return picture.clone();
+        }
+        let source = Picture { pixels: picture.pixels(), width, height, time };
+        let mut out = picture.clone();
+        for y in 0..height {
+            for x in 0..width {
+                let uv = [
+                    (x as f32 + 0.5) / width as f32,
+                    (y as f32 + 0.5) / height as f32,
+                ];
+                let drawn = self.point(source.at(uv));
+                let at = (y * width + x) * 4;
+                let pixels = out.pixels_mut();
+                for channel in 0..3 {
+                    pixels[at + channel] = encode_channel(drawn[channel]);
+                }
+            }
+        }
+        out
+    }
+
+    /// The effect on a picture of one colour, in floats.
+    fn probe(&self, colour: [f32; 4]) -> [f32; 4] {
+        let drawn = self.point([colour[0], colour[1], colour[2]]);
+        [drawn[0], drawn[1], drawn[2], colour[3]]
     }
 }
 
@@ -4000,6 +4153,38 @@ mod key_tests {
                 (got[channel] - [0.18, 0.1, 0.05][channel]).abs() < 0.01,
                 "channel {channel}: {}",
                 got[channel]
+            );
+        }
+    }
+
+    /// Teal and orange at full amount: the package's own probe, in floats.
+    #[test]
+    fn artcraft_look_one_matches_its_own_probe() {
+        let look = ArtcraftLook { index: 1, amount: 100.0 };
+        let got = look.probe([0.18, 0.12, 0.08, 0.5]);
+        let want = [0.2147839403322614, 0.1594434565265226, 0.08707635946770122, 0.5];
+        for channel in 0..4 {
+            assert!(
+                (got[channel] - want[channel]).abs() < 1e-5,
+                "channel {channel}: {} against {}",
+                got[channel],
+                want[channel]
+            );
+        }
+    }
+
+    /// Night at full amount darkens and cools, and keeps the alpha.
+    #[test]
+    fn artcraft_night_matches_its_own_probe() {
+        let look = ArtcraftLook { index: 8, amount: 100.0 };
+        let got = look.probe([0.18, 0.12, 0.08, 0.5]);
+        let want = [0.062278820487063284, 0.05461325305530801, 0.06755049068790936, 0.5];
+        for channel in 0..4 {
+            assert!(
+                (got[channel] - want[channel]).abs() < 1e-5,
+                "channel {channel}: {} against {}",
+                got[channel],
+                want[channel]
             );
         }
     }
