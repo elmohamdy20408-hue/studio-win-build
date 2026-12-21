@@ -1129,7 +1129,7 @@ fn decode_worker(playback: &Arc<Playback>) {
             Err(error) => report(
                 playback.events.as_ref(),
                 PlaybackFault::Decode {
-                    file: job.spec.path.display().to_string(),
+                    file: job.spec.path.clone(),
                     detail: error.to_string(),
                 },
             ),
