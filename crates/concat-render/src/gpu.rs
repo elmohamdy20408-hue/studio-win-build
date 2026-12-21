@@ -2164,6 +2164,21 @@ impl WgpuCompositor {
         self.middle_of(side, drawn)
     }
 
+    /// Why the last [`WgpuCompositor::probe`] came back with nothing, for
+    /// the audit's report: "the GPU did not answer" is true of four
+    /// different faults, and which one it is decides what to do about it.
+    pub fn probe_trouble(&self) -> &'static str {
+        if self.gone.load(std::sync::atomic::Ordering::Relaxed) {
+            "the device was lost"
+        } else if self.dead {
+            "a pass did not finish"
+        } else if self.work != WORK {
+            "the eight-bit fallback cannot probe"
+        } else {
+            "the read-back failed"
+        }
+    }
+
     /// [`WgpuCompositor::probe`] for a transition: `pass` combining a
     /// picture of `from` with one of `to`, and the middle pixel of the cut.
     /// None when the device is dead, the shader will not build, or the

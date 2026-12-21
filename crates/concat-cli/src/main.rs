@@ -431,7 +431,11 @@ fn package_probes(
                     problems.push(format!("{}: {label}\n  {error}", package.id()));
                 }
             }
-            None => problems.push(format!("{}: {label}: the GPU did not answer", package.id())),
+            None => problems.push(format!(
+                "{}: {label}: the GPU did not answer ({})",
+                package.id(),
+                gpu.probe_trouble()
+            )),
         }
     }
     problems
