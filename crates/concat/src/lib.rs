@@ -926,7 +926,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             state.notify(&error, true); return;
         }
         if state.apply(concat_project::Command::AssembleCropFlash { shots }).is_some() {
-            state.selection.clear(); state.seek(0.0); state.notify("Static crop-flash spike created. No tracking. Original timeline unchanged.", false);
+            state.selection.clear(); state.seek(0.0); state.notify(&t("paperCut.cropFlashCreated"), false);
         }
     }));
     editor.on_assemble_paper_cut(on_window!(|state, plan: SharedString, keep_audio: bool| {
@@ -935,17 +935,17 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             state.notify(&error, true); return;
         }
         if state.apply(concat_project::Command::AssemblePaperCut { shots, keep_audio }).is_some() {
-            state.selection.clear(); state.seek(0.0); state.notify("Paper cut created. Source ranges and editorial reasons saved with the clips.", false);
+            state.selection.clear(); state.seek(0.0); state.notify(&t("paperCut.created"), false);
         }
     }));
     editor.on_assemble_first_cut(on_window!(|state, pacing: i32, keep_audio: bool, center_sources: bool| {
         let shot_seconds = match pacing { 0 => 2.0, 1 => 4.0, 2 => 6.0, _ => {
-            state.notify("Choose a valid first-cut pacing.", true); return;
+            state.notify(&t("firstCut.pacing"), true); return;
         }};
         let selected: Vec<_> = state.project().media.iter()
             .filter(|m| state.media.selected.contains(&m.id)).collect();
         if selected.iter().any(|m| !std::path::Path::new(&m.path).is_file()) {
-            state.notify("A selected source is missing. Relink it before assembly.", true); return;
+            state.notify(&t("firstCut.sourceMissing"), true); return;
         }
         // Re-probe the actual selected files: old saved imports may carry a
         // container/audio length beyond their final available picture frame.
@@ -954,7 +954,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             if media.kind == concat_project::model::MediaKind::Video {
                 match concat_host::media::probe(&media.path).and_then(|p| p.video.and_then(|v| v.duration).ok_or_else(|| "Picture duration is unknown".to_owned())) {
                     Ok(seconds) if seconds.is_finite() && seconds > 0.0 => { source_durations.insert(media.id.clone(), seconds); }
-                    _ => { state.notify("Could not verify a selected video's picture duration. No cut was created.", true); return; }
+                    _ => { state.notify(&t("firstCut.durationUnknown"), true); return; }
                 }
             }
         }
@@ -962,7 +962,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         if state.apply(concat_project::Command::AssembleFirstCut { media_ids, source_durations, shot_seconds, keep_audio, center_sources }).is_some() {
             state.selection.clear();
             state.seek(0.0);
-            state.notify("First cut created on a separate timeline. Review and edit it before use.", false);
+            state.notify(&t("firstCut.created"), false);
         }
     }));
     editor.on_import_anatomy(on_window!(|state, index: i32| {
@@ -2375,11 +2375,11 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             Some(("Video".to_owned(), &["mp4", "mov", "mkv", "webm", "m4v", "avi"])),
             |studio, app, _, files| {
                 let [file] = files.as_slice() else {
-                    studio.notify("اختار فيديو واحد بس.", true);
+                    studio.notify(&t("automaticEdit.oneVideoOnly"), true);
                     return;
                 };
                 let Some(source) = file.to_str().map(str::to_owned) else {
-                    studio.notify("مسار الفيديو غير مدعوم.", true);
+                    studio.notify(&t("automaticEdit.pathUnsupported"), true);
                     return;
                 };
                 let frame = studio.session.as_ref().map(|session| session.video());

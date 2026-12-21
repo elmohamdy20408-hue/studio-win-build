@@ -982,5 +982,14 @@
   "playback.decodeFailed": "تعذّر فكّ صوت الملف {0}: {1}",
   "playback.streamFailed": "مسار الصوت وقف؛ جارٍ إعادة تشغيله",
   "playback.noOutput": "لا يوجد مخرج صوت متاح: {0}؛ سيواصل المحاولة",
-  "playback.streamError": "خطأ في مسار الصوت: {0}"
+  "playback.streamError": "خطأ في مسار الصوت: {0}",
+  "paperCut.cropFlashCreated": "تم إنشاء الحركة الثابتة. من غير تتبّع. المخطط الزمني الأصلي زي ما هو.",
+  "paperCut.created": "تم إنشاء القطع الورقي. نطاقات المصدر وأسباب المونتاج محفوظة مع المقاطع.",
+  "firstCut.pacing": "اختار سرعة مناسبة للقطع الأول.",
+  "firstCut.sourceMissing": "فيه مصدر مختار مش موجود. اربطه تاني قبل التجميع.",
+  "firstCut.durationUnknown": "ما قدرناش نتأكد من مدة صورة فيديو مختار. ما اتعملش قطع.",
+  "firstCut.created": "تم إنشاء القطع الأول على مخطط زمني منفصل. راجعه وعدّله قبل الاستخدام.",
+  "automaticEdit.oneVideoOnly": "اختار فيديو واحد بس.",
+  "automaticEdit.pathUnsupported": "مسار الفيديو غير مدعوم.",
+  "placing.stillHasNoSound": "الصورة الثابتة مفيهاش صوت يتفلتر."
 }

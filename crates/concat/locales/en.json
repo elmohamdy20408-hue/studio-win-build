@@ -982,5 +982,14 @@
   "playback.decodeFailed": "audio decode failed for {0}: {1}",
   "playback.streamFailed": "audio stream failed; rebuilding",
   "playback.noOutput": "no audio output available: {0}; will keep trying",
-  "playback.streamError": "audio stream error: {0}"
+  "playback.streamError": "audio stream error: {0}",
+  "paperCut.cropFlashCreated": "Static crop-flash spike created. No tracking. Original timeline unchanged.",
+  "paperCut.created": "Paper cut created. Source ranges and editorial reasons saved with the clips.",
+  "firstCut.pacing": "Choose a valid first-cut pacing.",
+  "firstCut.sourceMissing": "A selected source is missing. Relink it before assembly.",
+  "firstCut.durationUnknown": "Could not verify a selected video's picture duration. No cut was created.",
+  "firstCut.created": "First cut created on a separate timeline. Review and edit it before use.",
+  "automaticEdit.oneVideoOnly": "Choose one video only.",
+  "automaticEdit.pathUnsupported": "That video path is not supported.",
+  "placing.stillHasNoSound": "A still has no sound to filter."
 }
