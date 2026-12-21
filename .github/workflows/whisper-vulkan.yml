@@ -54,15 +54,29 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item build\bin\whisper-cli.exe out\
-          # The Vulkan loader: ggml-vulkan.dll links against it, so without it
-          # beside the exe the program does not start at all (0xC0000135), even
-          # on a machine that has its own copy in System32.
-          Copy-Item "$env:VULKAN_SDK\Bin\vulkan-1.dll" out\
           Get-ChildItem build\bin\*.dll -ErrorAction SilentlyContinue | Copy-Item -Destination out\
           if (-not (Test-Path out\whisper-cli.exe)) { throw "no whisper-cli.exe" }
           Get-ChildItem out | Select-Object Name, Length | Format-Table | Out-String | Write-Host
           & out\whisper-cli.exe --help 2>&1 | Select-Object -First 5 | Write-Host
           Compress-Archive -Path out\* -DestinationPath whisper-cli-vulkan-windows-x64.zip -Force
+      - name: A CPU build of the same command line, for the timing
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The Vulkan binary needs vulkan-1.dll beside it, which this runner
+          # does not have; the timing only needs the CPU backend, so it gets a
+          # binary with no Vulkan in it at all.
+          cmake -S src -B build-cpu -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl `
+            -DGGML_VULKAN=0 -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
+          if ($LASTEXITCODE -ne 0) { throw "configure failed" }
+          cmake --build build-cpu --config Release --target whisper-cli
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
+          New-Item -ItemType Directory -Force cpu | Out-Null
+          Copy-Item build-cpu\bin\whisper-cli.exe cpu\
+          Get-ChildItem build-cpu\bin\*.dll -ErrorAction SilentlyContinue | Copy-Item -Destination cpu\
+
       - name: Measure the two models on this take
         shell: pwsh
         run: |
@@ -75,7 +89,7 @@ jobs:
           foreach ($model in @('ggml-small.bin', 'ggml-medium-egyptian.bin')) {
             foreach ($pass in @(1, 2)) {
               $log = "timing\$model-$pass.txt"
-              & out\whisper-cli.exe -m $model -f arzen-90s.wav -l ar -t 4 *> $log
+              & cpu\whisper-cli.exe -m $model -f arzen-90s.wav -l ar -t 4 *> $log
               $code = $LASTEXITCODE
               "=== $model pass $pass exit $code" | Out-File -FilePath timing\summary.txt -Append -Encoding utf8
               (Select-String -Path $log -Pattern 'total time' -ErrorAction SilentlyContinue | Select-Object -Last 1) | Out-File -FilePath timing\summary.txt -Append -Encoding utf8
