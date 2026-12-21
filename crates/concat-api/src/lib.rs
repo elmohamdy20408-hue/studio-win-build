@@ -641,13 +641,16 @@ impl Api {
         language: Option<&str>,
         confirm_arabic: bool,
     ) -> Result<CaptionsReport, ApiError> {
-        // Small is the best model measured on Egyptian Arabic - 70.1% word
-        // error against Large v3 Turbo's 81.4% on the same 90-second ArzEn
-        // take, in 6.5 minutes rather than 22 - so an Arabic request that
-        // names no model gets Small. Everything else keeps the large one.
+        // An Arabic request that names no model gets the Egyptian medium:
+        // 54.8% word error against Small's 70.1% on the same 90-second ArzEn
+        // take, measured inside this program. It hears 168 of the take's 177
+        // words where Small hears 155, so it drops less as well as mishears
+        // less. The price is one 1.5 GB download the first time and a slower
+        // pass; Small stays in the list for anyone who wants the quicker one.
+        // Everything that is not Arabic keeps the large model.
         let arabic = language.is_some_and(|code| code.to_ascii_lowercase().starts_with("ar"));
         let model = model_id
-            .unwrap_or(if arabic { "small" } else { "large-v3-turbo-q5_0" })
+            .unwrap_or(if arabic { "medium-egyptian" } else { "large-v3-turbo-q5_0" })
             .to_owned();
         let (clip_id, file, stream, pieces) = {
             let session = self.session(path)?;
