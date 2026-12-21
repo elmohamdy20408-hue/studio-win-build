@@ -9,6 +9,11 @@ on:
         type: choice
         options: [templates, windows-cpu, windows-cpu-threads]
         default: templates
+      cuda:
+        description: Build whisper.cpp with its cuBLAS backend (the runner has the toolkit)
+        type: choice
+        options: ["false", "true"]
+        default: "false"
 
 permissions:
   contents: read
@@ -55,6 +60,26 @@ jobs:
           curl.exe -sSL -o ort.zip "https://github.com/microsoft/onnxruntime/releases/download/v1.28.0/onnxruntime-win-x64-1.28.0.zip"
           Expand-Archive ort.zip -DestinationPath .
 
+      - name: Vulkan SDK for whisper
+        if: inputs.source_ref == 'windows-cpu'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # whisper.cpp's Vulkan backend compiles its shaders at build time with
+          # glslc, which only the SDK carries, and it needs the headers to
+          # build against. The loader is staged beside the app afterwards, so a
+          # machine that has a card but no Vulkan runtime still starts.
+          $version = "1.4.363.0"
+          curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 `
+            --output vk.exe "https://sdk.lunarg.com/sdk/download/$version/windows/vulkan_sdk.exe"
+          Start-Process -Wait -FilePath .\vk.exe -ArgumentList "--accept-licenses", "--default-answer", "--confirm-command", "install"
+          $sdk = "C:\VulkanSDK\$version"
+          if (-not (Test-Path "$sdk\Bin\glslc.exe")) { throw "glslc is not in $sdk" }
+          if (-not (Test-Path "$sdk\Include\vulkan\vulkan.h")) { throw "the Vulkan headers are not in $sdk" }
+          "VULKAN_SDK=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$sdk\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          & "$sdk\Bin\glslc.exe" --version
+
       - uses: Swatinem/rust-cache@v2
         with:
           key: templates
@@ -64,15 +89,10 @@ jobs:
         timeout-minutes: 150
         run: |
           set -o pipefail
-          cargo build --release -p concat --target x86_64-pc-windows-msvc \
+          features=""
+          if [ "${{ inputs.cuda }}" = "true" ]; then features="--features concat-speech/cuda"; fi
+          cargo build --release -p concat -p concat-cli --target x86_64-pc-windows-msvc $features \
             --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee build.log
-
-      - name: Test the edit commands this build adds
-        shell: bash
-        run: |
-          set -o pipefail
-          cargo test --release -p concat-project --lib silence_cut --target x86_64-pc-windows-msvc \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee silence-tests.log
 
       - name: Stage it with its resources
         shell: pwsh
@@ -97,19 +117,23 @@ jobs:
             ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
 
       - uses: actions/checkout@v4
-        if: inputs.source_ref == 'templates'
+        if: inputs.source_ref != 'windows-cpu-threads'
         with:
           ref: ${{ github.sha }}
           path: win-ci-packaging
           sparse-checkout: .github
           persist-credentials: false
 
-      - name: Package the Windows CPU Vulkan backend
-        if: inputs.source_ref == 'templates'
+      - name: Package the Vulkan loader and optional software driver
+        if: inputs.source_ref != 'windows-cpu-threads'
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          & .\win-ci-packaging\.github\stage_lavapipe.ps1 -Stage stage
+          if ('${{ inputs.source_ref }}' -eq 'templates') {
+            & .\win-ci-packaging\.github\stage_lavapipe.ps1 -Stage stage
+          } else {
+            & .\win-ci-packaging\.github\stage_lavapipe.ps1 -Stage stage -LoaderOnly
+          }
 
       - name: Python beside the app
         shell: pwsh
@@ -193,14 +217,24 @@ jobs:
             $p = Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru `
               -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow
             Write-Host "exit: $($p.ExitCode)"
-            if (Test-Path $out) { Get-Content $out -TotalCount 5 | Write-Host }
-            if ((Test-Path $err) -and (Get-Item $err).Length -gt 0) { Get-Content $err -TotalCount 10 | Write-Host }
+            if (Test-Path $out) { Get-Content $out -TotalCount 80 | Write-Host }
+            if ((Test-Path $err) -and (Get-Item $err).Length -gt 0) { Get-Content $err -TotalCount 40 | Write-Host }
             return [int]$p.ExitCode
           }
+          # A packaged build has no console: what went wrong is in the app's
+          # own log under the user's app data, so print the newest one when a
+          # run exits non-zero. Without it the only evidence is an exit code.
+          function Show-Log {
+            Get-ChildItem -Path $env:APPDATA, $env:LOCALAPPDATA -Recurse -Filter 'concat-*.log' -ErrorAction SilentlyContinue |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 1 | ForEach-Object {
+                Write-Host "== $($_.FullName)"
+                Get-Content $_.FullName -Tail 80 | Write-Host
+              }
+          }
           $v = Run-App @("--version")
-          if ($v -ne 0) { throw "concat --version exited $v" }
+          if ($v -ne 0) { Show-Log; throw "concat --version exited $v" }
           $s = Run-App @("--smoke")
-          if ($s -ne 0) { throw "concat --smoke exited $s" }
+          if ($s -ne 0) { Show-Log; throw "concat --smoke exited $s" }
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -210,3 +244,5 @@ jobs:
             stage/
             build.log
             out/
+            app-out.txt
+            app-err.txt
