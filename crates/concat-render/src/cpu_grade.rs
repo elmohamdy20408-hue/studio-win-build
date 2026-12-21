@@ -146,7 +146,10 @@ fn smooth_step(edge0: f32, edge1: f32, x: f32) -> f32 {
 
 impl Key {
     fn new(pass: &ShaderPass) -> Option<Self> {
-        if pass.package != "concat.chroma-key" || !pass.stages.is_empty() {
+        // The key is drawn in three passes on a device - the cell means, the
+        // screen's colour, then the key - and here in one, so a staged pass
+        // is ours as much as a plain one.
+        if pass.package != "concat.chroma-key" {
             return None;
         }
         let colour = [scalar(pass, 0), scalar(pass, 1), scalar(pass, 2), scalar(pass, 3)];
