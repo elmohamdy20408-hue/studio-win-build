@@ -923,7 +923,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     editor.on_assemble_crop_flash(on_window!(|state, plan: SharedString| {
         let shots = match paper_cut::parse(plan.as_str()) { Ok(shots) => shots, Err(error) => { state.notify(&error, true); return; } };
         if let Err(error) = paper_cut::verify_sources(state.project(), &shots) {
-            state.notify(&error, true); return;
+            state.notify(&tf("paperCut.failed", &[&error]), true); return;
         }
         if state.apply(concat_project::Command::AssembleCropFlash { shots }).is_some() {
             state.selection.clear(); state.seek(0.0); state.notify(&t("paperCut.cropFlashCreated"), false);
@@ -932,7 +932,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     editor.on_assemble_paper_cut(on_window!(|state, plan: SharedString, keep_audio: bool| {
         let shots = match paper_cut::parse(plan.as_str()) { Ok(shots) => shots, Err(error) => { state.notify(&error, true); return; } };
         if let Err(error) = paper_cut::verify_sources(state.project(), &shots) {
-            state.notify(&error, true); return;
+            state.notify(&tf("paperCut.failed", &[&error]), true); return;
         }
         if state.apply(concat_project::Command::AssemblePaperCut { shots, keep_audio }).is_some() {
             state.selection.clear(); state.seek(0.0); state.notify(&t("paperCut.created"), false);
@@ -968,7 +968,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     editor.on_import_anatomy(on_window!(|state, index: i32| {
         match anatomy::materialize(index) {
             Ok(path) => state.handle(Msg::Media(MediaMsg::Import(vec![path]))),
-            Err(error) => state.notify(&format!("Anatomy import failed: {error}"), true),
+            Err(error) => state.notify(&tf("anatomy.importFailed", &[&error]), true),
         }
     }));
     editor.on_import_media(|| {
@@ -3137,7 +3137,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             .and_then(|info| shell.studio.borrow_mut().open_project(info));
         if let Err(error) = opened {
             log::error!("could not open launch project: {error}");
-            shell.studio.borrow_mut().notify(&error, true);
+            shell.studio.borrow_mut().notify(&tf("project.openFailed", &[&error]), true);
         }
     }
 

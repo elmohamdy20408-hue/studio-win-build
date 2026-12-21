@@ -244,7 +244,7 @@ impl CaptionsPane {
                     // it, so the notice does, and the panel too next time.
                     Err(error) => {
                         if !self.open {
-                            studio.notify(&error, true);
+                            studio.notify(&tf("captions.failed", &[&error]), true);
                         }
                         self.message = error;
                     }

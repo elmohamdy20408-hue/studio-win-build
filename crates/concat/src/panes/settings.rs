@@ -444,7 +444,7 @@ impl SettingsPane {
                 if let Some(url) = model_sources(&id).and_then(|(_, urls)| urls.into_iter().next())
                     && let Err(error) = platform::open_link(&url)
                 {
-                    studio.notify(&error, true);
+                    studio.notify(&tf("platform.linkFailed", &[&error]), true);
                 }
             }
             SettingsMsg::ModelChooseFile(id) => {
@@ -481,7 +481,7 @@ impl SettingsPane {
                     studio.host.speech.delete_model(&studio.host.dirs, &id)
                 };
                 if let Err(error) = result {
-                    studio.notify(&error, true);
+                    studio.notify(&tf("settings.failed", &[&error]), true);
                 }
                 self.refresh(studio);
             }
@@ -523,7 +523,7 @@ impl SettingsPane {
                     }
                     Err(error) => match &failure {
                         Some(failure) => studio.notify(&failure_line(failure), true),
-                        None => studio.notify(&error, true),
+                        None => studio.notify(&tf("settings.failed", &[&error]), true),
                     },
                 }
                 self.refresh(studio);
@@ -760,7 +760,7 @@ impl SettingsPane {
                 studio.prefs.server.enabled = false;
                 studio.prefs.save(&studio.host.dirs);
                 self.server_error = error.clone();
-                studio.notify(&error, true);
+                studio.notify(&tf("settings.failed", &[&error]), true);
             }
         }
     }

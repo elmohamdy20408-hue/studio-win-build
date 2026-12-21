@@ -286,7 +286,7 @@ impl SoundsPane {
                         self.waves.borrow_mut().remove(&card);
                         studio.notify(&tf("sounds.removed", &[&name]), false);
                     }
-                    Err(error) => studio.notify(&error, true),
+                    Err(error) => studio.notify(&tf("sounds.failed", &[&error]), true),
                 }
             }
         }
@@ -562,7 +562,7 @@ impl Studio {
         let media_id = match self.adopt_sound(name, path) {
             Ok(id) => id,
             Err(error) => {
-                self.notify(&error, true);
+                self.notify(&tf("sounds.failed", &[&error]), true);
                 return;
             }
         };

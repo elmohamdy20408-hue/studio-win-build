@@ -460,7 +460,7 @@ impl Studio {
             let frame = match media::still_at(&media.path, source_time, 1280) {
                 Ok(frame) => frame,
                 Err(error) => {
-                    self.notify(&error, true);
+                    self.notify(&tf("menus.failed", &[&error]), true);
                     return;
                 }
             };
@@ -477,14 +477,14 @@ impl Studio {
                 (source_time * 1000.0).round() as i64
             );
             if let Err(error) = media::write_artwork(&project_path, &key, &bytes) {
-                self.notify(&error, true);
+                self.notify(&tf("menus.failed", &[&error]), true);
                 return;
             }
             let path = format!("{project_path}/cache/{key}");
             match media::probe(&path) {
                 Ok(summary) => Some(summary.to_new_media()),
                 Err(error) => {
-                    self.notify(&error, true);
+                    self.notify(&tf("menus.failed", &[&error]), true);
                     return;
                 }
             }

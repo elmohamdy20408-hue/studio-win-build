@@ -991,5 +991,20 @@
   "firstCut.created": "تم إنشاء القطع الأول على مخطط زمني منفصل. راجعه وعدّله قبل الاستخدام.",
   "automaticEdit.oneVideoOnly": "اختار فيديو واحد بس.",
   "automaticEdit.pathUnsupported": "مسار الفيديو غير مدعوم.",
-  "placing.stillHasNoSound": "الصورة الثابتة مفيهاش صوت يتفلتر."
+  "placing.stillHasNoSound": "الصورة الثابتة مفيهاش صوت يتفلتر.",
+  "paperCut.failed": "ما اتعملش القطع: {0}",
+  "project.openFailed": "ما قدرناش نفتح المشروع: {0}",
+  "project.forgetFailed": "ما قدرناش نشيل المشروع من القائمة: {0}",
+  "platform.linkFailed": "ما قدرناش نفتح الرابط: {0}",
+  "platform.revealFailed": "ما قدرناش نفتح مكان الملف: {0}",
+  "settings.failed": "ما اتحفظش الإعداد: {0}",
+  "sounds.failed": "ما نجحتش العملية على الصوت: {0}",
+  "speech.failed": "ما نجحتش العملية على الصوت المولَّد: {0}",
+  "captions.failed": "ما نجحتش الكتابة: {0}",
+  "consolidate.failed": "ما نجحش التجميع: {0}",
+  "edit.failed": "ما نجحش التعديل: {0}",
+  "menus.failed": "ما نجحش الأمر: {0}",
+  "anatomy.importFailed": "ما نجحش استيراد التشريح: {0}",
+  "studio.cacheCleared": "اتمسح {0} ملف من الكاش",
+  "studio.cacheClearFailed": "ما نجحش مسح الكاش: {0}"
 }

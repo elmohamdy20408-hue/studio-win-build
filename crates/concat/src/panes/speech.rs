@@ -339,7 +339,7 @@ impl SpeechPane {
                         self.reload_saved(studio);
                         studio.notify(&tf("voices.removed", &[&voice.name]), false);
                     }
-                    Err(error) => studio.notify(&error, true),
+                    Err(error) => studio.notify(&tf("speech.failed", &[&error]), true),
                 }
             }
             SpeechMsg::ImportVoice(source) => self.import_voice(source),
@@ -361,7 +361,7 @@ impl SpeechPane {
                     // the notice says why.
                     Err(error) => {
                         self.new_voice = NewVoice::default();
-                        studio.notify(&error, true);
+                        studio.notify(&tf("speech.failed", &[&error]), true);
                     }
                 }
             }
@@ -396,7 +396,7 @@ impl SpeechPane {
                             chosen.and_then(|id| self.saved.iter().position(|held| held.id == id));
                         studio.notify(&tf("voices.saved", &[&voice.name]), false);
                     }
-                    Err(error) => studio.notify(&error, true),
+                    Err(error) => studio.notify(&tf("speech.failed", &[&error]), true),
                 }
             }
             SpeechMsg::NewVoiceClose => {
@@ -517,7 +517,7 @@ impl SpeechPane {
                     // it, so the notice does, and the panel too next time.
                     Err(error) => {
                         if !self.open {
-                            studio.notify(&error, true);
+                            studio.notify(&tf("speech.failed", &[&error]), true);
                         }
                         self.message = error;
                     }

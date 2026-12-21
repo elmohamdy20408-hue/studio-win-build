@@ -325,18 +325,18 @@ impl StartPane {
                 }
                 if let Err(error) = projects::open(&path).and_then(|info| studio.open_project(info))
                 {
-                    studio.notify(&error, true);
+                    studio.notify(&tf("project.openFailed", &[&error]), true);
                 }
             }
             StartMsg::ForgetRecent(path) => {
                 if let Err(error) = projects::forget(&studio.host.dirs.config, &path) {
-                    studio.notify(&error, true);
+                    studio.notify(&tf("project.forgetFailed", &[&error]), true);
                 }
                 studio.recents = projects::recents(&studio.host.dirs.config);
             }
             StartMsg::RevealRecent(path) => {
                 if let Err(error) = platform::reveal(&path) {
-                    studio.notify(&error, true);
+                    studio.notify(&tf("platform.revealFailed", &[&error]), true);
                 }
             }
             StartMsg::SearchEdited(query) => self.query = query,

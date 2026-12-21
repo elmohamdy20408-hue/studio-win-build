@@ -991,5 +991,20 @@
   "firstCut.created": "First cut created on a separate timeline. Review and edit it before use.",
   "automaticEdit.oneVideoOnly": "Choose one video only.",
   "automaticEdit.pathUnsupported": "That video path is not supported.",
-  "placing.stillHasNoSound": "A still has no sound to filter."
+  "placing.stillHasNoSound": "A still has no sound to filter.",
+  "paperCut.failed": "That cut did not work: {0}",
+  "project.openFailed": "Could not open the project: {0}",
+  "project.forgetFailed": "Could not remove it from the list: {0}",
+  "platform.linkFailed": "Could not open the link: {0}",
+  "platform.revealFailed": "Could not open that location: {0}",
+  "settings.failed": "That setting did not save: {0}",
+  "sounds.failed": "That sound action did not work: {0}",
+  "speech.failed": "That voice action did not work: {0}",
+  "captions.failed": "That caption action did not work: {0}",
+  "consolidate.failed": "That consolidation did not work: {0}",
+  "edit.failed": "That edit did not work: {0}",
+  "menus.failed": "That command did not work: {0}",
+  "anatomy.importFailed": "The anatomy import failed: {0}",
+  "studio.cacheCleared": "Cleared {0} cache files",
+  "studio.cacheClearFailed": "The cache clear failed: {0}"
 }

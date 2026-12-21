@@ -358,7 +358,7 @@ impl Studio {
                 view.created_id
             }
             Err(error) => {
-                self.notify(&error, true);
+                self.notify(&tf("edit.failed", &[&error]), true);
                 None
             }
         }
@@ -382,7 +382,7 @@ impl Studio {
                 view.created_id
             }
             Err(error) => {
-                self.notify(&error, true);
+                self.notify(&tf("edit.failed", &[&error]), true);
                 None
             }
         }
