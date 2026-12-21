@@ -1563,8 +1563,12 @@ global Learn {
         name: "report", glyph: Glyph.bug, external: true,
         title: I18n.t("start.reportProblem"), note: I18n.t("start.reportProblemNote"),
     };
-    out property <[LearnItem]> desk: [docs, guide, keys, code, chat, report];
-    out property <[LearnItem]> phone: [docs, guide, code, chat, report];
+    // The base project's guides, repository, chat invite and issue tracker
+    // are not this studio's, and pressing them took a person out of the
+    // editor into a project they had never heard of. What is left is the
+    // one card that opens something of ours: the keys, in Settings.
+    out property <[LearnItem]> desk: [keys];
+    out property <[LearnItem]> phone: [keys];
 }
 
 // The learn cards as a grid of rows, for the wide page under the projects

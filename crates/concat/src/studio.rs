@@ -2580,7 +2580,11 @@ impl Studio {
         }
         // The words first, so everything published from here on is in
         // the remembered language.
-        i18n::select(prefs.locale.as_deref().unwrap_or(i18n::ENGLISH), &host.dirs);
+        // Arabic until a person chooses otherwise: this studio is made for
+        // an Arabic-speaking editor, and an interface that opens in English
+        // reads as somebody else's build. A stored choice still wins, and
+        // Settings changes it.
+        i18n::select(prefs.locale.as_deref().unwrap_or(i18n::DEFAULT_LOCALE), &host.dirs);
         let languages = i18n::languages(&host.dirs);
         let recents = projects::recents(&host.dirs.config);
         let text_presets = presets::all(&host.dirs);

@@ -51,6 +51,12 @@ pub struct Language {
 /// The code the interface starts in, and the language of the keys.
 pub const ENGLISH: &str = "en";
 
+/// The language the interface opens in until a person picks another: this
+/// studio is made for an Arabic-speaking editor, so an English first screen
+/// reads as somebody else's build. A stored choice in the preferences wins
+/// over it, and Settings changes it like any other language.
+pub const DEFAULT_LOCALE: &str = "ar";
+
 /// The locales the app ships, as `(code, file)`. `en.json` is the
 /// inventory - every key, with its English - which is what a translator
 /// starts a new file from, and what every language falls back to.

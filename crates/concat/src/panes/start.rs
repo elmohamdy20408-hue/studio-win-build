@@ -68,9 +68,12 @@ pub const SORT_RECENT: i32 = 0;
 /// The projects by name, A to Z.
 pub const SORT_NAME: i32 = 1;
 
-/// The recents the grid shows: those whose name or folder holds every
-/// word of the query, ignoring case, newest first or by name. A missing
-/// folder is found and sorted like any other.
+/// The recents the grid shows: the ones whose folder is still there and
+/// whose name or folder holds every word of the query, ignoring case,
+/// newest first or by name. A project whose folder is gone is not shown at
+/// all: a tile reading "Folder not found" is not something a person can act
+/// on, and it is not what they came to the launch screen for. The row stays
+/// in the list, so a project on a drive that is plugged back in returns.
 pub fn shown<'a>(
     recents: &'a [projects::Recent],
     query: &str,
@@ -79,6 +82,7 @@ pub fn shown<'a>(
     let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     let mut shown: Vec<&projects::Recent> = recents
         .iter()
+        .filter(|recent| recent.present)
         .filter(|recent| {
             let name = recent.info.name.to_lowercase();
             let path = recent.info.path.to_lowercase();
@@ -93,26 +97,21 @@ pub fn shown<'a>(
     shown
 }
 
-/// The official site, which the guides and the developer docs are pages of.
-const SITE: &str = "https://concat.standalones.org";
-/// The repository: the code, the issues, the releases.
-pub const REPOSITORY: &str = "https://github.com/jub0t/Concat";
+/// The repository this studio is built and released from.
+pub const REPOSITORY: &str = "https://github.com/elmohamdy20408-hue/studio-win-build";
 
 /// Where each of the launch screen's links goes, by the name the screen
-/// sends. One table, so a moved page is one line here. Every address is a
-/// page of the website's own content - src/content/guides in its
-/// repository - or the repository's, and None for a name nobody sends.
-/// "shortcuts" is not here: it opens Settings, not a page.
+/// sends. One table, so a moved page is one line here.
+///
+/// The launch screen used to carry the base project's own site, its
+/// repository, its issue tracker and its chat invite. None of those are
+/// this studio's: a person who pressed them left the editor for a project
+/// they had never heard of. What is left is the one page that is ours, the
+/// notes for the build they are running. "shortcuts" is not here either: it
+/// opens Settings, not a page.
 pub fn link(name: &str) -> Option<String> {
     Some(match name {
-        "guides" => format!("{SITE}/guides/"),
-        "first-edit" => format!("{SITE}/guides/first-edit/"),
-        "report" => format!("{SITE}/guides/report-a-problem/"),
-        "github" => REPOSITORY.to_owned(),
-        // The invite the README carries.
-        "discord" => "https://discord.gg/DVuPfpXfqP".to_owned(),
-        // The notes for the release this build is, under the tag the
-        // release workflow pushes.
+        // The notes for the release this build is, under its own tag.
         "release-notes" => format!("{REPOSITORY}/releases/tag/v{}", env!("CARGO_PKG_VERSION")),
         _ => return None,
     })
@@ -691,22 +690,13 @@ mod tests {
         assert!(shown(&list, "nothing", SORT_RECENT).is_empty());
     }
 
-    /// Every link the launch screen sends goes somewhere, and the release
-    /// notes are this build's tag.
+    /// The launch screen sends one link, and it is this build's own notes.
+    /// The base project's site, repository, issues and chat invite are not
+    /// addresses this studio sends anyone to.
     #[test]
-    fn every_link_has_an_address() {
-        for name in [
-            "guides",
-            "first-edit",
-            "report",
-            "github",
-            "discord",
-            "release-notes",
-        ] {
-            assert!(
-                link(name).is_some_and(|url| url.starts_with("https://")),
-                "{name}"
-            );
+    fn the_only_link_is_this_build_s_notes() {
+        for name in ["guides", "first-edit", "report", "github", "discord"] {
+            assert!(link(name).is_none(), "{name} still goes somewhere");
         }
         assert_eq!(
             link("release-notes").unwrap(),
