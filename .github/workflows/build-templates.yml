@@ -84,6 +84,18 @@ jobs:
         with:
           key: templates
 
+      - name: The CUDA toolkit, when this is a CUDA build
+        if: ${{ inputs.cuda == 'true' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA'
+          if (-not (Test-Path $root)) { throw 'no CUDA toolkit on this runner' }
+          $dir = Get-ChildItem $root -Directory | Sort-Object Name | Select-Object -Last 1
+          "CUDA_PATH=$($dir.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$($dir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          Write-Host "CUDA_PATH=$($dir.FullName)"
+
       - name: Build
         shell: bash
         timeout-minutes: 150
