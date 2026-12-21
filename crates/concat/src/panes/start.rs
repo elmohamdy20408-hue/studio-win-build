@@ -111,8 +111,11 @@ pub const REPOSITORY: &str = "https://github.com/elmohamdy20408-hue/studio-win-b
 /// opens Settings, not a page.
 pub fn link(name: &str) -> Option<String> {
     Some(match name {
-        // The notes for the release this build is, under its own tag.
-        "release-notes" => format!("{REPOSITORY}/releases/tag/v{}", env!("CARGO_PKG_VERSION")),
+        // The release page, not this build's own tag: builds are published as
+        // candidates under tags that carry the platform and the candidate
+        // number, so a tag built from the version alone is a page that does
+        // not exist and pressing the card lands on a 404.
+        "release-notes" => format!("{REPOSITORY}/releases"),
         _ => return None,
     })
 }
@@ -700,7 +703,7 @@ mod tests {
         }
         assert_eq!(
             link("release-notes").unwrap(),
-            format!("{REPOSITORY}/releases/tag/v{}", env!("CARGO_PKG_VERSION"))
+            format!("{REPOSITORY}/releases")
         );
         assert_eq!(link("nowhere"), None);
     }
