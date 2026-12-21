@@ -1144,6 +1144,25 @@ fn keep_segment(start: f64, end: f64, text: String) -> Option<Segment> {
 const NO_SPEECH_THOLD: f32 = 0.6;
 const LOGPROB_THOLD: f32 = -1.0;
 
+/// The log-probability bar a line has to fall under, as well as being
+/// taken for silence, before it is thrown away as invented. English keeps
+/// whisper's own -1.0; every other language gets a lower bar, because
+/// whisper's per-token log probabilities sit lower on a language it has
+/// less of and the English bar throws away words it heard correctly. On
+/// the ArzEn Egyptian fixture the English bar cost Large v3 Turbo more
+/// than half the take: 86 words heard of 177, eight captions for ninety
+/// seconds of continuous speech.
+const LOGPROB_THOLD_OTHER: f32 = -1.6;
+
+/// The log-probability bar for a language.
+fn logprob_bar(language: &str) -> f32 {
+    if language.eq_ignore_ascii_case("en") {
+        LOGPROB_THOLD
+    } else {
+        LOGPROB_THOLD_OTHER
+    }
+}
+
 /// The language asked for, as the code in [`LANGUAGES`]; `None` for none,
 /// "" or "auto", which leave it to be heard. A code whisper does not know
 /// is refused rather than quietly heard as something else.
@@ -1228,7 +1247,7 @@ fn detect_language(
 /// Whisper drops such a window whole when the window's reading as a whole
 /// is unsure; this takes the same test to each line of a window it kept,
 /// where a sure sentence can be followed by an invented one.
-fn made_up(segment: &WhisperSegment, eot: whisper_rs::WhisperTokenId) -> bool {
+fn made_up(segment: &WhisperSegment, eot: whisper_rs::WhisperTokenId, logprob_bar: f32) -> bool {
     if segment.no_speech_probability() <= NO_SPEECH_THOLD {
         return false;
     }
@@ -1238,7 +1257,7 @@ fn made_up(segment: &WhisperSegment, eot: whisper_rs::WhisperTokenId) -> bool {
         // Timestamps and the other special tokens sit past end-of-text.
         .filter(|data| data.id < eot)
         .fold((0.0, 0), |(sum, count), data| (sum + data.plog, count + 1));
-    count == 0 || sum / (count as f32) < LOGPROB_THOLD
+    count == 0 || sum / (count as f32) < logprob_bar
 }
 
 /// The longest run of words [`unloop`] looks for a repeat of.
