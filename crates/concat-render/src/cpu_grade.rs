@@ -54,6 +54,7 @@ pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
         || Spiral::new(pass).is_some()
         || Key::new(pass).is_some()
         || Spot::new(pass).is_some()
+        || Sweep::new(pass).is_some()
         || (pass.stages.is_empty() && cpu_grade_supported(&pass.package))
 }
 
@@ -85,6 +86,10 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass], time: f32) -> Frame 
         }
         if let Some(spot) = Spot::new(pass) {
             out = spot.apply(&out, time);
+            continue;
+        }
+        if let Some(sweep) = Sweep::new(pass) {
+            out = sweep.apply(&out, time);
             continue;
         }
         if !pass.stages.is_empty() {
@@ -603,6 +608,11 @@ pub fn cpu_probe(pass: &ShaderPass, colour: [f32; 4], side: u32) -> Option<[f32;
         let middle = (side as f32 / 2.0 + 0.5) / side as f32;
         return Some(spot.probe(colour, [middle, middle]));
     }
+    if let Some(sweep) = Sweep::new(pass) {
+        // Same pixel, and the same reason: the stripe is pinned there.
+        let middle = (side as f32 / 2.0 + 0.5) / side as f32;
+        return Some(sweep.probe(colour, [middle, middle]));
+    }
     let side = side.max(1);
     let mut frame = Frame::black(side, side);
     for pixel in frame.pixels_mut().chunks_exact_mut(4) {
@@ -704,6 +714,102 @@ impl Spot {
     fn probe(&self, colour: [f32; 4], uv: [f32; 2]) -> [f32; 4] {
         let drawn = self.point([colour[0], colour[1], colour[2]], uv, [1.0, 1.0]);
         [drawn[0], drawn[1], drawn[2], colour[3]]
+    }
+}
+
+/// `elmohamdy.light-sweep`, drawn natively: a soft stripe of white light
+/// across an aspect-correct plane, moved along its normal by the clip's
+/// time. The band is the square of a compact core, so it dies at the edge of
+/// its half width instead of ringing, and the light is added to the linear
+/// colour without touching alpha or clipping a highlight.
+struct Sweep {
+    amount: f32,
+    position: f32,
+    width: f32,
+    angle: f32,
+    speed: f32,
+}
+
+impl Sweep {
+    fn new(pass: &ShaderPass) -> Option<Self> {
+        if pass.package != "elmohamdy.light-sweep" {
+            return None;
+        }
+        Some(Self {
+            amount: scalar(pass, 0),
+            position: scalar(pass, 1),
+            width: scalar(pass, 2),
+            angle: scalar(pass, 3),
+            speed: scalar(pass, 4),
+        })
+    }
+
+    /// The light a pixel at `uv` is given: how far it lies from the stripe's
+    /// centre along the normal, and the fourth-power band that distance
+    /// leaves.
+    fn light(&self, uv: [f32; 2], aspect: [f32; 2], time: f32) -> f32 {
+        if self.amount <= 0.0 {
+            return 0.0;
+        }
+        let radians = self.angle * 0.017453292519943295;
+        let normal = [radians.cos(), radians.sin()];
+        let p = [(uv[0] - 0.5) * aspect[0], (uv[1] - 0.5) * aspect[1]];
+        let centre = self.position + self.speed * time;
+        let q = (p[0] * normal[0] + p[1] * normal[1] - centre).abs() / self.width.max(0.02);
+        let core = (1.0 - q * q).max(0.0);
+        let band = core * core;
+        (self.amount * 0.01).clamp(0.0, 1.0) * band
+    }
+
+    fn apply(&self, picture: &Frame, time: f32) -> Frame {
+        let width = picture.width() as usize;
+        let height = picture.height() as usize;
+        if width == 0 || height == 0 || self.amount <= 0.0 {
+            return picture.clone();
+        }
+        let source = Picture { pixels: picture.pixels(), width, height, time };
+        let short = width.min(height) as f32;
+        let aspect = [width as f32 / short, height as f32 / short];
+        let mut out = picture.clone();
+        for y in 0..height {
+            for x in 0..width {
+                let at = (y * width + x) * 4;
+                // No hidden-RGB edits under transparent pixels.
+                if picture.pixels()[at + 3] == 0 {
+                    continue;
+                }
+                let uv = [
+                    (x as f32 + 0.5) / width as f32,
+                    (y as f32 + 0.5) / height as f32,
+                ];
+                let light = self.light(uv, aspect, time);
+                if light == 0.0 {
+                    continue;
+                }
+                let c = source.at(uv);
+                let pixels = out.pixels_mut();
+                for channel in 0..3 {
+                    pixels[at + channel] = encode_channel(c[channel] + light);
+                }
+            }
+        }
+        out
+    }
+
+    /// The effect on a picture of one colour, in floats, at the probe's own
+    /// pixel - the middle of the frame the audit draws, where its own
+    /// fixtures are pinned.
+    fn probe(&self, colour: [f32; 4], uv: [f32; 2]) -> [f32; 4] {
+        if colour[3] <= 0.0 {
+            return colour;
+        }
+        let light = self.light(uv, [1.0, 1.0], 0.0);
+        [
+            colour[0] + light,
+            colour[1] + light,
+            colour[2] + light,
+            colour[3],
+        ]
     }
 }
 
@@ -3700,6 +3806,41 @@ mod key_tests {
         for channel in 0..3 {
             assert!(
                 (got[channel] - want[channel]).abs() < 0.002,
+                "channel {channel}: {} against {}",
+                got[channel],
+                want[channel]
+            );
+        }
+    }
+
+    /// The band at its default: a quarter of a half width from the centre
+    /// leaves (1 - .25^2)^2 of the light, added to every channel and nothing
+    /// to alpha - the package's own default probe, in floats.
+    #[test]
+    fn light_sweep_default_band_is_the_quartic() {
+        let sweep = Sweep { amount: 50.0, position: 0.0, width: 0.25, angle: 0.0, speed: 0.5 };
+        let got = sweep.probe([0.18, 0.18, 0.18, 1.0], [0.5625, 0.5625]);
+        let want = [0.619453125, 0.619453125, 0.619453125, 1.0];
+        for channel in 0..4 {
+            assert!(
+                (got[channel] - want[channel]).abs() < 0.0001,
+                "channel {channel}: {} against {}",
+                got[channel],
+                want[channel]
+            );
+        }
+    }
+
+    /// Full light on the stripe's own centre: a highlight past white and a
+    /// negative channel both come out one light brighter, neither clipped.
+    #[test]
+    fn light_sweep_full_light_carries_past_white() {
+        let sweep = Sweep { amount: 100.0, position: 0.0625, width: 0.25, angle: 0.0, speed: 0.0 };
+        let got = sweep.probe([4.0, 0.2, -0.05, 1.0], [0.5625, 0.5625]);
+        let want = [5.0, 1.2, 0.95, 1.0];
+        for channel in 0..4 {
+            assert!(
+                (got[channel] - want[channel]).abs() < 0.0001,
                 "channel {channel}: {} against {}",
                 got[channel],
                 want[channel]
