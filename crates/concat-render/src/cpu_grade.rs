@@ -37,6 +37,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.edge-glow"
             | "concat.corona"
             | "concat.lens-flare"
+            | "concat.chroma-key"
     ) || LOOKS.contains(&id)
         || SOFT_LOOKS.contains(&id)
         || WARPS.contains(&id)
@@ -48,7 +49,7 @@ pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
     if pass.lut.is_some() {
         return false;
     }
-    Spread::new(pass).is_some() || Spiral::new(pass).is_some()
+    Spread::new(pass).is_some() || Spiral::new(pass).is_some() || Key::new(pass).is_some()
         || (pass.stages.is_empty() && cpu_grade_supported(&pass.package))
 }
 
@@ -74,6 +75,10 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass], time: f32) -> Frame 
             out = spiral.apply(&out, time);
             continue;
         }
+        if let Some(key) = Key::new(pass) {
+            out = key.apply(&out, time);
+            continue;
+        }
         if !pass.stages.is_empty() {
             continue;
         }
@@ -82,6 +87,405 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass], time: f32) -> Frame 
         }
     }
     out
+}
+
+/// `concat.chroma-key`, drawn natively: the colour-difference key its shader
+/// works, in the same order and the same space. The screen is picked or found
+/// in the picture, the matte is read off a colour smoothed by a pixel or two,
+/// what stays is unmixed out of the screen's share, its spill is held to the
+/// limit of the other two channels, and the light that took is given back as
+/// grey - weighed by the screen channel's own luma, which is what makes the
+/// numbers land.
+struct Key {
+    /// The screen's colour in light, when one was picked.
+    picked: Option<Rgb>,
+    strength: f32,
+    shadows: f32,
+    balance: f32,
+    clip_black: f32,
+    clip_white: f32,
+    grow: f32,
+    feather: f32,
+    spill: f32,
+    restore: f32,
+    view: i32,
+}
+
+/// A colour with the screen's channel first and the other two after it, so
+/// one formula serves a green screen and a blue one.
+fn turned(c: Rgb, p: usize) -> Rgb {
+    match p {
+        1 => [c[1], c[0], c[2]],
+        2 => [c[2], c[0], c[1]],
+        _ => c,
+    }
+}
+
+fn unturned(t: Rgb, p: usize) -> Rgb {
+    match p {
+        1 => [t[1], t[0], t[2]],
+        2 => [t[1], t[2], t[0]],
+        _ => t,
+    }
+}
+
+fn dominant(c: Rgb) -> usize {
+    if c[1] >= c[0] && c[1] >= c[2] {
+        1
+    } else if c[2] >= c[0] {
+        2
+    } else {
+        0
+    }
+}
+
+fn smooth_step(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+impl Key {
+    fn new(pass: &ShaderPass) -> Option<Self> {
+        if pass.package != "concat.chroma-key" || !pass.stages.is_empty() {
+            return None;
+        }
+        let colour = [scalar(pass, 0), scalar(pass, 1), scalar(pass, 2), scalar(pass, 3)];
+        let picked = (colour[3] > 0.5)
+            .then(|| std::array::from_fn::<f32, 3, _>(|channel| colour[channel].max(0.0).powf(2.4)));
+        Some(Self {
+            picked,
+            strength: scalar(pass, 4),
+            shadows: scalar(pass, 5),
+            balance: scalar(pass, 6),
+            clip_black: scalar(pass, 7),
+            clip_white: scalar(pass, 8),
+            grow: scalar(pass, 9),
+            feather: scalar(pass, 10),
+            spill: scalar(pass, 11),
+            restore: scalar(pass, 12),
+            view: scalar(pass, 13).round() as i32,
+        })
+    }
+
+    /// How high the screen's channel may reach with no screen in the colour:
+    /// the larger of the other two, each weighed by the balance.
+    fn limit(&self, t: Rgb) -> f32 {
+        let w = (self.balance / 100.0).clamp(0.0, 1.0);
+        (1.0f32.min(2.0 * w) * t[1]).max(1.0f32.min(2.0 * (1.0 - w)) * t[2])
+    }
+
+    fn excess(&self, c: Rgb, p: usize) -> f32 {
+        let t = turned(c, p);
+        t[0] - self.limit(t)
+    }
+
+    /// Whether a colour can be keyed at all: a black, a white or a grey has
+    /// no channel standing clear of the others.
+    fn keyable(&self, s: Rgb) -> bool {
+        let p = dominant(s);
+        let t = turned(s, p);
+        t[0] > 0.002 && t[0] - t[1].max(t[2]) >= 0.1 * t[0]
+    }
+
+    fn apply(&self, picture: &Frame, time: f32) -> Frame {
+        let width = picture.width() as usize;
+        let height = picture.height() as usize;
+        if width == 0 || height == 0 {
+            return picture.clone();
+        }
+        let source = Picture { pixels: picture.pixels(), width, height, time };
+
+        // The picture's mean colour over 16-pixel cells, straight, with the
+        // share of it that is there as its alpha.
+        let cells_w = width.div_ceil(16).max(1);
+        let cells_h = height.div_ceil(16).max(1);
+        let mut cells = vec![[0.0f32; 4]; cells_w * cells_h];
+        for cy in 0..cells_h {
+            for cx in 0..cells_w {
+                let mut sum = [0.0f32; 4];
+                let mut count = 0.0f32;
+                for y in (cy * 16)..((cy + 1) * 16).min(height) {
+                    for x in (cx * 16)..((cx + 1) * 16).min(width) {
+                        let uv = [
+                            (x as f32 + 0.5) / width as f32,
+                            (y as f32 + 0.5) / height as f32,
+                        ];
+                        let sample = source.premultiplied(uv);
+                        for channel in 0..4 {
+                            sum[channel] += sample[channel];
+                        }
+                        count += 1.0;
+                    }
+                }
+                let count = count.max(1.0);
+                let alpha = (sum[3] / count).clamp(0.0, 1.0);
+                let straight = |channel: usize| sum[channel] / count / alpha.max(1e-6);
+                cells[cy * cells_w + cx] = [straight(0), straight(1), straight(2), alpha];
+            }
+        }
+        let cell = |cx: isize, cy: isize| -> [f32; 4] {
+            let cx = cx.clamp(0, cells_w as isize - 1) as usize;
+            let cy = cy.clamp(0, cells_h as isize - 1) as usize;
+            cells[cy * cells_w + cx]
+        };
+
+        // The screen: the colour picked, or the one found among the cells -
+        // the strongly green or strongly blue ones, whichever there are more
+        // of, and enough of them to be a screen rather than a prop.
+        let screen = match self.picked {
+            Some(colour) => Some(colour),
+            None => {
+                let screenish = |c: Rgb, green: bool| {
+                    let m = c[0].max(c[1]).max(c[2]);
+                    let over = if green { c[1] - c[0].max(c[2]) } else { c[2] - c[0].max(c[1]) };
+                    over > (0.4 * m).max(0.004)
+                };
+                let (mut greens, mut blues) = ([0.0f32; 3], [0.0f32; 3]);
+                let (mut green_count, mut blue_count, mut seen) = (0.0f32, 0.0f32, 0.0f32);
+                for j in 0..18usize {
+                    for i in 0..32usize {
+                        let cx = ((i as f32 + 0.5) / 32.0 * cells_w as f32) as isize;
+                        let cy = ((j as f32 + 0.5) / 18.0 * cells_h as f32) as isize;
+                        let c = cell(cx, cy);
+                        if c[3] < 0.5 {
+                            continue;
+                        }
+                        seen += 1.0;
+                        let rgb = [c[0], c[1], c[2]];
+                        if screenish(rgb, true) {
+                            green_count += 1.0;
+                            for channel in 0..3 {
+                                greens[channel] += rgb[channel];
+                            }
+                        }
+                        if screenish(rgb, false) {
+                            blue_count += 1.0;
+                            for channel in 0..3 {
+                                blues[channel] += rgb[channel];
+                            }
+                        }
+                    }
+                }
+                let green = green_count >= blue_count;
+                let (count, sum) = if green { (green_count, greens) } else { (blue_count, blues) };
+                if count < 2.0f32.max(0.02 * seen) {
+                    None
+                } else {
+                    Some([sum[0] / count, sum[1] / count, sum[2] / count])
+                }
+            }
+        };
+        let screen = match screen {
+            Some(colour) if self.keyable(colour) => colour,
+            _ => {
+                // Nothing to key: the picture is left as it is, and the two
+                // views still say so.
+                return self.without_key(picture);
+            }
+        };
+
+        let p = dominant(screen);
+        let whole = self.excess(screen, p).max(1e-4);
+        let least = 1.0 - self.shadows / 100.0;
+        let black = self.clip_black / 100.0;
+        let white = (self.clip_white / 100.0).max(black + 0.01);
+
+        // The matte and the screen about each pixel: the colour smoothed by
+        // a five-by-five binomial, the plate the most any of the nine cells
+        // about it stands above their limit.
+        let pitch = 1.2;
+        let mut matte = vec![0.0f32; width * height];
+        let mut here = vec![[0.0f32; 3]; width * height];
+        for y in 0..height {
+            for x in 0..width {
+                let uv = [
+                    (x as f32 + 0.5) / width as f32,
+                    (y as f32 + 0.5) / height as f32,
+                ];
+                let mut sum = [0.0f32; 4];
+                for j in -1i32..=1 {
+                    for i in -1i32..=1 {
+                        let w = if i == 0 { 6.0 } else { 5.0 } * if j == 0 { 6.0 } else { 5.0 };
+                        let at = [
+                            uv[0] + i as f32 * pitch / width as f32,
+                            uv[1] + j as f32 * pitch / height as f32,
+                        ];
+                        let sample = source.premultiplied(at);
+                        for channel in 0..4 {
+                            sum[channel] += sample[channel] * w;
+                        }
+                    }
+                }
+                let smooth = [
+                    sum[0] / sum[3].max(1e-6),
+                    sum[1] / sum[3].max(1e-6),
+                    sum[2] / sum[3].max(1e-6),
+                ];
+                // The cells about the pixel, at the cell grid's own pitch.
+                let cx = (x / 16) as isize;
+                let cy = (y / 16) as isize;
+                let mut local = -1.0f32;
+                for j in -1isize..=1 {
+                    for i in -1isize..=1 {
+                        let c = cell(cx + i, cy + j);
+                        if c[3] >= 0.5 {
+                            local = local.max(self.excess([c[0], c[1], c[2]], p));
+                        }
+                    }
+                }
+                let near = smooth_step(least - 0.15, least, local / whole);
+                let reach = whole * (1.0 - near) + local.max(1e-4) * near;
+                let raw = 1.0 - self.strength / 100.0 * self.excess(smooth, p) / reach;
+                let alpha = ((raw - black) / (white - black)).clamp(0.0, 1.0);
+                let index = y * width + x;
+                matte[index] = alpha;
+                here[index] = [
+                    screen[0] * (reach / whole),
+                    screen[1] * (reach / whole),
+                    screen[2] * (reach / whole),
+                ];
+            }
+        }
+
+        // Drawn in or let out, then softened, when the knobs ask for it.
+        let grown = (self.grow.abs() * (width.min(height) as f32 / 1080.0).max(0.25)).round() as isize;
+        if self.grow.abs() >= 0.1 && grown > 0 {
+            let mut shaped = matte.clone();
+            for y in 0..height {
+                for x in 0..width {
+                    let mut v = matte[y * width + x];
+                    for step in 1..=grown {
+                        let a = matte[y * width + (x as isize - step).clamp(0, width as isize - 1) as usize];
+                        let b = matte[y * width + (x as isize + step).clamp(0, width as isize - 1) as usize];
+                        v = if self.grow > 0.0 { v.max(a.max(b)) } else { v.min(a.min(b)) };
+                    }
+                    shaped[y * width + x] = v;
+                }
+            }
+            let mut vertical = shaped.clone();
+            for y in 0..height {
+                for x in 0..width {
+                    let mut v = shaped[y * width + x];
+                    for step in 1..=grown {
+                        let a = shaped[(y as isize - step).clamp(0, height as isize - 1) as usize * width + x];
+                        let b = shaped[(y as isize + step).clamp(0, height as isize - 1) as usize * width + x];
+                        v = if self.grow > 0.0 { v.max(a.max(b)) } else { v.min(a.min(b)) };
+                    }
+                    vertical[y * width + x] = v;
+                }
+            }
+            matte = vertical;
+        }
+        if self.feather >= 0.1 {
+            let sigma = (self.feather * (width.min(height) as f32 / 1080.0).max(0.25)).max(0.3);
+            let reach = (3.0 * sigma).ceil() as isize;
+            let mut across = matte.clone();
+            for y in 0..height {
+                for x in 0..width {
+                    let (mut sum, mut total) = (0.0f32, 0.0f32);
+                    for step in -reach..=reach {
+                        let at = (x as isize + step).clamp(0, width as isize - 1) as usize;
+                        let d = step as f32;
+                        let w = (-(d * d) / (2.0 * sigma * sigma)).exp();
+                        sum += matte[y * width + at] * w;
+                        total += w;
+                    }
+                    across[y * width + x] = sum / total.max(1e-6);
+                }
+            }
+            let mut down = across.clone();
+            for y in 0..height {
+                for x in 0..width {
+                    let (mut sum, mut total) = (0.0f32, 0.0f32);
+                    for step in -reach..=reach {
+                        let at = (y as isize + step).clamp(0, height as isize - 1) as usize;
+                        let d = step as f32;
+                        let w = (-(d * d) / (2.0 * sigma * sigma)).exp();
+                        sum += across[at * width + x] * w;
+                        total += w;
+                    }
+                    down[y * width + x] = sum / total.max(1e-6);
+                }
+            }
+            matte = down;
+        }
+
+        // What stays: the screen's share unmixed out, the spill cleaned off,
+        // the light given back.
+        let mut out = picture.clone();
+        let spill = (self.spill / 100.0).clamp(0.0, 1.0);
+        let restore = (self.restore / 100.0).clamp(0.0, 1.0);
+        for y in 0..height {
+            for x in 0..width {
+                let index = y * width + x;
+                let c = source.at([
+                    (x as f32 + 0.5) / width as f32,
+                    (y as f32 + 0.5) / height as f32,
+                ]);
+                let alpha = matte[index];
+                let screen_here = here[index];
+                let left: Rgb = std::array::from_fn(|channel| {
+                    (c[channel] - (1.0 - alpha) * screen_here[channel]).max(0.0)
+                });
+                let most = c[0].max(c[1]).max(c[2]).max(1.0);
+                let unmixed: Rgb = std::array::from_fn(|channel| {
+                    (left[channel] / alpha.max(1e-3)).min(most)
+                });
+                let blend = smooth_step(0.0, 0.25, alpha);
+                let front: Rgb =
+                    std::array::from_fn(|channel| c[channel] * (1.0 - blend) + unmixed[channel] * blend);
+                let t = turned(front, p);
+                let held = [t[0] * (1.0 - spill) + t[0].min(self.limit(t)) * spill, t[1], t[2]];
+                let cleaned = unturned(held, p);
+                let lost = luma(front) - luma(cleaned);
+                let rgb: Rgb = std::array::from_fn(|channel| cleaned[channel] + lost * restore);
+                let a = alpha
+                    * source.premultiplied([
+                        (x as f32 + 0.5) / width as f32,
+                        (y as f32 + 0.5) / height as f32,
+                    ])[3];
+                let written = match self.view {
+                    1 => [a.powf(2.4), a.powf(2.4), a.powf(2.4), 1.0],
+                    2 => {
+                        let state = if a <= 0.002 {
+                            0.0
+                        } else if a >= 0.998 {
+                            1.0
+                        } else {
+                            0.18
+                        };
+                        [state, state, state, 1.0]
+                    }
+                    _ => [rgb[0], rgb[1], rgb[2], a],
+                };
+                let at = index * 4;
+                let pixels = out.pixels_mut();
+                for channel in 0..4 {
+                    pixels[at + channel] = encode_channel(written[channel]);
+                }
+            }
+        }
+        out
+    }
+
+    /// The picture when there is nothing to key: whole, or as the two views
+    /// show a picture with no screen in it.
+    fn without_key(&self, picture: &Frame) -> Frame {
+        if self.view == 0 {
+            return picture.clone();
+        }
+        let mut out = picture.clone();
+        let pixels = out.pixels_mut();
+        for pixel in pixels.chunks_exact_mut(4) {
+            let value = if self.view == 1 { 1.0 } else { 1.0 };
+            let level = encode_channel(value);
+            pixel[0] = level;
+            pixel[1] = level;
+            pixel[2] = level;
+            pixel[3] = encode_channel(1.0);
+        }
+        out
+    }
 }
 
 /// What the last pass does with the light it gathered: puts it in place of
