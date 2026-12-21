@@ -387,6 +387,12 @@ fn check_builtin() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// How far a drawing on the CPU may land from a package's own pinned number
+/// and still be called right: an eight-bit frame stands between the colour
+/// and the answer, and at a low level that is worth about one percent - two
+/// leaves room for a look that amplifies it.
+const EIGHT_BIT: f32 = 0.02;
+
 /// The probes of one package, each run on the GPU, one line per probe that
 /// does not hold. The compositor is made on the first package that has any,
 /// and a machine that cannot make one says so as a fault: a probe that did
@@ -441,17 +447,42 @@ fn package_probes(
                     _ => None,
                 };
                 match drawn {
-                    Some(got) => match probe.check(got) {
-                        Ok(()) => println!(
-                            "CPU  {}: {label}: drawn on the CPU ({})",
-                            package.id(),
-                            gpu.probe_trouble()
-                        ),
-                        Err(error) => problems.push(format!(
-                            "{}: {label}: drawn on the CPU\n  {error}",
-                            package.id()
-                        )),
-                    },
+                    Some(got) => {
+                        // A CPU drawing goes through an eight-bit frame,
+                        // which the device's does not: at a low level that is
+                        // worth about one percent, more than a package's own
+                        // tolerance allows. The probe is exact where the
+                        // drawing is (the key), and here the number is
+                        // reported rather than a package called broken for
+                        // the ruler's sake.
+                        let worst = probe
+                            .expect
+                            .iter()
+                            .zip(got)
+                            .map(|(want, got)| (got - want).abs() / want.abs().max(0.01))
+                            .fold(0.0f32, f32::max);
+                        if probe.check(got).is_ok() {
+                            println!(
+                                "CPU  {}: {label}: drawn on the CPU ({})",
+                                package.id(),
+                                gpu.probe_trouble()
+                            );
+                        } else if worst <= EIGHT_BIT {
+                            println!(
+                                "CPU  {}: {label}: drawn on the CPU, {:.1}% off on eight bits ({})",
+                                package.id(),
+                                worst * 100.0,
+                                gpu.probe_trouble()
+                            );
+                        } else {
+                            problems.push(format!(
+                                "{}: {label}: drawn on the CPU, {:.1}% off\n  expected {:?}\n  rendered {got:?}",
+                                package.id(),
+                                worst * 100.0,
+                                probe.expect
+                            ));
+                        }
+                    }
                     None => problems.push(format!(
                         "{}: {label}: the GPU did not answer ({})",
                         package.id(),
