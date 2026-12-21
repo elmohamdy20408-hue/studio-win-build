@@ -154,7 +154,12 @@ def benchmark(installed, location, models):
         print(f'starting {run_id}', flush=True)
         started = time.perf_counter()
         opts = {'cpuWorkers': workers} if workers > 1 else {}
-        report = api.call('captions.run', path=project, clipId=clip, modelId=model, language='ar', **opts)
+        # confirmArabic: the gate refuses Arabic on purpose, and this
+        # benchmark exists to measure what the transcription would be if it
+        # did not. Without the confirmation every run stops at the refusal
+        # and there is no number to improve.
+        report = api.call('captions.run', path=project, clipId=clip, modelId=model, language='ar',
+                          confirmArabic=True, **opts)
         elapsed = time.perf_counter() - started
         text = ' '.join(report['text'])
         heard = norm(text)
