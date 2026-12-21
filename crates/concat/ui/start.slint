@@ -1624,7 +1624,10 @@ component WideHome inherits Rectangle {
 
     /// The margin the page keeps from the window's edges.
     property <length> pad: Math.max(24px, Math.min(64px, root.width / 18));
-    property <length> pad-top: Math.max(28px, Math.min(72px, root.height / 12));
+    // The top of the page breathes on a tall screen and gets out of the
+    // way on a short one: at 125% on a 768-row display the whole first
+    // screen has to fit, or the empty-state card is cut in half.
+    property <length> pad-top: Math.max(20px, Math.min(64px, root.height / 16));
     property <length> content-w: Math.min(root.width - 2 * root.pad, 1360px);
     /// Room for the learn panel beside the projects.
     property <bool> aside: root.content-w >= 1100px;
@@ -1675,7 +1678,7 @@ component WideHome inherits Rectangle {
                     wrap: word-wrap;
                 }
 
-                Rectangle { height: 8px; }
+                Rectangle { height: 6px; }
 
                 Text {
                     text: root.recents-total == 0
@@ -1686,7 +1689,7 @@ component WideHome inherits Rectangle {
                     wrap: word-wrap;
                 }
 
-                Rectangle { height: 28px; }
+                Rectangle { height: 18px; }
 
                 // ── create ───────────────────────────────────────────
                 create-row := HorizontalLayout {
@@ -1728,11 +1731,11 @@ component WideHome inherits Rectangle {
                     }
                 }
 
-                Rectangle { height: 44px; }
+                Rectangle { height: 24px; }
 
                 // ── the projects ─────────────────────────────────────
                 SectionHead {
-                    height: 34px;
+                    height: 30px;
                     text: I18n.t("start.recentProjects");
                     count: root.recents-total > 0 ? "\{root.recents-total}" : "";
 
@@ -1756,7 +1759,7 @@ component WideHome inherits Rectangle {
                     }
                 }
 
-                Rectangle { height: 16px; }
+                Rectangle { height: 8px; }
 
                 if root.recents-total == 0: EmptyProjects {
                     first-edit => { root.compose(); }
