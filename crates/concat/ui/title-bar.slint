@@ -363,7 +363,13 @@ export component TitleBar inherits Rectangle {
                 width: 112px;
                 height: 24px;
                 border-radius: Theme.r-sm;
-                background: auto-touch.has-hover ? Theme.accent-hover : Theme.accent;
+                // A second filled accent next to Export made two primaries in
+                // one row, and the row read as two buttons that do the same
+                // kind of thing. Export keeps the fill; the automatic edit is
+                // an outline that fills on hover.
+                background: auto-touch.has-hover ? Theme.accent-soft : transparent;
+                border-width: 1px;
+                border-color: Theme.accent;
                 auto-label := Text {
                     x: 9px;
                     y: (parent.height - self.height) / 2;
@@ -376,7 +382,7 @@ export component TitleBar inherits Rectangle {
                     text: root.automatic-edit-busy
                         ? I18n.t("titleBar.automaticEditBusy")
                         : I18n.t("titleBar.automaticEdit");
-                    color: Theme.on-accent;
+                    color: Theme.accent;
                     font-size: Theme.fs;
                 }
                 auto-touch := TouchArea {

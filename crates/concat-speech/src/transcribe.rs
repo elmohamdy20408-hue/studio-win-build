@@ -224,6 +224,15 @@ const KNOWN_MODELS: &[KnownModel] = &[
         english_only: false,
     },
     KnownModel {
+        id: "medium-egyptian",
+        label: "Medium (Egyptian Arabic)",
+        blurb: "Trained on Egyptian speech: 61.6% word error on the ArzEn take \
+against Small's 70.1%. 1.5 GB, and slower than Small.",
+        approx_bytes: 1_533_763_076,
+        sha256: "a31f25a435c4f4c6577ccd883479273e5851372fc87ca7af9e663f47997f09ab",
+        english_only: false,
+    },
+    KnownModel {
         id: "large-v3-turbo-q5_0",
         label: "Large v3 Turbo (Multilingual, compressed)",
         blurb: "Best Arabic: much better on dialect than Small; about 2x slower than Small. 574 MB.",
@@ -248,6 +257,15 @@ const UPSTREAM_COMMIT: &str = "5359861c739e955e79d9a303bcbc70fb988958b1";
 
 /// Where the mirror was filled from, and the second place a download tries.
 fn model_upstream(id: &str) -> String {
+    // Egyptian medium is not one of whisper.cpp's own files: it is this
+    // project's conversion of nabbra/whisper-medium-egyptian-arabic
+    // (Apache-2.0), published as a release asset of its own. Every other
+    // model comes from the pinned whisper.cpp commit.
+    if id == "medium-egyptian" {
+        return "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/\
+asr-egyptian-medium-v1/ggml-medium-egyptian.bin"
+            .to_owned();
+    }
     format!("https://huggingface.co/ggerganov/whisper.cpp/resolve/{UPSTREAM_COMMIT}/ggml-{id}.bin")
 }
 
