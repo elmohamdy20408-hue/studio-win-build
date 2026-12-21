@@ -431,11 +431,34 @@ fn package_probes(
                     problems.push(format!("{}: {label}\n  {error}", package.id()));
                 }
             }
-            None => problems.push(format!(
-                "{}: {label}: the GPU did not answer ({})",
-                package.id(),
-                gpu.probe_trouble()
-            )),
+            None => {
+                // The device would not answer. A pass this build can draw
+                // without it is drawn here instead, and the line says so:
+                // the audit's job is to say whether the package draws, and
+                // on which.
+                let drawn = match (package.probe_pass(probe), package.probe_transition(probe)) {
+                    (Some(pass), _) => concat_render::cpu_probe(&pass, probe.input, 8),
+                    _ => None,
+                };
+                match drawn {
+                    Some(got) => match probe.check(got) {
+                        Ok(()) => println!(
+                            "CPU  {}: {label}: drawn on the CPU ({})",
+                            package.id(),
+                            gpu.probe_trouble()
+                        ),
+                        Err(error) => problems.push(format!(
+                            "{}: {label}: drawn on the CPU\n  {error}",
+                            package.id()
+                        )),
+                    },
+                    None => problems.push(format!(
+                        "{}: {label}: the GPU did not answer ({})",
+                        package.id(),
+                        gpu.probe_trouble()
+                    )),
+                }
+            }
         }
     }
     problems

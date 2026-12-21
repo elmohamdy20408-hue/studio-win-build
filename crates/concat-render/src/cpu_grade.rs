@@ -488,6 +488,30 @@ impl Key {
     }
 }
 
+/// A package's probe drawn without a device: a picture of one colour, the
+/// pass over it, and the middle pixel back in light - what the audit checks
+/// a package against when the graphics device will not answer. None when
+/// this module cannot draw the pass.
+pub fn cpu_probe(pass: &ShaderPass, colour: [f32; 4], side: u32) -> Option<[f32; 4]> {
+    if !cpu_pass_supported(pass) {
+        return None;
+    }
+    let side = side.max(1);
+    let mut frame = Frame::black(side, side);
+    for pixel in frame.pixels_mut().chunks_exact_mut(4) {
+        for channel in 0..4 {
+            pixel[channel] = crate::reference::encode_channel(colour[channel]);
+        }
+    }
+    let drawn = grade(&frame, std::slice::from_ref(pass), 0.0);
+    let width = drawn.width() as usize;
+    let at = ((drawn.height() as usize / 2) * width + width / 2) * 4;
+    let pixels = drawn.pixels();
+    Some(std::array::from_fn(|channel| {
+        crate::reference::linear(f32::from(pixels[at + channel]))
+    }))
+}
+
 /// What the last pass does with the light it gathered: puts it in place of
 /// the picture, or screens it back over the picture by an amount.
 enum Finish {
