@@ -159,10 +159,14 @@ jobs:
           # mid-sentence; ten seconds past the window leaves the first
           # screen as a person sees it once the toast has gone.
           Start-Sleep -Seconds 10
-          # The runner's own console can come to the front during that hold
-          # (its agent writes to it), so the app is raised a second time and
-          # given two seconds to settle before the grab. A photograph of the
-          # desktop with the app behind it is not a photograph of the app.
+          # The runner's own console comes to the front during that hold and
+          # Windows refuses SetForegroundWindow from a background process, so
+          # raising the app alone left the console in the photograph. Every
+          # other window with a handle is minimized instead (SW_MINIMIZE needs
+          # no foreground right), and the app is then raised and settled.
+          Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Id -ne $prep.Id } |
+            ForEach-Object { [S]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }
+          Start-Sleep -Seconds 1
           [S]::ShowWindow($prep.MainWindowHandle, 9) | Out-Null
           [S]::SetForegroundWindow($prep.MainWindowHandle) | Out-Null
           Start-Sleep -Seconds 2
