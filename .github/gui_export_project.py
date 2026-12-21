@@ -53,7 +53,9 @@ def main():
             raise ConnectionError(f'App closed the connection during {method}')
 
         call('auth', token=token)
-        call('project.create', location=str(LOCATION), name=PROJECT.name)
+        # The interface is Arabic, so the first timeline is named in it:
+        # the name is written into the document at creation.
+        call('project.create', location=str(LOCATION), name=PROJECT.name, language='ar')
         media = call('media.import', path=str(PROJECT), file=sys.argv[2])['createdId']
         track = call('edit.apply', path=str(PROJECT), command={'op': 'addTrack', 'bottom': True})['createdId']
         clip = call('edit.apply', path=str(PROJECT), command={'op': 'addClip', 'mediaId': media, 'trackId': track, 'start': 0})['createdId']
@@ -80,27 +82,10 @@ def main():
         if len(sys.argv) > 4 and sys.argv[4] == 'arabic-default':
             title = call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'دبا كلاسيك ٢٠٢٦'}})['createdId']
             print(f'Automatic Arabic title {title}: fontFamily omitted')
-        if len(sys.argv) > 4 and sys.argv[4] == 'graded':
-            call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': clip, 'patch': {'videoEffects': [{'id': 'concat.adjust', 'params': {
-                'exposure': 0.9, 'contrast': 40.0, 'saturation': 45.0,
-                'temperature': 4800.0, 'tint': 8.0, 'gain.m': 0.25}}]}})
-            # No Sharpen here on purpose: this export is timed, and the
-            # unsharp mask is the one knob that costs nine taps a pixel.
-            print('Graded fixture: concat.adjust enabled on the clip, without Sharpen')
         if len(sys.argv) > 3 and sys.argv[3] == 'warning':
             title = call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'دبا كلاسيك ٢٠٢٦ DIBBA', 'fontFamily': 'Studio QA intentionally missing font'}})['createdId']
             print(f'Missing-font fixture title {title}')
         call('project.close', path=str(PROJECT), save=True)
-        if len(sys.argv) > 4 and sys.argv[4] == 'graded':
-            # The same picture with no grade at all, so the export that does
-            # carry one can be measured against it rather than asserted about.
-            plain = LOCATION / 'Export Plain'
-            call('project.create', location=str(LOCATION), name=plain.name)
-            plain_media = call('media.import', path=str(plain), file=sys.argv[2])['createdId']
-            plain_track = call('edit.apply', path=str(plain), command={'op': 'addTrack', 'bottom': True})['createdId']
-            call('edit.apply', path=str(plain), command={'op': 'addClip', 'mediaId': plain_media, 'trackId': plain_track, 'start': 0})
-            call('project.close', path=str(plain), save=True)
-            print(f'Plain twin without the grade: {plain}')
         print(f'Prepared and saved fixture {PROJECT}; timeline clip {clip}')
 
 
