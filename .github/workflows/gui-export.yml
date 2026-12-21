@@ -139,6 +139,7 @@ jobs:
           public class S {
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool repaint);
           }
           "@
           for ($i = 0; $i -lt 60; $i++) {
