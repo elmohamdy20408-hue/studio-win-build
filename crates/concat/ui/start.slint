@@ -1635,6 +1635,16 @@ component WideHome inherits Rectangle {
     property <length> aside-gap: 40px;
     property <length> main-w: root.aside ? root.content-w - root.aside-w - root.aside-gap
         : root.content-w;
+    /// Whether the page is tall enough to end with the learn list under
+    /// the projects, and not on a row of its cards cut by the window edge.
+    ///
+    /// The list is about 370px of a page whose first screen is already
+    /// around 680px with the projects empty: it fits a 1080-row screen and
+    /// does not fit a 768-row one, where the page now ends after the
+    /// projects and the version line. A number rather than a measurement of
+    /// the content, because the measurement depends on whether the list is
+    /// there, which is the thing being decided.
+    property <bool> learn-room: root.height >= 950px;
     /// The drop tile, beside New and Open, where they still have room.
     property <bool> drop-tile: root.can-drop && root.main-w >= 940px;
     /// The create row shares its width by weight - New a third again as
@@ -2012,18 +2022,18 @@ component NarrowHome inherits Rectangle {
                 forgotten => { root.forget-recent(project.path); }
             }
 
-            Rectangle { height: 32px; }
+            if root.learn-room: Rectangle { height: 32px; }
 
-            SectionHead {
+            if root.learn-room: SectionHead {
                 height: 28px;
                 text: I18n.t("start.learnAndCommunity");
             }
 
-            Rectangle { height: 10px; }
+            if root.learn-room: Rectangle { height: 10px; }
 
             // One grouped list, as a phone's settings are: one surface,
             // rows on it, hairlines between.
-            Rectangle {
+            if root.learn-room: Rectangle {
                 border-radius: Theme.r-lg;
                 background: Theme.launch-panel;
                 border-width: 1px;
