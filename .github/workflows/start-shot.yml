@@ -76,25 +76,21 @@ jobs:
           Start-Sleep -Seconds 14
           if ($bigshot) {
             Add-Type -AssemblyName System.Drawing
-            $code = @'
-            using System;
-            using System.Runtime.InteropServices;
-            public class Win {
-              [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
-              [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
-            }
-            '@
-            Add-Type -TypeDefinition $code
+            # One line of C# members rather than a here-string: a here-string's
+            # terminator has to start at the left margin, and YAML will not have
+            # a line of a run block start there.
+            $sig = '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);'
+            Add-Type -Name Win -Namespace Native -MemberDefinition $sig
             $app.Refresh()
             $handle = $app.MainWindowHandle
             if ($handle -eq 0) { throw 'No window to photograph at the size asked for' }
-            [Win]::MoveWindow($handle, 0, 0, [int]$env:SHOT_W, [int]$env:SHOT_H, $true) | Out-Null
+            [Native.Win]::MoveWindow($handle, 0, 0, [int]$env:SHOT_W, [int]$env:SHOT_H, $true) | Out-Null
             Start-Sleep -Seconds 4
             $shot = if ($env:SHOT_LABEL) { $env:SHOT_LABEL } else { "start" }
             $bmp = New-Object System.Drawing.Bitmap ([int]$env:SHOT_W), ([int]$env:SHOT_H)
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $hdc = $g.GetHdc()
-            $ok = [Win]::PrintWindow($handle, $hdc, 2)
+            $ok = [Native.Win]::PrintWindow($handle, $hdc, 2)
             $g.ReleaseHdc($hdc)
             $bmp.Save("$PWD\out\$shot.png")
             $g.Dispose(); $bmp.Dispose()
