@@ -3,6 +3,7 @@ import re
 import sys
 import time
 import urllib.request
+import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -18,7 +19,25 @@ if not Path('out', 'reference.json').exists():
     egyptian_fixture(installed, location)
 ref = json.loads(Path('out', 'reference.json').read_text(encoding='utf-8'))
 original = norm(ref['transcript'])
-audio = str(work / 'speech.wav')
+
+
+def samples(path):
+    """The fixture's audio, read here rather than by faster-whisper.
+
+    faster-whisper decodes a file path with PyAV, and the PyAV a fresh install
+    brings calls av.open(metadata_errors=...), which that release of PyAV no
+    longer takes: every transcription died on the keyword. The fixture is a
+    plain 16 kHz mono WAV, so it is read with the standard library and handed
+    over as the float samples the model wants.
+    """
+    import numpy as np
+    with wave.open(str(path)) as wav:
+        assert wav.getframerate() == 16000 and wav.getnchannels() == 1, 'fixture is 16 kHz mono'
+        raw = wav.readframes(wav.getnframes())
+    return np.frombuffer(raw, dtype='<i2').astype('float32') / 32768.0
+
+
+audio = samples(work / 'speech.wav')
 
 FILES = ['model.bin', 'config.json', 'tokenizer.json', 'vocabulary.json',
          'vocabulary.txt', 'preprocessor_config.json', 'tokenizer_config.json']
