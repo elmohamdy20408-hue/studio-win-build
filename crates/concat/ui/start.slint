@@ -2022,18 +2022,24 @@ component NarrowHome inherits Rectangle {
                 forgotten => { root.forget-recent(project.path); }
             }
 
-            if root.learn-room: Rectangle { height: 32px; }
+            // Hidden rather than absent when the page has no room for it: an
+            // `if` around the panel compiles but the interpreter will not
+            // resolve the named list inside it, and an invisible child is
+            // skipped by the layout all the same.
+            Rectangle { height: root.learn-room ? 32px : 0px; visible: root.learn-room; }
 
-            if root.learn-room: SectionHead {
+            SectionHead {
                 height: 28px;
+                visible: root.learn-room;
                 text: I18n.t("start.learnAndCommunity");
             }
 
-            if root.learn-room: Rectangle { height: 10px; }
+            Rectangle { height: root.learn-room ? 10px : 0px; visible: root.learn-room; }
 
             // One grouped list, as a phone's settings are: one surface,
             // rows on it, hairlines between.
-            if root.learn-room: Rectangle {
+            Rectangle {
+                visible: root.learn-room;
                 border-radius: Theme.r-lg;
                 background: Theme.launch-panel;
                 border-width: 1px;
