@@ -1942,14 +1942,69 @@ export component MediaPane inherits Rectangle {
 
                         animate content-x { duration: 180ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
-                        // A seat widened while the strip was scrolled would
-                        // keep the chips pushed left of a track that now
-                        // has room for them.
+                        // The strip rests at its right end, where the first
+                        // page is: the pages run right to left as the rest of
+                        // the window does, so the track starts at the floor
+                        // rather than at zero. A seat widened while the strip
+                        // was scrolled would otherwise keep the chips pushed
+                        // past the end of a track that now has room for them.
                         changed width => {
-                            self.content-x = Math.max(root.strip-floor, Math.min(0px, self.content-x));
+                            self.content-x = root.strip-floor;
                         }
 
                         chips := HorizontalLayout {
+                        LibraryTab {
+                            glyph: Glyph.slot;
+                            label: I18n.t("mediaPane.templates");
+                            current: root.tab == 6;
+                            clicked => { root.tab = 6; }
+                        }
+                        // Beside Filters, where CapCut keeps it: the page
+                        // number is the last one handed out, not the place.
+                        LibraryTab {
+                            glyph: Glyph.sun;
+                            label: I18n.t("mediaPane.adjustments");
+                            current: root.tab == 7;
+                            clicked => { root.tab = 7; }
+                        }
+                        LibraryTab {
+                            glyph: Glyph.filter;
+                            label: I18n.t("mediaPane.filters");
+                            current: root.tab == 5;
+                            clicked => { root.tab = 5; }
+                        }
+                        LibraryTab {
+                            glyph: Glyph.sparkle;
+                            label: I18n.t("common.effects");
+                            current: root.tab == 4;
+                            clicked => { root.tab = 4; }
+                        }
+                        LibraryTab {
+                            glyph: Glyph.transition;
+                            label: I18n.t("mediaPane.transitions");
+                            current: root.tab == 3;
+                            clicked => { root.tab = 3; }
+                        }
+                        LibraryTab {
+                            glyph: Glyph.sticker;
+                            label: I18n.t("mediaPane.stickers");
+                            current: root.tab == 2;
+                            clicked => { root.tab = 2; }
+                        }
+                        LibraryTab {
+                            glyph: Glyph.text-mark;
+                            label: I18n.t("common.text");
+                            current: root.tab == 1;
+                            clicked => { root.tab = 1; }
+                        }
+                        // Beside Media, where CapCut keeps it: the page
+                        // number is the last one handed out, not the place.
+                        LibraryTab {
+                            glyph: Glyph.music;
+                            label: I18n.t("common.audio");
+                            current: root.tab == 8;
+                            clicked => { root.tab = 8; }
+                        }
                             x: 0;
                             y: 0;
                             width: strip.content-width;
@@ -1962,58 +2017,6 @@ export component MediaPane inherits Rectangle {
                             label: I18n.t("common.media");
                             current: root.tab == 0;
                             clicked => { root.tab = 0; }
-                        }
-                        // Beside Media, where CapCut keeps it: the page
-                        // number is the last one handed out, not the place.
-                        LibraryTab {
-                            glyph: Glyph.music;
-                            label: I18n.t("common.audio");
-                            current: root.tab == 8;
-                            clicked => { root.tab = 8; }
-                        }
-                        LibraryTab {
-                            glyph: Glyph.text-mark;
-                            label: I18n.t("common.text");
-                            current: root.tab == 1;
-                            clicked => { root.tab = 1; }
-                        }
-                        LibraryTab {
-                            glyph: Glyph.sticker;
-                            label: I18n.t("mediaPane.stickers");
-                            current: root.tab == 2;
-                            clicked => { root.tab = 2; }
-                        }
-                        LibraryTab {
-                            glyph: Glyph.transition;
-                            label: I18n.t("mediaPane.transitions");
-                            current: root.tab == 3;
-                            clicked => { root.tab = 3; }
-                        }
-                        LibraryTab {
-                            glyph: Glyph.sparkle;
-                            label: I18n.t("common.effects");
-                            current: root.tab == 4;
-                            clicked => { root.tab = 4; }
-                        }
-                        LibraryTab {
-                            glyph: Glyph.filter;
-                            label: I18n.t("mediaPane.filters");
-                            current: root.tab == 5;
-                            clicked => { root.tab = 5; }
-                        }
-                        // Beside Filters, where CapCut keeps it: the page
-                        // number is the last one handed out, not the place.
-                        LibraryTab {
-                            glyph: Glyph.sun;
-                            label: I18n.t("mediaPane.adjustments");
-                            current: root.tab == 7;
-                            clicked => { root.tab = 7; }
-                        }
-                        LibraryTab {
-                            glyph: Glyph.slot;
-                            label: I18n.t("mediaPane.templates");
-                            current: root.tab == 6;
-                            clicked => { root.tab = 6; }
                         }
                         }
                     }
