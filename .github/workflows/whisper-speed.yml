@@ -1,0 +1,48 @@
+name: whisper-speed
+# Compute time alone, for the two models that matter, on the same 90-second
+# Egyptian take: whisper.cpp's own command line, the model loaded once and the
+# same audio transcribed twice. The first pass of a model in the app paid for
+# its download; this one does not, so what is left is the speed a person feels.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  speed:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: The tool and the take
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force work | Out-Null
+          $base = "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download"
+          curl.exe --fail --silent --show-error --location --retry 3 --max-time 900 --output cli.zip "$base/whisper-vulkan-v1/whisper-cli-vulkan-windows-x64.zip"
+          Expand-Archive cli.zip -DestinationPath work -Force
+          curl.exe --fail --silent --show-error --location --retry 3 --max-time 900 --output work\arzen-90s.wav "$base/whisper-vulkan-v1/arzen-90s.wav"
+          curl.exe --fail --silent --show-error --location --retry 3 --max-time 1800 --output work\ggml-medium-egyptian.bin "$base/asr-egyptian-medium-v1/ggml-medium-egyptian.bin"
+          curl.exe --fail --silent --show-error --location --retry 3 --max-time 900 --output work\ggml-small.bin "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin"
+          Get-ChildItem work | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+      - name: Transcribe twice with each, and keep what it says it took
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          foreach ($model in @('ggml-small.bin', 'ggml-medium-egyptian.bin')) {
+            foreach ($pass in @(1, 2)) {
+              $log = "out\$model-$pass.txt"
+              & work\whisper-cli.exe -m "work\$model" -f work\arzen-90s.wav -l ar -t 4 -np 2>&1 | Tee-Object -FilePath $log | Out-Null
+              $total = Select-String -Path $log -Pattern 'total time' | Select-Object -Last 1
+              $text = Select-String -Path $log -Pattern '^\[' | ForEach-Object { $_.Line } | Out-String
+              "=== $model pass $pass" | Tee-Object -FilePath out\summary.txt -Append
+              "$total" | Tee-Object -FilePath out\summary.txt -Append
+              $text.Trim() | Out-File -FilePath "out\$model-$pass-words.txt" -Encoding utf8
+            }
+          }
+          Get-Content out\summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: whisper-speed
+          path: out/*
