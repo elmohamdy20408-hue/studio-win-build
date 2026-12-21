@@ -29,6 +29,7 @@ jobs:
           ls -l converter/models/*.py
           python3 -m pip install --quiet numpy
           python3 -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install --quiet transformers
           mkdir -p hf out
           base="https://huggingface.co/${{ inputs.repo }}/resolve/main"
           for f in config.json pytorch_model.bin tokenizer.json vocab.json merges.txt added_tokens.json special_tokens_map.json tokenizer_config.json generation_config.json preprocessor_config.json; do
