@@ -39,7 +39,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 converter/models/convert-pt-to-ggml.py hf out 2>&1 | tail -40
+          python3 converter/models/convert-h5-to-ggml.py 2>&1 | head -4 || true
+          python3 converter/models/convert-h5-to-ggml.py hf converter out 2>&1 | tail -40
           ls -l out
       - name: Publish the file
         shell: bash
