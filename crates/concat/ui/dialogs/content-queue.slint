@@ -1,3 +1,4 @@
+import { I18n } from "../i18n.slint";
 import { Theme } from "../theme/theme.slint";
 import { Modal, Button } from "../primitives/modal.slint";
 import { Glyph } from "../icons.slint";
@@ -12,17 +13,17 @@ export component ContentQueueDialog inherits Modal {
  in property <bool> busy;
  in property <string> status;
  callback render(source: string, destination: string);
- title: "Elmohamdy Studio | Batch content queue QA";
- note: "Private draft, helper review pending";
+ title: I18n.t("contentQueue.title");
+ note: I18n.t("transcript.note");
  glyph: Glyph.settings;
  surface-width: 850px; surface-height: 580px;
  VerticalLayout { padding: 18px; spacing: 12px;
- Text { text: "Saved queue to sequential draft videos"; color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
- Text { text: "Reviewed local queue JSON only.1-3 variants,1-10sec each. Supplied script cards, no AI writing or automatic publishing. Existing motion runtime required."; color: Theme.fg-muted; wrap: word-wrap; height: 68px; }
- Text { text: "Saved production queue JSON path"; color: Theme.fg; height: 20px; } Field { value <=> root.source; }
- Text { text: "Existing output folder"; color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
+ Text { text: I18n.t("contentQueue.intro"); color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
+ Text { text: I18n.t("contentQueue.scope"); color: Theme.fg-muted; wrap: word-wrap; height: 68px; }
+ Text { text: I18n.t("contentQueue.sourcePath"); color: Theme.fg; height: 20px; } Field { value <=> root.source; }
+ Text { text: I18n.t("transcript.outputFolder"); color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
  Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 100px; }
- Text { text: "Keeps queue, per-job sources, videos, logs and state. Stops on a failed job. No automatic timeline import, posting, client send or approval."; color: Theme.fg-muted; wrap: word-wrap; height: 55px; }
+ Text { text: I18n.t("contentQueue.keeps"); color: Theme.fg-muted; wrap: word-wrap; height: 55px; }
  Button { label: root.busy ? "Rendering..." : "Render queue as new private drafts"; enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination); } }
  }
 }

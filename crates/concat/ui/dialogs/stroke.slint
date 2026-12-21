@@ -1,3 +1,4 @@
+import { I18n } from "../i18n.slint";
 import { Theme } from "../theme/theme.slint";
 import { Modal, Button } from "../primitives/modal.slint";
 import { Glyph } from "../icons.slint";
@@ -13,18 +14,18 @@ export component StrokeDialog inherits Modal {
  in property <bool> busy;
  in property <string> status;
  callback render(source: string, destination: string, annotation: string);
- title: "Elmohamdy Studio | Stroke QA";
- note: "Private preview, helper review pending";
+ title: I18n.t("stroke.title");
+ note: I18n.t("common.privatePreview");
  glyph: Glyph.settings;
  surface-width: 850px; surface-height: 620px;
  VerticalLayout { padding: 18px; spacing: 10px;
- Text { text: "Annotated image to silent stroke MP4"; color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
- Text { text: "Reviewed image plus region annotation only.1-10sec annotation,24fps, up to640px long edge. Upstream may add an end hold. No narration, automatic image analysis or timeline import."; color: Theme.fg-muted; wrap: word-wrap; height: 65px; }
- Text { text: "Local image source path"; color: Theme.fg; height: 20px; } Field { value <=> root.source; }
- Text { text: "Existing export folder"; color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
- Text { text: "Annotation JSON path (sceneDurationMs1000-10000)"; color: Theme.fg; height: 20px; } Field { value <=> root.annotation; }
+ Text { text: I18n.t("stroke.intro"); color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
+ Text { text: I18n.t("stroke.scope"); color: Theme.fg-muted; wrap: word-wrap; height: 65px; }
+ Text { text: I18n.t("stroke.sourcePath"); color: Theme.fg; height: 20px; } Field { value <=> root.source; }
+ Text { text: I18n.t("common.existingExportFolder"); color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
+ Text { text: I18n.t("stroke.annotationPath"); color: Theme.fg; height: 20px; } Field { value <=> root.annotation; }
  Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 70px; }
- Text { text: "Requires existing reviewed Nikola runtime and Python environment. No installs or paid TTS. Each run retains sources, raw output, state and logs."; color: Theme.fg-muted; wrap: word-wrap; height: 45px; }
+ Text { text: I18n.t("stroke.requires"); color: Theme.fg-muted; wrap: word-wrap; height: 45px; }
  Button { label: root.busy ? "Rendering..." : "Render a new silent MP4"; enabled: !root.busy && root.source != "" && root.destination != "" && root.annotation != ""; clicked => { root.render(root.source,root.destination,root.annotation); } }
  }
 }
