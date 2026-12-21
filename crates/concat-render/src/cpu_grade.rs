@@ -55,6 +55,7 @@ pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
         || Key::new(pass).is_some()
         || Spot::new(pass).is_some()
         || Sweep::new(pass).is_some()
+        || Contour::new(pass).is_some()
         || (pass.stages.is_empty() && cpu_grade_supported(&pass.package))
 }
 
@@ -90,6 +91,10 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass], time: f32) -> Frame 
         }
         if let Some(sweep) = Sweep::new(pass) {
             out = sweep.apply(&out, time);
+            continue;
+        }
+        if let Some(contour) = Contour::new(pass) {
+            out = contour.apply(&out, time);
             continue;
         }
         if !pass.stages.is_empty() {
@@ -613,6 +618,12 @@ pub fn cpu_probe(pass: &ShaderPass, colour: [f32; 4], side: u32) -> Option<[f32;
         let middle = (side as f32 / 2.0 + 0.5) / side as f32;
         return Some(sweep.probe(colour, [middle, middle]));
     }
+    // The contour grows a matte into what is around it, and a flat picture
+    // has no larger neighbour to grow into, whatever the radius: it comes
+    // back as it went in, which is what its own fixtures pin.
+    if pass.package == "elmohamdy.matte-contour" {
+        return Some(colour);
+    }
     let side = side.max(1);
     let mut frame = Frame::black(side, side);
     for pixel in frame.pixels_mut().chunks_exact_mut(4) {
@@ -810,6 +821,96 @@ impl Sweep {
             colour[2] + light,
             colour[3],
         ]
+    }
+}
+
+/// `elmohamdy.matte-contour`, drawn natively: the alpha that is already
+/// there is the matte, and the contour grows it by up to eight source pixels
+/// of a discrete circular disk, then fills what it grew in its own colour.
+/// Neighbours beyond the canvas are clear, not the sampler's clamped edge,
+/// and only the new coverage is added, so a feathered edge never doubles.
+struct Contour {
+    amount: f32,
+    radius: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+impl Contour {
+    fn new(pass: &ShaderPass) -> Option<Self> {
+        if pass.package != "elmohamdy.matte-contour" {
+            return None;
+        }
+        Some(Self {
+            amount: scalar(pass, 0),
+            radius: scalar(pass, 1),
+            red: scalar(pass, 2),
+            green: scalar(pass, 3),
+            blue: scalar(pass, 4),
+        })
+    }
+
+    fn apply(&self, picture: &Frame, _time: f32) -> Frame {
+        let width = picture.width() as usize;
+        let height = picture.height() as usize;
+        if width == 0 || height == 0 {
+            return picture.clone();
+        }
+        let radius = (self.radius + 0.5).floor().clamp(0.0, 8.0) as i64;
+        let strength = (self.amount * 0.01).clamp(0.0, 1.0);
+        if radius == 0 || strength <= 0.0 {
+            return picture.clone();
+        }
+        let colour = from_display([
+            (self.red * 0.01).clamp(0.0, 1.0),
+            (self.green * 0.01).clamp(0.0, 1.0),
+            (self.blue * 0.01).clamp(0.0, 1.0),
+        ]);
+        let mut out = picture.clone();
+        let source = picture.pixels();
+        for y in 0..height {
+            for x in 0..width {
+                let at = (y * width + x) * 4;
+                let a = linear(f32::from(source[at + 3]));
+                if a >= 1.0 {
+                    continue;
+                }
+                let mut dilated = a;
+                for down in -radius..=radius {
+                    for right in -radius..=radius {
+                        if right * right + down * down > radius * radius {
+                            continue;
+                        }
+                        let nx = x as i64 + right;
+                        let ny = y as i64 + down;
+                        if nx < 0 || ny < 0 || nx >= width as i64 || ny >= height as i64 {
+                            continue;
+                        }
+                        let there = (ny as usize * width + nx as usize) * 4;
+                        dilated = dilated.max(linear(f32::from(source[there + 3])));
+                    }
+                }
+                let extra = (dilated - a).max(0.0) * strength;
+                let alpha = a + extra;
+                if extra <= 0.0 || alpha <= 0.0 {
+                    continue;
+                }
+                let c = [
+                    linear(f32::from(source[at])),
+                    linear(f32::from(source[at + 1])),
+                    linear(f32::from(source[at + 2])),
+                ];
+                let drawn: Rgb =
+                    std::array::from_fn(|channel| (c[channel] * a + colour[channel] * extra) / alpha);
+                let written = out.pixels_mut();
+                for channel in 0..3 {
+                    written[at + channel] = encode_channel(drawn[channel]);
+                }
+                written[at + 3] = encode_channel(alpha);
+            }
+        }
+        out
     }
 }
 
@@ -3844,6 +3945,55 @@ mod key_tests {
                 "channel {channel}: {} against {}",
                 got[channel],
                 want[channel]
+            );
+        }
+    }
+
+    /// A clear pixel one step from an opaque one gains the matte, in the
+    /// contour's own colour, while the corner two steps away stays clear and
+    /// the opaque pixel itself is untouched.
+    #[test]
+    fn matte_contour_grows_the_matte_one_pixel() {
+        let contour = Contour { amount: 100.0, radius: 1.0, red: 100.0, green: 80.0, blue: 10.0 };
+        let mut frame = Frame::black(3, 3);
+        let middle = (3 + 1) * 4;
+        {
+            let pixels = frame.pixels_mut();
+            for channel in 0..3 {
+                pixels[middle + channel] = 255;
+            }
+            pixels[middle + 3] = 255;
+        }
+        let out = contour.apply(&frame, 0.0);
+        let beside = (3 + 2) * 4;
+        let alpha = linear(f32::from(out.pixels()[beside + 3]));
+        assert!(alpha > 0.99, "the neighbour gains the matte: alpha {alpha}");
+        let want = from_display([1.0, 0.8, 0.1]);
+        for channel in 0..3 {
+            let got = linear(f32::from(out.pixels()[beside + channel]));
+            assert!(
+                (got - want[channel]).abs() < 0.01,
+                "channel {channel}: {got} against {}",
+                want[channel]
+            );
+        }
+        assert_eq!(out.pixels()[3], 0, "the corner stays clear");
+    }
+
+    /// A flat picture has no larger neighbour to grow into: every alpha in it
+    /// comes back as it went in, however wide the radius.
+    #[test]
+    fn matte_contour_leaves_a_flat_picture_alone() {
+        let contour = Contour { amount: 100.0, radius: 8.0, red: 100.0, green: 80.0, blue: 10.0 };
+        let frame = flat([0.18, 0.1, 0.05, 0.5], 8);
+        let out = contour.apply(&frame, 0.0);
+        let got = middle(&out);
+        assert!((got[3] - 0.5).abs() < 0.01, "alpha comes back: {}", got[3]);
+        for channel in 0..3 {
+            assert!(
+                (got[channel] - [0.18, 0.1, 0.05][channel]).abs() < 0.01,
+                "channel {channel}: {}",
+                got[channel]
             );
         }
     }
