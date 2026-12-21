@@ -1,3 +1,4 @@
+import { I18n } from "../i18n.slint";
 import { Theme } from "../theme/theme.slint";
 import { Modal, Button } from "../primitives/modal.slint";
 import { Glyph } from "../icons.slint";
@@ -7,13 +8,13 @@ export component TemplatesDialog inherits Modal {
     in property <string> video-clip;
     in property <string> folder;
     callback render(id: string);
-    title: "Elmohamdy Studio | Templates";
+    title: I18n.t("templates.title");
     glyph: Glyph.settings;
     surface-width: 660px; surface-height: 0px;
     dismissable: !root.busy;
     VerticalLayout { padding: 20px; spacing: 8px;
-        Text { text: "Ten built-in templates"; color: Theme.fg; font-size: 22px; height: 30px; }
-        Text { text: "Each one takes the clip below and writes a rendered MP4 into the folder below. The source file is not changed."; color: Theme.fg-muted; wrap: word-wrap; height: 40px; }
+        Text { text: I18n.t("templates.heading"); color: Theme.fg; font-size: 22px; height: 30px; }
+        Text { text: I18n.t("templates.intro"); color: Theme.fg-muted; wrap: word-wrap; height: 40px; }
         Text { text: root.video-clip == "" ? "No video clip in the project." : root.video-clip; color: Theme.fg-muted; wrap: word-wrap; height: 30px; }
         Text { text: root.folder == "" ? "" : "Writes to " + root.folder; color: Theme.fg-muted; wrap: word-wrap; height: 24px; }
         Button { label: "1. الإطار الدهبي + البلور فيل — Golden Frame + Blur Fill"; enabled: !root.busy; clicked => { root.render("daboul-golden-frame"); } }
@@ -27,6 +28,6 @@ export component TemplatesDialog inherits Modal {
         Button { label: "9. الكارت 3D — 3D Card"; enabled: !root.busy; clicked => { root.render("card-3d"); } }
         Button { label: "10. اللوثر-ثيرد — Lower Third"; enabled: !root.busy; clicked => { root.render("lower-third"); } }
         Text { text: root.busy ? "Rendering..." : root.status; wrap: word-wrap; color: Theme.fg-muted; height: 60px; }
-        Button { label: "Close"; enabled: !root.busy; clicked => { root.closed(); } }
+        Button { label: I18n.t("common.close"); enabled: !root.busy; clicked => { root.closed(); } }
     }
 }

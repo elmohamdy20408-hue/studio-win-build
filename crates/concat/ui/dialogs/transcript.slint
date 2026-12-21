@@ -1,3 +1,4 @@
+import { I18n } from "../i18n.slint";
 import { Theme } from "../theme/theme.slint";
 import { Modal, Button } from "../primitives/modal.slint";
 import { Glyph } from "../icons.slint";
@@ -12,17 +13,17 @@ export component TranscriptDialog inherits Modal {
  in property <bool> busy;
  in property <string> status;
  callback transcribe(source: string, destination: string);
- title: "Elmohamdy Studio | Local transcript QA";
- note: "Private draft, helper review pending";
+ title: I18n.t("transcript.title");
+ note: I18n.t("transcript.note");
  glyph: Glyph.settings;
  surface-width: 850px; surface-height: 580px;
  VerticalLayout { padding: 18px; spacing: 12px;
- Text { text: "Arabic audio to editable text and SRT"; color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
- Text { text: "Local CPU engine used by OpenWhispr.1-60sec,50MB maximum. No cloud calls, account or paid credits. This is not the full OpenWhispr app. Review Egyptian Arabic, names and timing before use."; color: Theme.fg-muted; wrap: word-wrap; height: 68px; }
- Text { text: "Local audio/video source path"; color: Theme.fg; height: 20px; } Field { value <=> root.source; }
- Text { text: "Existing output folder"; color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
+ Text { text: I18n.t("transcript.intro"); color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
+ Text { text: I18n.t("transcript.engineNote"); color: Theme.fg-muted; wrap: word-wrap; height: 68px; }
+ Text { text: I18n.t("transcript.sourcePath"); color: Theme.fg; height: 20px; } Field { value <=> root.source; }
+ Text { text: I18n.t("transcript.outputFolder"); color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
  Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 100px; }
- Text { text: "Keeps original media copy, raw transcript, draft TXT/SRT, state and logs. No automatic timeline import or accuracy guarantee. Existing pinned engine and model required."; color: Theme.fg-muted; wrap: word-wrap; height: 55px; }
- Button { label: root.busy ? "Transcribing..." : "Create a new local transcript draft"; enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.transcribe(root.source,root.destination); } }
+ Text { text: I18n.t("transcript.keeps"); color: Theme.fg-muted; wrap: word-wrap; height: 55px; }
+ Button { label: root.busy ? I18n.t("transcript.working") : I18n.t("transcript.create"); enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.transcribe(root.source,root.destination); } }
  }
 }
