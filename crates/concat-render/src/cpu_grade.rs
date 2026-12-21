@@ -47,6 +47,11 @@ pub fn cpu_grade_supported(id: &str) -> bool {
 /// Whether this module can draw one pass of a chain: a point operation, or
 /// a package drawn in passes of its own that it draws the same way.
 pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
+    // The curves carry their own tables in the parameters and never sample
+    // the look-up texture, so the texture's presence says nothing about them.
+    if ArtcraftCurves::new(pass).is_some() {
+        return true;
+    }
     if pass.lut.is_some() {
         return false;
     }
@@ -69,6 +74,10 @@ pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
 pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass], time: f32) -> Frame {
     let mut out = picture.clone();
     for pass in passes {
+        if let Some(curves) = ArtcraftCurves::new(pass) {
+            out = curves.apply(&out, time);
+            continue;
+        }
         if pass.lut.is_some() {
             continue;
         }
@@ -634,6 +643,9 @@ pub fn cpu_probe(pass: &ShaderPass, colour: [f32; 4], side: u32) -> Option<[f32;
         // floats - and its fixtures read past what eight bits can carry.
         return Some(look.probe(colour));
     }
+    if let Some(curves) = ArtcraftCurves::new(pass) {
+        return Some(curves.probe(colour));
+    }
     let side = side.max(1);
     let mut frame = Frame::black(side, side);
     for pixel in frame.pixels_mut().chunks_exact_mut(4) {
@@ -1061,6 +1073,156 @@ impl ArtcraftLook {
     }
 
     /// The effect on a picture of one colour, in floats.
+    fn probe(&self, colour: [f32; 4]) -> [f32; 4] {
+        let drawn = self.point([colour[0], colour[1], colour[2]]);
+        [drawn[0], drawn[1], drawn[2], colour[3]]
+    }
+}
+
+/// `elmohamdy.artcraft-curves`, drawn natively: an RGB component tone curve
+/// and two periodic hue tables, all three arriving as 1024 samples in the
+/// pass's parameters, then the picture's hue and saturation moved through
+/// them and mixed back by the amount. SDR only, in the display encoding, and
+/// alpha is never touched.
+struct ArtcraftCurves {
+    tone: Vec<f32>,
+    hue_vs_hue: Vec<f32>,
+    hue_vs_sat: Vec<f32>,
+    amount: f32,
+}
+
+/// One table read the way the package's own shader reads it: 1024 samples
+/// spread over the unit interval and mixed between the two either side.
+fn artcraft_table(t: &[f32], x: f32) -> f32 {
+    let p = x.clamp(0.0, 1.0) * 1023.0;
+    let i = p as usize;
+    let j = (i + 1).min(1023);
+    let f = p - i as f32;
+    t[i] * (1.0 - f) + t[j] * f
+}
+
+/// Hue, saturation and lightness as the package reads them.
+fn artcraft_hsl(c: Rgb) -> Rgb {
+    let mx = c[0].max(c[1]).max(c[2]);
+    let mn = c[0].min(c[1]).min(c[2]);
+    let l = (mx + mn) * 0.5;
+    let d = mx - mn;
+    if d.abs() < 1e-7 {
+        return [0.0, 0.0, l];
+    }
+    let mut s = d / (mx + mn);
+    if l > 0.5 {
+        s = d / (2.0 - mx - mn);
+    }
+    let mut h = (c[0] - c[1]) / d + 4.0;
+    if mx == c[0] {
+        h = (c[1] - c[2]) / d;
+        if c[1] < c[2] {
+            h += 6.0;
+        }
+    } else if mx == c[1] {
+        h = (c[2] - c[0]) / d + 2.0;
+    }
+    [h / 6.0, s, l]
+}
+
+fn artcraft_hue_channel(p: f32, q: f32, t0: f32) -> f32 {
+    let t = t0 - t0.floor();
+    if t < 1.0 / 6.0 {
+        return p + (q - p) * 6.0 * t;
+    }
+    if t < 0.5 {
+        return q;
+    }
+    if t < 2.0 / 3.0 {
+        return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+    }
+    p
+}
+
+/// Back from hue, saturation and lightness to a colour.
+fn artcraft_rgb(h: Rgb) -> Rgb {
+    if h[1] <= 0.0 {
+        return [h[2], h[2], h[2]];
+    }
+    let mut q = h[2] + h[1] - h[2] * h[1];
+    if h[2] < 0.5 {
+        q = h[2] * (1.0 + h[1]);
+    }
+    let p = 2.0 * h[2] - q;
+    [
+        artcraft_hue_channel(p, q, h[0] + 1.0 / 3.0),
+        artcraft_hue_channel(p, q, h[0]),
+        artcraft_hue_channel(p, q, h[0] - 1.0 / 3.0),
+    ]
+}
+
+impl ArtcraftCurves {
+    fn new(pass: &ShaderPass) -> Option<Self> {
+        if pass.package != "elmohamdy.artcraft-curves" {
+            return None;
+        }
+        // Three tables of 1024 samples and the amount after them.
+        if pass.params.len() < (3 * 1024 + 1) * 4 {
+            return None;
+        }
+        let table = |at: usize| -> Vec<f32> { (0..1024).map(|i| scalar(pass, at + i)).collect() };
+        Some(Self {
+            tone: table(0),
+            hue_vs_hue: table(1024),
+            hue_vs_sat: table(2048),
+            amount: scalar(pass, 3072),
+        })
+    }
+
+    fn point(&self, c: Rgb) -> Rgb {
+        let k = (self.amount / 100.0).clamp(0.0, 1.0);
+        if k <= 0.0 {
+            return c;
+        }
+        let encoded: Rgb =
+            std::array::from_fn(|channel| artcraft_encode(c[channel].max(0.0)).clamp(0.0, 1.0));
+        let tone: Rgb =
+            std::array::from_fn(|channel| artcraft_table(&self.tone, encoded[channel]).clamp(0.0, 1.0));
+        let mut h = artcraft_hsl(tone);
+        let start = h[0];
+        let turned = h[0] + artcraft_table(&self.hue_vs_hue, start) - 0.5;
+        h[0] = turned - turned.floor();
+        h[1] = (h[1] * 2.0 * artcraft_table(&self.hue_vs_sat, start)).clamp(0.0, 1.0);
+        let looked = artcraft_rgb(h);
+        std::array::from_fn(|channel| {
+            artcraft_decode(encoded[channel] * (1.0 - k) + looked[channel] * k)
+        })
+    }
+
+    fn apply(&self, picture: &Frame, time: f32) -> Frame {
+        let width = picture.width() as usize;
+        let height = picture.height() as usize;
+        if width == 0 || height == 0 {
+            return picture.clone();
+        }
+        if (self.amount / 100.0).clamp(0.0, 1.0) <= 0.0 {
+            return picture.clone();
+        }
+        let source = Picture { pixels: picture.pixels(), width, height, time };
+        let mut out = picture.clone();
+        for y in 0..height {
+            for x in 0..width {
+                let uv = [
+                    (x as f32 + 0.5) / width as f32,
+                    (y as f32 + 0.5) / height as f32,
+                ];
+                let drawn = self.point(source.at(uv));
+                let at = (y * width + x) * 4;
+                let pixels = out.pixels_mut();
+                for channel in 0..3 {
+                    pixels[at + channel] = encode_channel(drawn[channel]);
+                }
+            }
+        }
+        out
+    }
+
     fn probe(&self, colour: [f32; 4]) -> [f32; 4] {
         let drawn = self.point([colour[0], colour[1], colour[2]]);
         [drawn[0], drawn[1], drawn[2], colour[3]]
@@ -4187,6 +4349,60 @@ mod key_tests {
                 want[channel]
             );
         }
+    }
+
+    /// The identity tone table and neutral hue tables, at full amount: the
+    /// picture comes back as it went in.
+    fn plain_curves(amount: f32) -> ArtcraftCurves {
+        ArtcraftCurves {
+            tone: (0..1024).map(|i| i as f32 / 1023.0).collect(),
+            hue_vs_hue: vec![0.5; 1024],
+            hue_vs_sat: vec![0.5; 1024],
+            amount,
+        }
+    }
+
+    /// Hue vs Hue held at zero turns red half a wheel round to cyan.
+    #[test]
+    fn artcraft_curves_rotate_red_to_cyan() {
+        let mut curves = plain_curves(100.0);
+        curves.hue_vs_hue = vec![0.0; 1024];
+        let got = curves.probe([1.0, 0.0, 0.0, 0.5]);
+        let want = [0.0, 1.0, 1.0, 0.5];
+        for channel in 0..4 {
+            assert!(
+                (got[channel] - want[channel]).abs() < 1e-5,
+                "channel {channel}: {} against {}",
+                got[channel],
+                want[channel]
+            );
+        }
+    }
+
+    /// Hue vs Saturation held at zero takes red to the encoded half grey.
+    #[test]
+    fn artcraft_curves_take_red_to_grey() {
+        let mut curves = plain_curves(100.0);
+        curves.hue_vs_sat = vec![0.0; 1024];
+        let got = curves.probe([1.0, 0.0, 0.0, 0.5]);
+        let want = 0.21404114048223255;
+        for channel in 0..3 {
+            assert!(
+                (got[channel] - want).abs() < 1e-5,
+                "channel {channel}: {} against {want}",
+                got[channel]
+            );
+        }
+    }
+
+    /// A tone table held at zero takes the picture to black and keeps alpha.
+    #[test]
+    fn artcraft_curves_tone_zero_goes_black() {
+        let mut curves = plain_curves(100.0);
+        curves.tone = vec![0.0; 1024];
+        let got = curves.probe([1.0, 0.0, 0.0, 0.5]);
+        assert!(got[0].abs() < 1e-6 && got[1].abs() < 1e-6 && got[2].abs() < 1e-6);
+        assert!((got[3] - 0.5).abs() < 1e-6, "alpha kept: {}", got[3]);
     }
 
     /// Skin keeps its whole alpha and its colour: nothing in it stands clear
