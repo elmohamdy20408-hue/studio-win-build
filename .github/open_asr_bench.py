@@ -1,16 +1,8 @@
-"""Measure an open CTranslate2 Whisper model on the app's own ArzEn fixture.
-
-Same audio, same reference transcript, same normalisation and word-edit
-distance as arabic_caption_bench.py, so the number sits beside the app's own
-models. CTranslate2 is what faster-whisper runs; a model measured here is a
-candidate, not yet a model the app can load - whisper.cpp wants ggml.
-
-Usage: python3 open_asr_bench.py <installed-dir> <work-dir> <model> [model...]
-"""
 import json
 import re
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -22,20 +14,49 @@ work = Path(location)
 out = Path('out')
 out.mkdir(exist_ok=True)
 
-# The fixture writes out/reference.json and <work>/speech.wav, the same files
-# the app's own benchmark scores against.
 if not Path('out', 'reference.json').exists():
     egyptian_fixture(installed, location)
 ref = json.loads(Path('out', 'reference.json').read_text(encoding='utf-8'))
 original = norm(ref['transcript'])
 audio = str(work / 'speech.wav')
 
+FILES = ['model.bin', 'config.json', 'tokenizer.json', 'vocabulary.json',
+         'preprocessor_config.json', 'tokenizer_config.json']
+
+
+def local_copy(spec):
+    """The model's files, fetched by URL into a folder of their own.
+
+    Not through huggingface_hub: the runner's copy of it is newer than
+    faster-whisper's download path and every load dies on a keyword it does
+    not know (`metadata_errors`). Six plain files and a directory path is a
+    download this script can do itself.
+    """
+    folder = work / ('model-' + re.sub(r'[^A-Za-z0-9]+', '-', spec))
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in FILES:
+        target = folder / name
+        if target.exists() and target.stat().st_size > 0:
+            continue
+        url = f'https://huggingface.co/{spec}/resolve/main/{name}'
+        try:
+            with urllib.request.urlopen(url, timeout=120) as stream:
+                target.write_bytes(stream.read())
+        except Exception:
+            # tokenizer.json is not in every repository; the vocabulary is.
+            if name == 'tokenizer.json':
+                continue
+            raise
+    return str(folder)
+
+
 from faster_whisper import WhisperModel  # noqa: E402
 
 for spec in models:
     started = time.time()
     try:
-        model = WhisperModel(spec, device='cpu', compute_type='int8')
+        source = local_copy(spec) if '/' in spec else spec
+        model = WhisperModel(source, device='cpu', compute_type='int8')
         segments, info = model.transcribe(audio, language='ar', beam_size=1,
                                           vad_filter=False, condition_on_previous_text=False)
         text = ' '.join(segment.text for segment in segments).strip()
