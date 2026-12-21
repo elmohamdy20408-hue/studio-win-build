@@ -159,6 +159,13 @@ jobs:
           # mid-sentence; ten seconds past the window leaves the first
           # screen as a person sees it once the toast has gone.
           Start-Sleep -Seconds 10
+          # The runner's own console can come to the front during that hold
+          # (its agent writes to it), so the app is raised a second time and
+          # given two seconds to settle before the grab. A photograph of the
+          # desktop with the app behind it is not a photograph of the app.
+          [S]::ShowWindow($prep.MainWindowHandle, 9) | Out-Null
+          [S]::SetForegroundWindow($prep.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           $g = [System.Drawing.Graphics]::FromImage($bmp)
