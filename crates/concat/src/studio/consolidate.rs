@@ -49,7 +49,7 @@ impl Studio {
         }
         consolidation_clips(self.timeline(), &self.selection)
             .err()
-            .map(|error| error.to_string())
+            .map(|error| tf("studio.mergeRefused", &[&error.to_string()]))
     }
 
     pub(super) fn merge_label(&self) -> String {

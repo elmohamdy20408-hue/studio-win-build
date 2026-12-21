@@ -242,7 +242,7 @@ impl SoundsPane {
                     }
                 }
                 if let Some(error) = failure {
-                    studio.notify(&error, true);
+                    studio.notify(&tf("sounds.couldNotSave", &[&error]), true);
                 } else if added == 1 {
                     studio.notify(&t("sounds.addedOne"), false);
                 } else if added > 1 {

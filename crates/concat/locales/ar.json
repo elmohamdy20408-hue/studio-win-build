@@ -1014,5 +1014,17 @@
   "automaticEdit.stepSilence": "جاري قطع الصمت…",
   "automaticEdit.stepColour": "جاري تطبيق اللون…",
   "automaticEdit.stepCaptions": "جاري كتابة الكابشن…",
-  "automaticEdit.stepExport": "جاري تصدير MP4…"
+  "automaticEdit.stepExport": "جاري تصدير MP4…",
+  "paperCut.lineFormat": "السطر {0}: اكتبه كذا: معرّف المادة | البداية بالثواني | النهاية بالثواني [| السبب اختياري]",
+  "paperCut.inPoint": "السطر {0}: بداية غير صحيحة",
+  "paperCut.outPoint": "السطر {0}: نهاية غير صحيحة",
+  "paperCut.notFinite": "السطر {0}: النقط لازم تكون أرقام عادية",
+  "paperCut.tooMany": "الحد الأقصى ٢٠٠ مقطع من المصدر",
+  "paperCut.none": "ضيف مقطع واحد على الأقل من المصدر",
+  "paperCut.sourceGone": "مقطع من المصدر اللي في الخطة مش موجود في الوسائط",
+  "paperCut.unreadable": "مش قادر أقرا مقطع من المصدر. ماتعملش قطع",
+  "paperCut.noDuration": "مش قادر أتأكد من طول الصورة في مقطع من المصدر. ماتعملش قطع",
+  "paperCut.outBeyond": "{0}: النهاية بعد طول الصورة الحقيقي ({1} ثا). ماتعملش قطع",
+  "sounds.couldNotSave": "تعذّر حفظ الصوت: {0}",
+  "studio.mergeRefused": "تعذّر الدمج: {0}"
 }

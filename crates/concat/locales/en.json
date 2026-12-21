@@ -1014,5 +1014,17 @@
   "automaticEdit.stepSilence": "Cutting the silence…",
   "automaticEdit.stepColour": "Applying the colour…",
   "automaticEdit.stepCaptions": "Writing the captions…",
-  "automaticEdit.stepExport": "Exporting the MP4…"
+  "automaticEdit.stepExport": "Exporting the MP4…",
+  "paperCut.lineFormat": "Line {0}: use media-id | in seconds | out seconds [| optional reason]",
+  "paperCut.inPoint": "Line {0}: invalid in-point",
+  "paperCut.outPoint": "Line {0}: invalid out-point",
+  "paperCut.notFinite": "Line {0}: points must be finite",
+  "paperCut.tooMany": "Use at most 200 source ranges",
+  "paperCut.none": "Add at least one deliberate source range",
+  "paperCut.sourceGone": "A planned source is no longer in Media",
+  "paperCut.unreadable": "Could not read a planned source. No cut was created",
+  "paperCut.noDuration": "Could not verify a planned source's picture duration. No cut was created",
+  "paperCut.outBeyond": "{0}: out-point exceeds the actual picture duration ({1} s). No cut was created.",
+  "sounds.couldNotSave": "Could not save the sound: {0}",
+  "studio.mergeRefused": "Could not merge: {0}"
 }

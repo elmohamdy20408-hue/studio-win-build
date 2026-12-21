@@ -10,19 +10,16 @@ pub fn parse(text: &str) -> Result<Vec<PaperCutShot>, String> {
         }
         let fields: Vec<_> = line.splitn(4, '|').map(str::trim).collect();
         if fields.len() < 3 || fields[0].is_empty() {
-            return Err(format!(
-                "Line {}: use media-id | in seconds | out seconds [| optional reason]",
-                i + 1
-            ));
+            return Err(crate::i18n::tf("paperCut.lineFormat", &[&(i + 1)]));
         }
         let source_in: f64 = fields[1]
             .parse()
-            .map_err(|_| format!("Line {}: invalid in-point", i + 1))?;
+            .map_err(|_| crate::i18n::tf("paperCut.inPoint", &[&(i + 1)]))?;
         let source_out: f64 = fields[2]
             .parse()
-            .map_err(|_| format!("Line {}: invalid out-point", i + 1))?;
+            .map_err(|_| crate::i18n::tf("paperCut.outPoint", &[&(i + 1)]))?;
         if !source_in.is_finite() || !source_out.is_finite() {
-            return Err(format!("Line {}: points must be finite", i + 1));
+            return Err(crate::i18n::tf("paperCut.notFinite", &[&(i + 1)]));
         }
         let rationale = fields.get(3).copied().unwrap_or("");
         shots.push(PaperCutShot {
@@ -32,11 +29,11 @@ pub fn parse(text: &str) -> Result<Vec<PaperCutShot>, String> {
             rationale: rationale.into(),
         });
         if shots.len() > 200 {
-            return Err("Use at most 200 source ranges".into());
+            return Err(crate::i18n::t("paperCut.tooMany"));
         }
     }
     if shots.is_empty() {
-        return Err("Add at least one deliberate source range".into());
+        return Err(crate::i18n::t("paperCut.none"));
     }
     Ok(shots)
 }
@@ -51,26 +48,24 @@ pub fn verify_sources(
     for shot in shots {
         let media = project
             .media_by_id(&shot.media_id)
-            .ok_or("A planned source is no longer in Media")?;
+            .ok_or_else(|| crate::i18n::t("paperCut.sourceGone"))?;
         let duration = if let Some(duration) = bounds.get(&shot.media_id) {
             *duration
         } else {
             let summary = concat_host::media::probe(&media.path)
-                .map_err(|_| "Could not read a planned source. No cut was created")?;
+                .map_err(|_| crate::i18n::t("paperCut.unreadable"))?;
             let duration = summary
                 .video
                 .and_then(|v| v.duration)
                 .filter(|d| d.is_finite() && *d > 0.0)
-                .ok_or(
-                    "Could not verify a planned source's picture duration. No cut was created",
-                )?;
+                .ok_or_else(|| crate::i18n::t("paperCut.noDuration"))?;
             bounds.insert(shot.media_id.clone(), duration);
             duration
         };
         if !shot.source_out.is_finite() || shot.source_out > duration {
-            return Err(format!(
-                "{}: out-point exceeds the actual picture duration ({duration:.3} s). No cut was created.",
-                shot.media_id
+            return Err(crate::i18n::tf(
+                "paperCut.outBeyond",
+                &[&shot.media_id, &format!("{duration:.3}")],
             ));
         }
     }
