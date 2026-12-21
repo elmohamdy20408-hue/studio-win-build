@@ -85,13 +85,19 @@ pub fn apply_ui_scale(window: &slint::Window) {
     let percent = UI_SCALE.load(std::sync::atomic::Ordering::Relaxed);
     let chosen = if percent == 0 {
         // Nobody has chosen a scale, so the display decides. A screen under
-        // a thousand rows - 1024x768, 1366x768 - gets a quarter larger than
-        // its own scale, because the interface's 12px body is drawn for a
-        // laptop panel and on those screens it is unreadable at 100%. A
-        // 1080-row screen and up is left alone, and a scale picked in
-        // Settings always wins over this.
+        // a thousand rows - 1024x768, 1366x768 - gets 15% more than its own
+        // scale, because the interface's 12px body is drawn for a laptop
+        // panel and on those screens it is unreadable at 100%. A 1080-row
+        // screen and up is left alone, and a scale picked in Settings always
+        // wins over this.
+        //
+        // 15 and not 25: at 125% a 1024-wide window is 819 logical pixels,
+        // under the 860 the workspace needs to keep four panes, so it opened
+        // in the compact dock with no library and no inspector - a window
+        // that had lost two of its three panels to a font size. 15% is 890,
+        // over the line, and the body still draws at 13.8px.
         if screen_height.is_some_and(|height| height < 1000) {
-            1.25
+            1.15
         } else {
             1.0
         }
