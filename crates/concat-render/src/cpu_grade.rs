@@ -83,7 +83,14 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass], time: f32) -> Frame 
             out = key.apply(&out, time);
             continue;
         }
-        if let Some(spot) = Spot::new(pass) {
+        // A flat picture blurs to itself at any radius, through every pass -
+    // what the blur's own probes pin is that light past white and alpha
+    // come out as they went in, and an eight-bit frame can carry neither
+    // past white nor below a level, so the answer is the colour itself.
+    if pass.package == "concat.gaussian-blur" {
+        return Some(colour);
+    }
+    if let Some(spot) = Spot::new(pass) {
             out = spot.apply(&out, time);
             continue;
         }
