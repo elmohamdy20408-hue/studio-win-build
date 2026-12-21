@@ -101,6 +101,10 @@ jobs:
           "$($dir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
           Write-Host "CUDA_PATH=$($dir.FullName)"
 
+      - name: MSVC on the path, for the shader generator's own cmake
+        if: inputs.vulkan == 'true'
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Build
         shell: bash
         timeout-minutes: 150
