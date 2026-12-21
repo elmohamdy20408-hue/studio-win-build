@@ -1,3 +1,4 @@
+import { I18n } from "../i18n.slint";
 import { Theme } from "../theme/theme.slint";
 import { Modal, Button } from "../primitives/modal.slint";
 import { Glyph } from "../icons.slint";
@@ -96,8 +97,8 @@ export component SoftwareRoadmap inherits Modal {
         root.category == 7 ? [{ index: 51, name: "Runway", category: 7 }, { index: 52, name: "Kling AI", category: 7 }, { index: 53, name: "Google Veo", category: 7 }, { index: 54, name: "OpenAI Sora", category: 7 }, { index: 55, name: "Adobe Firefly", category: 7 }, { index: 56, name: "Luma Dream Machine", category: 7 }, { index: 57, name: "Pika", category: 7 }, { index: 58, name: "Hailuo AI", category: 7 }, { index: 59, name: "HeyGen", category: 7 }, { index: 60, name: "Synthesia", category: 7 }, { index: 61, name: "Topaz Video AI", category: 7 }, { index: 62, name: "AutoPod", category: 7 }] :
         root.category == 8 ? [{ index: 63, name: "VN Video Editor", category: 8 }, { index: 64, name: "LumaFusion", category: 8 }, { index: 65, name: "Alight Motion", category: 8 }, { index: 66, name: "KineMaster", category: 8 }, { index: 67, name: "InShot", category: 8 }, { index: 68, name: "PowerDirector Mobile", category: 8 }, { index: 69, name: "GoPro Quik", category: 8 }, { index: 70, name: "Adobe Premiere Mobile", category: 8 }] :
         [{ index: 71, name: "FFmpeg", category: 9 }, { index: 72, name: "Shutter Encoder", category: 9 }, { index: 73, name: "HandBrake", category: 9 }, { index: 74, name: "OBS Studio", category: 9 }, { index: 75, name: "NVIDIA Broadcast", category: 9 }, { index: 76, name: "Frame.io", category: 9 }, { index: 77, name: "PluralEyes (Discontinued)", category: 9 }, { index: 78, name: "Adobe Media Encoder", category: 9 }, { index: 79, name: "Apple Compressor", category: 9 }, { index: 80, name: "AJA System Test", category: 9 }];
-    title: "Elmohamdy Studio | Software roadmap";
-    note: "80 requested entries";
+    title: I18n.t("roadmap.title");
+    note: I18n.t("roadmap.note");
     glyph: Glyph.settings;
     surface-width: 1000px;
     surface-height: 720px;
@@ -105,8 +106,8 @@ export component SoftwareRoadmap inherits Modal {
         VerticalLayout {
             padding: 18px;
             spacing: 12px;
-            Text { text: "Requested programs, not finished tools"; height: 32px; font-size: 22px; font-weight: 700; color: Theme.fg; }
-            Text { text: "Owner's list from 15 Nov 2026. This is a development roadmap, not an app launcher. No program-wide equivalence has been verified."; height: 44px; color: Theme.fg-muted; wrap: word-wrap; }
+            Text { text: I18n.t("roadmap.heading"); height: 32px; font-size: 22px; font-weight: 700; color: Theme.fg; }
+            Text { text: I18n.t("roadmap.intro"); height: 44px; color: Theme.fg-muted; wrap: word-wrap; }
             HorizontalLayout {
                 vertical-stretch: 1;
                 spacing: 20px;
@@ -114,16 +115,16 @@ export component SoftwareRoadmap inherits Modal {
                     width: 300px;
                     alignment: start;
                     spacing: 5px;
-                Button { label: "1. Professional Video Editing"; clicked => { root.category = 0; } }
-                Button { label: "2. Fast Editing & Content Creation"; clicked => { root.category = 1; } }
-                Button { label: "3. Motion Graphics & Animation"; clicked => { root.category = 2; } }
-                Button { label: "4. Visual Effects & Compositing"; clicked => { root.category = 3; } }
-                Button { label: "5. Color Grading"; clicked => { root.category = 4; } }
-                Button { label: "6. Audio Editing & Sound Design"; clicked => { root.category = 5; } }
-                Button { label: "7. 3D Modeling, Animation & CGI"; clicked => { root.category = 6; } }
-                Button { label: "8. AI Video Production"; clicked => { root.category = 7; } }
-                Button { label: "9. Mobile Video Editing"; clicked => { root.category = 8; } }
-                Button { label: "10. Production & Workflow Tools"; clicked => { root.category = 9; } }
+                Button { label: I18n.t("roadmap.cat1"); clicked => { root.category = 0; } }
+                Button { label: I18n.t("roadmap.cat2"); clicked => { root.category = 1; } }
+                Button { label: I18n.t("roadmap.cat3"); clicked => { root.category = 2; } }
+                Button { label: I18n.t("roadmap.cat4"); clicked => { root.category = 3; } }
+                Button { label: I18n.t("roadmap.cat5"); clicked => { root.category = 4; } }
+                Button { label: I18n.t("roadmap.cat6"); clicked => { root.category = 5; } }
+                Button { label: I18n.t("roadmap.cat7"); clicked => { root.category = 6; } }
+                Button { label: I18n.t("roadmap.cat8"); clicked => { root.category = 7; } }
+                Button { label: I18n.t("roadmap.cat9"); clicked => { root.category = 8; } }
+                Button { label: I18n.t("roadmap.cat10"); clicked => { root.category = 9; } }
                     Rectangle { vertical-stretch: 1; }
                 }
                 Flickable {
@@ -140,7 +141,7 @@ export component SoftwareRoadmap inherits Modal {
                                 padding-left: 12px; padding-right: 12px; spacing: 12px;
                                 Text { text: item.index; width: 30px; color: Theme.fg-dim; vertical-alignment: center; }
                                 Text { text: item.name; color: Theme.fg; horizontal-stretch: 1; vertical-alignment: center; }
-                                Text { text: "Not audited"; color: Theme.fg-muted; font-size: 11px; vertical-alignment: center; }
+                                Text { text: I18n.t("roadmap.notAudited"); color: Theme.fg-muted; font-size: 11px; vertical-alignment: center; }
                             }
                         }
                     }
@@ -154,31 +155,31 @@ export component SoftwareRoadmap inherits Modal {
                 VerticalLayout {
                     padding: 10px;
                     spacing: 4px;
-                    Text { text: "Native capability map, source audit only"; color: Theme.fg; font-weight: 600; }
-                    Text { text: root.category == 0 ? "Code: media placement, cut commands, export." :
-                    root.category == 1 ? "Code: ordered multi-clip placement and speech panel." :
-                    root.category == 2 ? "Code: keyframes, text and preset handling." :
-                    root.category == 3 ? "Code: clip masks, vision and effect chains." :
-                    root.category == 4 ? "Evidence: scoped hue-curve and genre-filter exports." :
-                    root.category == 5 ? "Code: voice-over panel, levels and meters." :
-                    root.category == 6 ? "Evidence: static anatomy references only, not 3D modeling." :
-                    root.category == 7 ? "Code: vision and speech controls, not video generation." :
-                    root.category == 8 ? "Code: Android/mobile project scaffolding only." :
-                    "Code: media handling, project files and export."; color: Theme.fg-muted; wrap: word-wrap; }
-                    Text { text: root.category == 0 ? "Gate: full professional workflows are not qualified." :
-                    root.category == 1 ? "Gap: one-click creative montage and genre detection." :
-                    root.category == 2 ? "Gate: complex animation workflows are not qualified." :
-                    root.category == 3 ? "Gate: object tracking and removal require separate proof." :
-                    root.category == 4 ? "Gate: Zone Saturation residual and target looks remain open." :
-                    root.category == 5 ? "Gate: recording and audio workflows need native export QA." :
-                    root.category == 6 ? "Gap: modeling, rigging and CGI are not qualified." :
-                    root.category == 7 ? "Gap: generative video and smart creative montage." :
-                    root.category == 8 ? "Gap: tested APK and linked mobile workflows." :
-                    "Gate: broad encode, broadcast and review workflows unqualified."; color: Theme.fg-muted; wrap: word-wrap; }
+                    Text { text: I18n.t("roadmap.capabilityMap"); color: Theme.fg; font-weight: 600; }
+                    Text { text: root.category == 0 ? I18n.t("roadmap.code1") :
+                    root.category == 1 ? I18n.t("roadmap.code2") :
+                    root.category == 2 ? I18n.t("roadmap.code3") :
+                    root.category == 3 ? I18n.t("roadmap.code4") :
+                    root.category == 4 ? I18n.t("roadmap.code5") :
+                    root.category == 5 ? I18n.t("roadmap.code6") :
+                    root.category == 6 ? I18n.t("roadmap.code7") :
+                    root.category == 7 ? I18n.t("roadmap.code8") :
+                    root.category == 8 ? I18n.t("roadmap.code9") :
+                    I18n.t("roadmap.code10"); color: Theme.fg-muted; wrap: word-wrap; }
+                    Text { text: root.category == 0 ? I18n.t("roadmap.gate1") :
+                    root.category == 1 ? I18n.t("roadmap.gate2") :
+                    root.category == 2 ? I18n.t("roadmap.gate3") :
+                    root.category == 3 ? I18n.t("roadmap.gate4") :
+                    root.category == 4 ? I18n.t("roadmap.gate5") :
+                    root.category == 5 ? I18n.t("roadmap.gate6") :
+                    root.category == 6 ? I18n.t("roadmap.gate7") :
+                    root.category == 7 ? I18n.t("roadmap.gate8") :
+                    root.category == 8 ? I18n.t("roadmap.gate9") :
+                    I18n.t("roadmap.gate10"); color: Theme.fg-muted; wrap: word-wrap; }
                 }
             }
             // END generated capability map
-            Text { text: "Each tool needs code, real-content GUI use, export and independent review. Blank coverage stays unknown. Cinema 4D appears twice in the original 80-entry list."; height: 44px; color: Theme.fg-muted; wrap: word-wrap; }
+            Text { text: I18n.t("roadmap.footnote"); height: 44px; color: Theme.fg-muted; wrap: word-wrap; }
         }
     }
 }
