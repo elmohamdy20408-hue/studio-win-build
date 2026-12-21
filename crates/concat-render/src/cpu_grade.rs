@@ -3374,3 +3374,99 @@ fn look(id: &str, rgb: Rgb, uv: [f32; 2], params: &[f32]) -> Option<Rgb> {
     };
     Some(out)
 }
+
+#[cfg(test)]
+mod key_tests {
+    use super::*;
+
+    /// A frame of one colour, in light, as a probe's picture is.
+    fn flat(colour: [f32; 4], side: u32) -> Frame {
+        let mut frame = Frame::black(side, side);
+        for pixel in frame.pixels_mut().chunks_exact_mut(4) {
+            for channel in 0..4 {
+                pixel[channel] = encode_channel(colour[channel]);
+            }
+        }
+        frame
+    }
+
+    /// The middle pixel, back in light.
+    fn middle(frame: &Frame) -> [f32; 4] {
+        let width = frame.width() as usize;
+        let at = ((frame.height() as usize / 2) * width + width / 2) * 4;
+        std::array::from_fn(|channel| linear(frame.pixels()[at + channel]))
+    }
+
+    fn key() -> Key {
+        Key {
+            picked: None,
+            strength: 100.0,
+            shadows: 50.0,
+            balance: 50.0,
+            clip_black: 10.0,
+            clip_white: 85.0,
+            grow: 0.0,
+            feather: 0.0,
+            spill: 100.0,
+            restore: 100.0,
+            view: 0,
+        }
+    }
+
+    /// The package's own first probe: an even green screen, found by itself,
+    /// is taken out and comes back as the grey its light makes, with no alpha
+    /// at all. The numbers are fixtures.toml's, to a level of eight bits.
+    #[test]
+    fn an_even_green_screen_is_found_and_taken_out() {
+        let green = [0.0, 0.416332, 0.0362356, 1.0];
+        let out = key().apply(&flat(green, 16), 0.0);
+        let got = middle(&out);
+        let want = [0.271845, 0.308081, 0.308081, 0.0];
+        for channel in 0..3 {
+            assert!(
+                (got[channel] - want[channel]).abs() < 0.006,
+                "channel {channel}: {} against {}",
+                got[channel],
+                want[channel]
+            );
+        }
+        assert!(got[3] < 0.01, "nothing of the screen stays: alpha {}", got[3]);
+    }
+
+    /// And a blue one, whose light is a fourteenth of a green screen's: the
+    /// weight the screen channel's luma carries.
+    #[test]
+    fn an_even_blue_screen_is_found_and_taken_out() {
+        let blue = [0.0, 0.0464862, 0.475033, 1.0];
+        let out = key().apply(&flat(blue, 16), 0.0);
+        let got = middle(&out);
+        let want = [0.030941, 0.077427, 0.077427, 0.0];
+        for channel in 0..3 {
+            assert!(
+                (got[channel] - want[channel]).abs() < 0.006,
+                "channel {channel}: {} against {}",
+                got[channel],
+                want[channel]
+            );
+        }
+        assert!(got[3] < 0.01, "nothing of the screen stays: alpha {}", got[3]);
+    }
+
+    /// Skin keeps its whole alpha and its colour: nothing in it stands clear
+    /// of its own other channels, so there is nothing of the screen in it.
+    #[test]
+    fn skin_keeps_its_whole_alpha() {
+        let skin = [0.6, 0.35, 0.25, 1.0];
+        let out = key().apply(&flat(skin, 16), 0.0);
+        let got = middle(&out);
+        assert!(got[3] > 0.99, "skin stays whole: alpha {}", got[3]);
+        for channel in 0..3 {
+            assert!(
+                (got[channel] - skin[channel]).abs() < 0.01,
+                "channel {channel}: {} against {}",
+                got[channel],
+                skin[channel]
+            );
+        }
+    }
+}
