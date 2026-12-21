@@ -80,6 +80,12 @@ pub enum Request {
         /// sixty. Ignored when `video` is given.
         #[serde(default)]
         media: Option<String>,
+        /// The interface language the project is being made in, as a tag
+        /// such as "ar" or "en". The first timeline is named in it and that
+        /// name is written into the document, so a project made in Arabic
+        /// does not open on an English "Timeline 1". English when absent.
+        #[serde(default)]
+        language: Option<String>,
     },
     /// Opens a project folder. Opening one already open returns its state
     /// as it stands, edits and all.

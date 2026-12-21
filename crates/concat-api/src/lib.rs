@@ -443,13 +443,14 @@ impl Api {
                 name,
                 video,
                 media,
+                language,
             } => {
                 let video = match (video, media) {
                     (Some(video), _) => video,
                     (None, Some(media)) => Self::settings_of(&media)?,
                     (None, None) => VideoSettings::default(),
                 };
-                view(self.create(&location, &name, video)?)
+                view(self.create(&location, &name, video, language.as_deref().unwrap_or(""))?)
             }
             Request::ProjectOpen { path } => view(self.open(&path)?),
             Request::ProjectClose { path, save } => {
@@ -984,6 +985,7 @@ impl Api {
         location: &str,
         name: &str,
         video: VideoSettings,
+        language: &str,
     ) -> Result<EditorView, ApiError> {
         self.writable(location)?;
         let info = projects::create(
@@ -994,7 +996,7 @@ impl Api {
             video.rate_num,
             video.rate_den,
             video.canvas,
-            ""
+            language
         )
         .map_err(ApiError::failed)?;
         self.adopt(info)
@@ -1754,6 +1756,8 @@ mod tests {
             name: name.to_owned(),
             video: None,
             media: None,
+        
+            language: None,
         }));
         scratch.path().join(name).to_string_lossy().into_owned()
     }
@@ -1834,7 +1838,9 @@ mod tests {
                 rate_num: 60,
                 rate_den: 1,
                 color_space: Default::default(),
-            }),
+            
+            language: None,
+        }),
             media: None,
         })));
         assert_eq!(created.settings.width, 1080);
@@ -2020,6 +2026,8 @@ mod tests {
             name: "Twice".to_owned(),
             video: None,
             media: None,
+        
+            language: None,
         };
         ok(api.dispatch(create()));
         let again = err(api.dispatch(create()));
@@ -2235,6 +2243,8 @@ mod tests {
             name: "Out".to_owned(),
             video: None,
             media: None,
+        
+            language: None,
         }));
         assert_eq!(refused.code, ErrorCode::Refused);
         assert!(!scratch.path().join("elsewhere").exists(), "nothing made");
@@ -2244,6 +2254,8 @@ mod tests {
             name: "In".to_owned(),
             video: None,
             media: None,
+        
+            language: None,
         }));
         let path = format!("{inside}/In");
         for output in [

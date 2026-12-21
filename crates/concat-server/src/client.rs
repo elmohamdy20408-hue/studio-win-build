@@ -153,6 +153,7 @@ mod tests {
                 name: "Remote".to_owned(),
                 video: None,
                 media: None,
+                language: None,
             })
             .expect("creates");
         assert!(created["project"].is_object(), "{created}");
