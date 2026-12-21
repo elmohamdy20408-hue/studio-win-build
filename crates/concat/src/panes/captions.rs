@@ -517,6 +517,7 @@ impl CaptionsPane {
             language: (!concat_speech::transcribe::english_only(&model))
                 .then(|| self.language.clone())
                 .flatten(),
+            initial_prompt: None,
         };
         let dirs = studio.host.dirs.clone();
         let transcriber = Arc::clone(&studio.host.transcriber);

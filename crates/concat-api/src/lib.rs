@@ -690,6 +690,15 @@ impl Api {
             .map(str::to_owned)
             .or_else(|| (!concat_speech::transcribe::english_only(&model)).then(|| "auto".to_owned()));
 
+        // What the model is told to expect. Whisper treats this as the text
+        // before the window, so naming the dialect and its everyday words
+        // steers it away from the written Arabic it was mostly trained on.
+        const EGYPTIAN_PROMPT: &str = "الكلام بالعامية المصرية. إيه، ازاي، عايز، مش، كده، دلوقتي، برضه، خلاص، يعني، عشان، بتاع، حاجة، مفيش، تمام، خالص، أوي.";
+        let initial_prompt = heard_language
+            .as_deref()
+            .filter(|code| code.to_ascii_lowercase().starts_with("ar"))
+            .map(|_| EGYPTIAN_PROMPT.to_owned());
+
         // One pass over the take. Whisper is loaded once and reads it the
         // way it reads: a second call costs minutes of setup for every half
         // minute of sound, which on a ten-minute lecture is most of an hour.
@@ -704,6 +713,7 @@ impl Api {
                 window: span,
                 model_id: model.clone(),
                 language: heard_language.clone(),
+                initial_prompt: initial_prompt.clone(),
             };
             let heard_here = transcriber
                 .transcribe(&dirs, &request, |_stage| {})

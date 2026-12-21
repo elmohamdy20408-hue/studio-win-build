@@ -623,6 +623,13 @@ pub struct TranscribeRequest {
     /// English-only model hears English whatever this says.
     #[serde(default)]
     pub language: Option<String>,
+    /// Words to put in the model's mouth before it hears anything: the
+    /// dialect and the vocabulary it should expect. Whisper uses the prompt
+    /// as the text that came before this window, so a take in Egyptian
+    /// Arabic goes in with Egyptian Arabic in front of it and stops being
+    /// pulled towards the written language it was trained on.
+    #[serde(default)]
+    pub initial_prompt: Option<String>,
 }
 
 struct LoadedModel {
@@ -995,6 +1002,11 @@ impl Transcriber {
         params.set_print_realtime(false);
         params.set_print_timestamps(false);
         params.set_suppress_blank(true);
+        if let Some(prompt) = request.initial_prompt.as_deref() {
+            if !prompt.trim().is_empty() {
+                params.set_initial_prompt(prompt);
+            }
+        }
         // Non-speech tokens are left to whisper: "[Music]", "(tepuk
         // tangan)" and "♪" are how it says what it hears is not words,
         // and `keep_segment` drops those lines. Suppressed
@@ -1346,6 +1358,7 @@ mod tests {
                     window,
                     model_id,
                     language: std::env::var("CONCAT_CAPTION_LANGUAGE").ok(),
+                    initial_prompt: None,
                 },
                 |_| {},
             )
@@ -1384,6 +1397,7 @@ mod tests {
                         window: 3600.0,
                         model_id: model_id.clone(),
                         language: std::env::var("CONCAT_CAPTION_LANGUAGE").ok(),
+                        initial_prompt: None,
                     },
                     |_| {},
                 )
@@ -1737,6 +1751,7 @@ mod accuracy {
                         window: 3600.0,
                         model_id: model.to_owned(),
                         language,
+                        initial_prompt: None,
                     };
                     // The model's load is timed apart from the work: it is
                     // paid once per session, not per run.
@@ -1828,6 +1843,7 @@ mod real_audio {
             window: 30.0,
             model_id: "tiny.en".to_owned(),
             language: None,
+            initial_prompt: None,
         };
         let segments = transcriber
             .transcribe(&dirs, &request, |stage| eprintln!("{stage:?}"))
