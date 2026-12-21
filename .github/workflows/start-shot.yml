@@ -7,6 +7,18 @@ on:
       installer_run_id:
         description: Run holding the tested-windows-setup to install
         required: true
+      width:
+        description: Display width to try before the shot (empty keeps the runner's)
+        required: false
+        default: ""
+      height:
+        description: Display height to try before the shot
+        required: false
+        default: ""
+      label:
+        description: Name for the shot file, without .png
+        required: false
+        default: "start"
 permissions:
   actions: read
   contents: read
@@ -27,9 +39,28 @@ jobs:
           path: setup
       - name: Install, open, and photograph the launch screen
         shell: pwsh
+        env:
+          SHOT_W: ${{ inputs.width }}
+          SHOT_H: ${{ inputs.height }}
+          SHOT_LABEL: ${{ inputs.label }}
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force out | Out-Null
+          # A larger screen than the runner's own, when one is asked for, so
+          # the launch screen can be looked at where a person's laptop is. The
+          # runner's own display is the fallback, and what it actually is gets
+          # written down either way.
+          if ($env:SHOT_W -and $env:SHOT_H) {
+            try {
+              Set-DisplayResolution -Width ([int]$env:SHOT_W) -Height ([int]$env:SHOT_H) -ErrorAction Stop
+            } catch {
+              "could not set $($env:SHOT_W)x$($env:SHOT_H): $_" | Tee-Object -FilePath out\display.txt
+            }
+            Start-Sleep -Seconds 5
+          }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          "screen: $($screen.Width)x$($screen.Height)" | Tee-Object -FilePath out\display.txt -Append
           $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
           $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
           if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
@@ -37,12 +68,12 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
           $app = Start-Process -FilePath "$installed\concat.exe" -ArgumentList '--software' -PassThru
           Start-Sleep -Seconds 14
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = $screen
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$PWD\out\start.png")
+          $name = if ($env:SHOT_LABEL) { $env:SHOT_LABEL } else { "start" }
+          $bmp.Save("$PWD\out\$name.png")
           $g.Dispose(); $bmp.Dispose()
           # Which language the interface came up in, and whether the window
           # is even on screen.
