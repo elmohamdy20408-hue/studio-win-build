@@ -365,7 +365,6 @@ impl DocumentSettings {
             canvas: self.canvas,
         }
     }
-    ..Default::default()
 }
 
 /// Builds the full `concat.json` document.
