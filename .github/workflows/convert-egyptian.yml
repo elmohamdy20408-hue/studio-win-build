@@ -40,6 +40,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p converter/whisper/assets
+          curl -sSLf -o converter/whisper/assets/mel_filters.npz https://github.com/openai/whisper/raw/main/whisper/assets/mel_filters.npz
           python3 converter/models/convert-h5-to-ggml.py 2>&1 | head -4 || true
           python3 converter/models/convert-h5-to-ggml.py hf converter out 2>&1 | tail -40
           ls -l out
