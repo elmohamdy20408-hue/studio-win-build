@@ -524,7 +524,7 @@ impl StartPane {
             return;
         }
         if let Err(error) = projects::open(&path).and_then(|info| studio.open_project(info)) {
-            studio.notify(&error, true);
+            studio.notify(&tf("project.openFailed", &[&error]), true);
         }
     }
 

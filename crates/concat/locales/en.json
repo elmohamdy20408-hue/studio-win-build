@@ -1006,5 +1006,13 @@
   "menus.failed": "That command did not work: {0}",
   "anatomy.importFailed": "The anatomy import failed: {0}",
   "studio.cacheCleared": "Cleared {0} cache files",
-  "studio.cacheClearFailed": "The cache clear failed: {0}"
+  "studio.cacheClearFailed": "The cache clear failed: {0}",
+  "relink.done": "Relinked {0} of {1} files",
+  "colour.pickFailed": "Could not read that colour from the picture: {0}",
+  "media.importFailed": "Could not import that file: {0}",
+  "automaticEdit.stepImport": "Importing the video…",
+  "automaticEdit.stepSilence": "Cutting the silence…",
+  "automaticEdit.stepColour": "Applying the colour…",
+  "automaticEdit.stepCaptions": "Writing the captions…",
+  "automaticEdit.stepExport": "Exporting the MP4…"
 }

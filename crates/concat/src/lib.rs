@@ -2402,13 +2402,13 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                         api.share_exporter(exporter.clone());
                         api.pipeline(spec, |step| {
                             let note = match step {
-                                "import" => "جاري استيراد الفيديو…",
-                                "silenceCut" => "جاري قطع الصمت…",
-                                "colour" => "جاري تطبيق اللون…",
-                                "captions" => "جاري كتابة الكابشن…",
-                                _ => "جاري تصدير MP4…",
+                                "import" => t("automaticEdit.stepImport"),
+                                "silenceCut" => t("automaticEdit.stepSilence"),
+                                "colour" => t("automaticEdit.stepColour"),
+                                "captions" => t("automaticEdit.stepCaptions"),
+                                _ => t("automaticEdit.stepExport"),
                             };
-                            host::on_ui(move |studio, _, _| studio.notify(note, false));
+                            host::on_ui(move |studio, _, _| studio.notify(&note, false));
                         })
                     };
                     let mut spec = spec;

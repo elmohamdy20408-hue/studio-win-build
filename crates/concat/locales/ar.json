@@ -1006,5 +1006,13 @@
   "menus.failed": "ما نجحش الأمر: {0}",
   "anatomy.importFailed": "ما نجحش استيراد التشريح: {0}",
   "studio.cacheCleared": "اتمسح {0} ملف من الكاش",
-  "studio.cacheClearFailed": "ما نجحش مسح الكاش: {0}"
+  "studio.cacheClearFailed": "ما نجحش مسح الكاش: {0}",
+  "relink.done": "اتربط {0} من {1} ملف",
+  "colour.pickFailed": "ما قدرناش نقرا اللون من الصورة: {0}",
+  "media.importFailed": "ما قدرناش نستورد الملف: {0}",
+  "automaticEdit.stepImport": "جاري استيراد الفيديو…",
+  "automaticEdit.stepSilence": "جاري قطع الصمت…",
+  "automaticEdit.stepColour": "جاري تطبيق اللون…",
+  "automaticEdit.stepCaptions": "جاري كتابة الكابشن…",
+  "automaticEdit.stepExport": "جاري تصدير MP4…"
 }

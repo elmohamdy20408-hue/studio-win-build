@@ -467,7 +467,7 @@ impl Studio {
             let bytes = match jpeg(&frame, 4) {
                 Ok(bytes) => bytes,
                 Err(error) => {
-                    self.notify(&format!("{error}"), true);
+                    self.notify(&tf("menus.failed", &[&error]), true);
                     return;
                 }
             };

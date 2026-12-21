@@ -177,9 +177,9 @@ impl RelinkPane {
         }
 
         studio.notify(
-            &format!(
-                "Relinked {relinked} of {total} file{}",
-                if total == 1 { "" } else { "s" }
+            &tf(
+                "relink.done",
+                &[&relinked.to_string(), &total.to_string()],
             ),
             false,
         );
