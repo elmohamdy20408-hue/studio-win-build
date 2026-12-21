@@ -224,15 +224,6 @@ component CategoryHeading inherits Rectangle {
         padding-right: 6px;
         spacing: 4px;
 
-        VerticalLayout {
-            alignment: center;
-            Icon {
-                glyph: root.open ? Glyph.chevron-down : Glyph.chevron-right;
-                size: 10px;
-                tint: heading.has-hover ? Theme.fg : Theme.fg-muted;
-            }
-        }
-
         Text {
             horizontal-stretch: 1;
             text: root.title;
@@ -241,6 +232,18 @@ component CategoryHeading inherits Rectangle {
             font-weight: Theme.weight-title;
             vertical-alignment: center;
             overflow: elide;
+            horizontal-alignment: right;
+        }
+
+        // The chevron holds the leading edge, as the group's name does: a
+        // collapsed group opens leftwards, toward its rows.
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                glyph: root.open ? Glyph.chevron-down : Glyph.chevron-left;
+                size: 10px;
+                tint: heading.has-hover ? Theme.fg : Theme.fg-muted;
+            }
         }
     }
 
@@ -272,9 +275,19 @@ component CategoryRow inherits Rectangle {
     HorizontalLayout {
         // Indented past the group heading's chevron, so the rows read as
         // hanging off it rather than sitting beside it.
-        padding-left: 18px;
-        padding-right: 6px;
+        padding-left: 6px;
+        padding-right: 18px;
         spacing: 4px;
+
+        // The count trails to the left of the name, as every row in this
+        // window reads: the name holds the leading edge, the figure follows.
+        if root.count > 0: Text {
+            text: "\{root.count}";
+            color: Theme.fg-dim;
+            font-family: Theme.font-technical;
+            font-size: Theme.fs-xs;
+            vertical-alignment: center;
+        }
 
         Text {
             horizontal-stretch: 1;
@@ -283,14 +296,7 @@ component CategoryRow inherits Rectangle {
             font-size: Theme.fs-sm;
             vertical-alignment: center;
             overflow: elide;
-        }
-
-        if root.count > 0: Text {
-            text: "\{root.count}";
-            color: Theme.fg-dim;
-            font-family: Theme.font-technical;
-            font-size: Theme.fs-xs;
-            vertical-alignment: center;
+            horizontal-alignment: right;
         }
     }
 

@@ -44,12 +44,10 @@ component FactRow inherits HorizontalLayout {
     spacing: 12px;
     min-height: 21px;
 
-    Text {
-        text: root.label;
-        color: Theme.fg-muted;
-        font-size: Theme.fs;
-        vertical-alignment: center;
-    }
+    // The row reads the way the window does. Arabic starts at the right, so
+    // the label holds the leading edge and the value trails to its left;
+    // with the label first the eye landed on the value and read backwards to
+    // what it named.
 
     // A read-only TextInput and not a Text, so it can be selected and copied.
     // Half of what this panel holds is only useful somewhere else — a folder
@@ -61,7 +59,7 @@ component FactRow inherits HorizontalLayout {
         color: Theme.fg;
         font-family: Theme.font-technical;
         font-size: Theme.fs;
-        horizontal-alignment: right;
+        horizontal-alignment: left;
         // The label beside this one is centred and the row is taller than a
         // line; without this the value rides at the top of it.
         vertical-alignment: center;
@@ -72,6 +70,13 @@ component FactRow inherits HorizontalLayout {
         wrap: word-wrap;
         selection-background-color: Theme.accent;
         selection-foreground-color: Theme.on-accent;
+    }
+
+    Text {
+        text: root.label;
+        color: Theme.fg-muted;
+        font-size: Theme.fs;
+        vertical-alignment: center;
     }
 }
 
@@ -91,9 +96,11 @@ component PathRow inherits VerticalLayout {
     spacing: 2px;
 
     Text {
+        horizontal-stretch: 1;
         text: root.label;
         color: Theme.fg-muted;
         font-size: Theme.fs;
+        horizontal-alignment: right;
     }
 
     TextInput {
@@ -101,7 +108,9 @@ component PathRow inherits VerticalLayout {
         color: Theme.fg;
         font-family: Theme.font-technical;
         font-size: Theme.fs;
-        horizontal-alignment: right;
+        // A path is written left to right whatever the window speaks, so it
+        // starts at the left edge and runs on from there.
+        horizontal-alignment: left;
         read-only: true;
         single-line: false;
         wrap: word-wrap;
@@ -121,11 +130,14 @@ component FactHeading inherits HorizontalLayout {
     padding-bottom: 3px;
 
     Text {
+        horizontal-stretch: 1;
         text: root.title;
         color: Theme.fg-dim;
         font-size: Theme.fs-sm;
         font-weight: Theme.weight-title;
         letter-spacing: 1px;
+        // The group's name holds the same edge as the labels under it.
+        horizontal-alignment: right;
     }
 }
 
