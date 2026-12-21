@@ -104,6 +104,8 @@ jobs:
       - name: MSVC on the path, for the shader generator's own cmake
         if: inputs.vulkan == 'true'
         uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
 
       - name: Build
         shell: bash
