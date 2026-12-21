@@ -38,6 +38,7 @@ pub fn cpu_grade_supported(id: &str) -> bool {
             | "concat.corona"
             | "concat.lens-flare"
             | "concat.chroma-key"
+            | "elmohamdy.spot-pop"
     ) || LOOKS.contains(&id)
         || SOFT_LOOKS.contains(&id)
         || WARPS.contains(&id)
@@ -49,7 +50,10 @@ pub fn cpu_pass_supported(pass: &ShaderPass) -> bool {
     if pass.lut.is_some() {
         return false;
     }
-    Spread::new(pass).is_some() || Spiral::new(pass).is_some() || Key::new(pass).is_some()
+    Spread::new(pass).is_some()
+        || Spiral::new(pass).is_some()
+        || Key::new(pass).is_some()
+        || Spot::new(pass).is_some()
         || (pass.stages.is_empty() && cpu_grade_supported(&pass.package))
 }
 
@@ -77,6 +81,10 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass], time: f32) -> Frame 
         }
         if let Some(key) = Key::new(pass) {
             out = key.apply(&out, time);
+            continue;
+        }
+        if let Some(spot) = Spot::new(pass) {
+            out = spot.apply(&out, time);
             continue;
         }
         if !pass.stages.is_empty() {
@@ -582,6 +590,12 @@ pub fn cpu_probe(pass: &ShaderPass, colour: [f32; 4], side: u32) -> Option<[f32;
     if let Some(key) = Key::new(pass) {
         return Some(key.probe(colour));
     }
+    if let Some(spot) = Spot::new(pass) {
+        // The probe pixel is the middle of the frame the audit draws, which
+        // is where the package's own fixtures are pinned.
+        let middle = (side as f32 / 2.0 + 0.5) / side as f32;
+        return Some(spot.probe(colour, [middle, middle]));
+    }
     let side = side.max(1);
     let mut frame = Frame::black(side, side);
     for pixel in frame.pixels_mut().chunks_exact_mut(4) {
@@ -596,6 +610,94 @@ pub fn cpu_probe(pass: &ShaderPass, colour: [f32; 4], side: u32) -> Option<[f32;
     Some(std::array::from_fn(|channel| {
         crate::reference::linear(f32::from(pixels[at + channel]))
     }))
+}
+
+/// `elmohamdy.spot-pop`, drawn natively: a soft disc that lifts the light
+/// where it is placed, a vibrance that pushes the quieter colours harder
+/// than the loud ones, and a shoulder that keeps a lifted highlight's hue
+/// instead of clipping it.
+struct Spot {
+    centre: [f32; 2],
+    radius: f32,
+    lift: f32,
+    vibrance: f32,
+}
+
+/// The highlight shoulder: above white, ease toward 3 rather than run off.
+fn shoulder(c: f32) -> f32 {
+    if c <= 1.0 {
+        return c;
+    }
+    let over = c - 1.0;
+    1.0 + over / (1.0 + 0.5 * over)
+}
+
+impl Spot {
+    fn new(pass: &ShaderPass) -> Option<Self> {
+        if pass.package != "elmohamdy.spot-pop" {
+            return None;
+        }
+        Some(Self {
+            centre: [scalar(pass, 0) / 100.0, scalar(pass, 1) / 100.0],
+            radius: (scalar(pass, 2) / 100.0).max(0.01),
+            lift: scalar(pass, 3),
+            vibrance: scalar(pass, 4),
+        })
+    }
+
+    /// One pixel: the disc's weight at `uv`, the lift it gives, the vibrance
+    /// the lifted colour earns, and the shoulder over the three.
+    fn point(&self, c: Rgb, uv: [f32; 2], aspect: [f32; 2]) -> Rgb {
+        if self.lift == 0.0 && self.vibrance == 0.0 {
+            return c;
+        }
+        let dx = (uv[0] - self.centre[0]) * aspect[0];
+        let dy = (uv[1] - self.centre[1]) * aspect[1];
+        let d = (dx * dx + dy * dy).sqrt();
+        let w = 1.0 - smooth_step(self.radius * 0.5, self.radius, d);
+        let gain = 1.0 + (self.lift / 100.0) * w;
+        let lifted: Rgb = std::array::from_fn(|channel| c[channel] * gain);
+        let level = luma(lifted);
+        let sat =
+            lifted[0].max(lifted[1]).max(lifted[2]) - lifted[0].min(lifted[1]).min(lifted[2]);
+        let boost = 1.0 + (self.vibrance / 100.0) * (1.0 - sat).max(0.0);
+        std::array::from_fn(|channel| shoulder(level + (lifted[channel] - level) * boost))
+    }
+
+    fn apply(&self, picture: &Frame, time: f32) -> Frame {
+        let width = picture.width() as usize;
+        let height = picture.height() as usize;
+        if width == 0 || height == 0 {
+            return picture.clone();
+        }
+        let source = Picture { pixels: picture.pixels(), width, height, time };
+        let short = width.min(height) as f32;
+        let aspect = [width as f32 / short, height as f32 / short];
+        let mut out = picture.clone();
+        for y in 0..height {
+            for x in 0..width {
+                let uv = [
+                    (x as f32 + 0.5) / width as f32,
+                    (y as f32 + 0.5) / height as f32,
+                ];
+                let c = source.at(uv);
+                let drawn = self.point(c, uv, aspect);
+                let at = (y * width + x) * 4;
+                let pixels = out.pixels_mut();
+                for channel in 0..3 {
+                    pixels[at + channel] = encode_channel(drawn[channel]);
+                }
+            }
+        }
+        out
+    }
+
+    /// The effect on a picture of one colour, in floats, at the probe's own
+    /// pixel - the middle of the frame the audit draws.
+    fn probe(&self, colour: [f32; 4], uv: [f32; 2]) -> [f32; 4] {
+        let drawn = self.point([colour[0], colour[1], colour[2]], uv, [1.0, 1.0]);
+        [drawn[0], drawn[1], drawn[2], colour[3]]
+    }
 }
 
 /// What the last pass does with the light it gathered: puts it in place of
@@ -3560,6 +3662,42 @@ mod key_tests {
             );
         }
         assert!(got[3] < 0.01, "nothing of the screen stays: alpha {}", got[3]);
+    }
+
+    /// The package's own first probe: the spotlight lifts at the middle of
+    /// the disc and the vibrance rounds the hue, with the shoulder keeping a
+    /// lifted highlight in range. The numbers are its fixtures', in floats.
+    #[test]
+    fn spot_pop_lifts_and_rounds_at_its_defaults() {
+        let spot = Spot { centre: [0.5, 0.5], radius: 0.5, lift: 40.0, vibrance: 50.0 };
+        let got = spot.probe([0.25, 0.55, 0.85, 1.0], [0.5625, 0.5625]);
+        let want = [0.321117, 0.774717, 1.204924, 1.0];
+        for channel in 0..3 {
+            assert!(
+                (got[channel] - want[channel]).abs() < 0.002,
+                "channel {channel}: {} against {}",
+                got[channel],
+                want[channel]
+            );
+        }
+    }
+
+    /// Every knob at its most: the centre moves to the corner, so the pixel
+    /// sits off the middle of the disc, and the shoulder is what keeps the
+    /// lifted blue from running away.
+    #[test]
+    fn spot_pop_at_its_most_keeps_the_blue_in_range() {
+        let spot = Spot { centre: [1.0, 1.0], radius: 1.0, lift: 100.0, vibrance: 100.0 };
+        let got = spot.probe([0.3, 0.35, 0.8, 1.0], [0.5625, 0.5625]);
+        let want = [0.547791, 0.647285, 1.426884, 1.0];
+        for channel in 0..3 {
+            assert!(
+                (got[channel] - want[channel]).abs() < 0.002,
+                "channel {channel}: {} against {}",
+                got[channel],
+                want[channel]
+            );
+        }
     }
 
     /// Skin keeps its whole alpha and its colour: nothing in it stands clear
