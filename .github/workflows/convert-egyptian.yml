@@ -27,6 +27,7 @@ jobs:
           set -euo pipefail
           git clone --depth 1 https://github.com/ggml-org/whisper.cpp converter
           ls -l converter/models/*.py
+          python3 -m pip install --quiet numpy
           python3 -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
           mkdir -p hf out
           base="https://huggingface.co/${{ inputs.repo }}/resolve/main"
