@@ -48,7 +48,11 @@ jobs:
           MODELS: ${{ inputs.models }}
         run: |
           $ErrorActionPreference = 'Stop'
-          python -m pip install --quiet --disable-pip-version-check faster-whisper
+          # Pinned to the versions the measurement was taken with: a newer
+          # huggingface_hub on the runner passes metadata_errors to open(),
+          # which faster-whisper 1.2's download path does not accept, and
+          # every model then fails to load.
+          python -m pip install --quiet --disable-pip-version-check "faster-whisper==1.2.1" "huggingface_hub==2.8.0"
           if ($LASTEXITCODE -ne 0) { throw 'Could not install faster-whisper' }
           python -u .github\open_asr_bench.py $env:STUDIO_INSTALLED "$env:USERPROFILE\OpenASR" $env:MODELS.Split(' ')
           if ($LASTEXITCODE -ne 0) { throw "Open ASR benchmark failed ($LASTEXITCODE)" }
