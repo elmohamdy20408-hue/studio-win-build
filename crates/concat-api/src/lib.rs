@@ -648,6 +648,17 @@ impl Api {
         // less. The price is one 1.5 GB download the first time and a slower
         // pass; Small stays in the list for anyone who wants the quicker one.
         // Everything that is not Arabic keeps the large model.
+        //
+        // What the slower pass costs, measured on that same take with the
+        // CPU build of whisper-cli on the Windows runner, two passes each:
+        // Small 48.7 s and 49.0 s of compute, the Egyptian medium 136.6 s
+        // and 136.9 s. That is 32.6 s of compute per minute of audio for
+        // Small and 91.2 s for the Egyptian medium - 2.8 times the work for
+        // 15.3 points less error. Inside the program the two passes took
+        // 253 s and 744 s end to end; the 491 s between them is not all
+        // compute, since the 1.5 GB download is in the first number and not
+        // in these. A minute of Egyptian speech therefore costs about a
+        // minute and a half of drawing on a CPU-only machine.
         let arabic = language.is_some_and(|code| code.to_ascii_lowercase().starts_with("ar"));
         let model = model_id
             .unwrap_or(if arabic { "medium-egyptian" } else { "large-v3-turbo-q5_0" })
