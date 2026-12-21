@@ -641,7 +641,14 @@ impl Api {
         language: Option<&str>,
         confirm_arabic: bool,
     ) -> Result<CaptionsReport, ApiError> {
-        let model = model_id.unwrap_or("large-v3-turbo-q5_0").to_owned();
+        // Small is the best model measured on Egyptian Arabic - 70.1% word
+        // error against Large v3 Turbo's 81.4% on the same 90-second ArzEn
+        // take, in 6.5 minutes rather than 22 - so an Arabic request that
+        // names no model gets Small. Everything else keeps the large one.
+        let arabic = language.is_some_and(|code| code.to_ascii_lowercase().starts_with("ar"));
+        let model = model_id
+            .unwrap_or(if arabic { "small" } else { "large-v3-turbo-q5_0" })
+            .to_owned();
         let (clip_id, file, stream, pieces) = {
             let session = self.session(path)?;
             let project = session.project();
@@ -690,14 +697,14 @@ impl Api {
             .map(str::to_owned)
             .or_else(|| (!concat_speech::transcribe::english_only(&model)).then(|| "auto".to_owned()));
 
-        // What the model is told to expect. Whisper treats this as the text
-        // before the window, so naming the dialect and its everyday words
-        // steers it away from the written Arabic it was mostly trained on.
-        const EGYPTIAN_PROMPT: &str = "الكلام بالعامية المصرية. إيه، ازاي، عايز، مش، كده، دلوقتي، برضه، خلاص، يعني، عشان، بتاع، حاجة، مفيش، تمام، خالص، أوي.";
-        let initial_prompt = heard_language
-            .as_deref()
-            .filter(|code| code.to_ascii_lowercase().starts_with("ar"))
-            .map(|_| EGYPTIAN_PROMPT.to_owned());
+        // No prompt for Arabic. An Egyptian Arabic prompt naming the dialect
+        // and its everyday words was measured on the ArzEn Egyptian fixture
+        // (177 reference words, 90 s) and made every model worse: Base
+        // 87.0% -> 88.1%, Small 70.1% -> 74.0%, Large v3 Turbo 81.4% ->
+        // 92.1% word error. So the field stays plumbed for a prompt that is
+        // measured to help, and nothing is put in the model's mouth until
+        // one is.
+        let initial_prompt: Option<String> = None;
 
         // One pass over the take. Whisper is loaded once and reads it the
         // way it reads: a second call costs minutes of setup for every half
