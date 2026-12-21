@@ -112,6 +112,12 @@ jobs:
         timeout-minutes: 150
         run: |
           set -o pipefail
+          # Git for Windows ships a `link.exe` of its own, and with the MSVC
+          # environment on the path it wins over the real linker: the build
+          # then fails with "link.exe returned an unexpected error" on the
+          # first crate it links. The toolchain's own bin goes first.
+          msvc=$(ls -d "/c/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC/"*/bin/HostX64/x64 2>/dev/null | tail -1)
+          if [ -n "$msvc" ]; then export PATH="$msvc:$PATH"; fi
           features=""
           if [ "${{ inputs.cuda }}" = "true" ]; then features="--features concat-speech/cuda"; fi
           if [ "${{ inputs.vulkan }}" = "true" ]; then features="--features concat-speech/vulkan"; fi
