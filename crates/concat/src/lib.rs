@@ -95,6 +95,7 @@ mod wayland_drop {
     }
 }
 
+use crate::i18n::{t, tf};
 use dock::{Dock, SEAT_MIN_GRAB, SEAT_MIN_H, SEAT_MIN_W};
 use host::{Host, Shell};
 use panes::Msg;

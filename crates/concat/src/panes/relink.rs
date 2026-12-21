@@ -11,7 +11,7 @@ use concat_project::Command;
 use concat_project::model::MissingMedia;
 use slint::VecModel;
 
-use crate::i18n::t;
+use crate::i18n::{t, tf};
 use crate::platform;
 use crate::studio::Studio;
 use crate::ui::{MissingMediaItem, RelinkData};
