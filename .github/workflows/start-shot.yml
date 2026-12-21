@@ -50,14 +50,12 @@ jobs:
           # the launch screen can be looked at where a person's laptop is. The
           # runner's own display is the fallback, and what it actually is gets
           # written down either way.
-          if ($env:SHOT_W -and $env:SHOT_H) {
-            try {
-              Set-DisplayResolution -Width ([int]$env:SHOT_W) -Height ([int]$env:SHOT_H) -ErrorAction Stop
-            } catch {
-              "could not set $($env:SHOT_W)x$($env:SHOT_H): $_" | Tee-Object -FilePath out\display.txt
-            }
-            Start-Sleep -Seconds 5
-          }
+          # Set-DisplayResolution is a no-op on this runner: it returns
+          # without changing the screen. So a bigger size is asked for by
+          # drawing the window at that size instead - at 100% of the
+          # display's own scale, which is the layout a 1080-row laptop
+          # gets - and photographing the window rather than the screen.
+          $bigshot = [bool]($env:SHOT_W -and $env:SHOT_H)
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           "screen: $($screen.Width)x$($screen.Height)" | Tee-Object -FilePath out\display.txt -Append
@@ -66,8 +64,45 @@ jobs:
           if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
           $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          if ($bigshot) {
+            # The stored scale, so the layout is the one a 1080-row display
+            # draws: without it the window would be laid out at the 125% a
+            # short screen asks for, which is not the screen being shown.
+            $settings = "$env:APPDATA\app.concat.editor\settings.json"
+            New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
+            '{"uiScale":100}' | Set-Content $settings
+          }
           $app = Start-Process -FilePath "$installed\concat.exe" -ArgumentList '--software' -PassThru
           Start-Sleep -Seconds 14
+          if ($bigshot) {
+            Add-Type -AssemblyName System.Drawing
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public class Win {
+  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+}
+'@
+            $app.Refresh()
+            $handle = $app.MainWindowHandle
+            if ($handle -eq 0) { throw 'No window to photograph at the size asked for' }
+            [Win]::MoveWindow($handle, 0, 0, [int]$env:SHOT_W, [int]$env:SHOT_H, $true) | Out-Null
+            Start-Sleep -Seconds 4
+            $shot = if ($env:SHOT_LABEL) { $env:SHOT_LABEL } else { "start" }
+            $bmp = New-Object System.Drawing.Bitmap ([int]$env:SHOT_W), ([int]$env:SHOT_H)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $hdc = $g.GetHdc()
+            $ok = [Win]::PrintWindow($handle, $hdc, 2)
+            $g.ReleaseHdc($hdc)
+            $bmp.Save("$PWD\out\$shot.png")
+            $g.Dispose(); $bmp.Dispose()
+            "window $($env:SHOT_W)x$($env:SHOT_H), printwindow $ok" | Tee-Object -FilePath out\display.txt -Append
+            $app.Refresh()
+            "title: $($app.MainWindowTitle)" | Tee-Object -FilePath out\window.txt
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+            exit 0
+          }
           $b = $screen
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           $g = [System.Drawing.Graphics]::FromImage($bmp)
