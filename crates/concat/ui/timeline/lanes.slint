@@ -1905,8 +1905,13 @@ export component Lanes inherits Rectangle {
             // width would tear down and rebuild the whole row on every frame
             // of a splitter drag; 64 covers any window at the 90px minimum
             // spacing the ladder guarantees.
-            for step in 64: Rectangle {
+            for step in 64: cell := Rectangle {
                 property <float> seconds: root.first-tick + step * root.tick;
+                /// Whether this cell's timecode fits inside the ruler. The last
+                /// cell at the edge keeps its tick and loses its words: half a
+                /// label under the VU column reads as a fault, and the ruler
+                /// clips rather than elides, so nothing else would say so.
+                property <bool> whole: self.x + self.width <= parent.width;
 
                 x: root.at(self.seconds);
                 y: 0;
@@ -1927,6 +1932,7 @@ export component Lanes inherits Rectangle {
                 }
 
                 Text {
+                    visible: cell.whole;
                     x: 5px;
                     y: 0;
                     width: parent.width - 7px;
