@@ -32,15 +32,16 @@ jobs:
           foreach ($model in @('ggml-small.bin', 'ggml-medium-egyptian.bin')) {
             foreach ($pass in @(1, 2)) {
               $log = "out\$model-$pass.txt"
-              & work\whisper-cli.exe -m "work\$model" -f work\arzen-90s.wav -l ar -t 4 -np 2>&1 | Tee-Object -FilePath $log | Out-Null
-              $total = Select-String -Path $log -Pattern 'total time' | Select-Object -Last 1
-              $text = Select-String -Path $log -Pattern '^\[' | ForEach-Object { $_.Line } | Out-String
-              "=== $model pass $pass" | Tee-Object -FilePath out\summary.txt -Append
-              "$total" | Tee-Object -FilePath out\summary.txt -Append
-              $text.Trim() | Out-File -FilePath "out\$model-$pass-words.txt" -Encoding utf8
+              # No -np: that is what suppresses the timings this run exists for.
+              & work\whisper-cli.exe -m "work\$model" -f work\arzen-90s.wav -l ar -t 4 *> $log
+              $code = $LASTEXITCODE
+              $total = (Select-String -Path $log -Pattern 'total time' -ErrorAction SilentlyContinue | Select-Object -Last 1)
+              "=== $model pass $pass exit $code" | Out-File -FilePath out\summary.txt -Append -Encoding utf8
+              "$total" | Out-File -FilePath out\summary.txt -Append -Encoding utf8
+              (Select-String -Path $log -Pattern '^\[' | ForEach-Object { $_.Line }) -join "`n" | Out-File -FilePath "out\$model-$pass-words.txt" -Encoding utf8
             }
           }
-          Get-Content out\summary.txt
+          Get-Content out\summary.txt | Write-Host
       - uses: actions/upload-artifact@v4
         if: always()
         with:
