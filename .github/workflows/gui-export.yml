@@ -133,12 +133,26 @@ jobs:
           # build as the rest of the release page rather than from the one before.
           Add-Type -AssemblyName System.Windows.Forms
           Add-Type -AssemblyName System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class S {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+          }
+          "@
           for ($i = 0; $i -lt 60; $i++) {
             Start-Sleep -Milliseconds 500
             $prep.Refresh()
             if ($prep.MainWindowHandle -ne 0) { break }
           }
-          Start-Sleep -Seconds 2
+          if ($prep.MainWindowHandle -eq 0) { throw 'the window never appeared for the start-screen shot' }
+          # The runner's own console is the foreground window when the app
+          # starts behind it, so the app is raised before the grab; without
+          # this the photograph is of the desktop.
+          [S]::ShowWindow($prep.MainWindowHandle, 9) | Out-Null
+          [S]::SetForegroundWindow($prep.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 3
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           $g = [System.Drawing.Graphics]::FromImage($bmp)
