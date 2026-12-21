@@ -3955,7 +3955,13 @@ mod key_tests {
     #[test]
     fn matte_contour_grows_the_matte_one_pixel() {
         let contour = Contour { amount: 100.0, radius: 1.0, red: 100.0, green: 80.0, blue: 10.0 };
+        // A black frame is opaque black, so the clear pixels are cleared here.
         let mut frame = Frame::black(3, 3);
+        for pixel in frame.pixels_mut().chunks_exact_mut(4) {
+            for channel in 0..4 {
+                pixel[channel] = 0;
+            }
+        }
         let middle = (3 + 1) * 4;
         {
             let pixels = frame.pixels_mut();
