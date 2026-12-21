@@ -95,6 +95,9 @@ jobs:
           cargo test --release -p concat-export --lib \
             --config profile.release.lto=false --config profile.release.codegen-units=16 \
             a_given_up_device_finishes_its_frames_on_the_cpu 2>&1 | tee export-test.log
+          cargo test --release -p concat-render --lib \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            key_tests 2>&1 | tee key-test.log
 
       - name: Stage it with its resources
         shell: pwsh
