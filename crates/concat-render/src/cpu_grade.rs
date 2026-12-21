@@ -471,6 +471,83 @@ impl Key {
         out
     }
 
+    /// The key on a picture of one colour, in light and in floats - what the
+    /// audit's probe is: a flat picture has its own colour as every cell and
+    /// as the colour about every pixel, so the whole key comes down to the
+    /// point maths, and it is done here without an eight-bit frame in the way.
+    fn probe(&self, colour: [f32; 4]) -> [f32; 4] {
+        let c = [colour[0], colour[1], colour[2]];
+        let screen = match self.picked {
+            Some(picked) => picked,
+            None => {
+                let m = c[0].max(c[1]).max(c[2]);
+                let green = c[1] - c[0].max(c[2]) > (0.4 * m).max(0.004);
+                let blue = c[2] - c[0].max(c[1]) > (0.4 * m).max(0.004);
+                if !green && !blue {
+                    return self.probe_without_key(colour);
+                }
+                c
+            }
+        };
+        if !self.keyable(screen) {
+            return self.probe_without_key(colour);
+        }
+        let p = dominant(screen);
+        let whole = self.excess(screen, p).max(1e-4);
+        let least = 1.0 - self.shadows / 100.0;
+        let near = smooth_step(least - 0.15, least, self.excess(c, p) / whole);
+        let reach = whole * (1.0 - near) + self.excess(c, p).max(1e-4) * near;
+        let black = self.clip_black / 100.0;
+        let white = (self.clip_white / 100.0).max(black + 0.01);
+        let raw = 1.0 - self.strength / 100.0 * self.excess(c, p) / reach;
+        let alpha = ((raw - black) / (white - black)).clamp(0.0, 1.0);
+        let here = [
+            screen[0] * (reach / whole),
+            screen[1] * (reach / whole),
+            screen[2] * (reach / whole),
+        ];
+        let left: Rgb =
+            std::array::from_fn(|channel| (c[channel] - (1.0 - alpha) * here[channel]).max(0.0));
+        let most = c[0].max(c[1]).max(c[2]).max(1.0);
+        let unmixed: Rgb =
+            std::array::from_fn(|channel| (left[channel] / alpha.max(1e-3)).min(most));
+        let blend = smooth_step(0.0, 0.25, alpha);
+        let front: Rgb =
+            std::array::from_fn(|channel| c[channel] * (1.0 - blend) + unmixed[channel] * blend);
+        let t = turned(front, p);
+        let spill = (self.spill / 100.0).clamp(0.0, 1.0);
+        let held = [t[0] * (1.0 - spill) + t[0].min(self.limit(t)) * spill, t[1], t[2]];
+        let cleaned = unturned(held, p);
+        let lost = luma(front) - luma(cleaned);
+        let restore = (self.restore / 100.0).clamp(0.0, 1.0);
+        let a = alpha * colour[3];
+        match self.view {
+            1 => [a.powf(2.4), a.powf(2.4), a.powf(2.4), 1.0],
+            2 => {
+                let state = if a <= 0.002 {
+                    0.0
+                } else if a >= 0.998 {
+                    1.0
+                } else {
+                    0.18
+                };
+                [state, state, state, 1.0]
+            }
+            _ => [
+                cleaned[0] + lost * restore,
+                cleaned[1] + lost * restore,
+                cleaned[2] + lost * restore,
+                a,
+            ],
+        }
+    }
+
+    /// A flat probe with nothing to key in it: the colour itself, or white
+    /// in either view, which shows a picture with no screen as whole.
+    fn probe_without_key(&self, colour: [f32; 4]) -> [f32; 4] {
+        if self.view == 0 { colour } else { [1.0, 1.0, 1.0, 1.0] }
+    }
+
     /// The picture when there is nothing to key: whole, or as the two views
     /// show a picture with no screen in it.
     fn without_key(&self, picture: &Frame) -> Frame {
@@ -498,6 +575,12 @@ impl Key {
 pub fn cpu_probe(pass: &ShaderPass, colour: [f32; 4], side: u32) -> Option<[f32; 4]> {
     if !cpu_pass_supported(pass) {
         return None;
+    }
+    // The key's own probe is done in floats: an eight-bit frame between the
+    // colour and the answer loses more than the package's tolerance allows,
+    // and the device's probe does not go through one either.
+    if let Some(key) = Key::new(pass) {
+        return Some(key.probe(colour));
     }
     let side = side.max(1);
     let mut frame = Frame::black(side, side);
