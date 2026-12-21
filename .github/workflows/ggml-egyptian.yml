@@ -1,0 +1,55 @@
+name: ggml-egyptian
+# Turns the Egyptian-Arabic Whisper checkpoint that carries pytorch weights into
+# the ggml file the program loads, and puts it on a release page as a public
+# asset. The model is 1.5 GB, so it is converted and uploaded here rather than
+# carried through a laptop-sized sandbox.
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Hugging Face repo holding pytorch_model.bin
+        required: true
+        default: nabbra/whisper-medium-egyptian-arabic
+      tag:
+        description: Release tag to publish the ggml file under
+        required: true
+        default: asr-egyptian-medium-v1
+permissions:
+  contents: write
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: The converter and the checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp converter
+          ls -l converter/models/*.py
+          python3 -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          mkdir -p hf out
+          base="https://huggingface.co/${{ inputs.repo }}/resolve/main"
+          for f in config.json pytorch_model.bin tokenizer.json vocab.json merges.txt added_tokens.json special_tokens_map.json tokenizer_config.json generation_config.json preprocessor_config.json; do
+            curl -sSLf -o "hf/$f" "$base/$f" && echo "got $f" || echo "no $f"
+          done
+          ls -l hf
+      - name: Convert to ggml
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 converter/models/convert-pt-to-ggml.py hf out 2>&1 | tail -40
+          ls -l out
+      - name: Publish the file
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          file=$(ls out/*.bin | head -1)
+          echo "converted $file"
+          sha256sum "$file" | tee out/sha256.txt
+          ls -l "$file"
+          gh release view "${{ inputs.tag }}" --repo "${{ github.repository }}" > /dev/null 2>&1 || gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" --prerelease --title "Egyptian Arabic Whisper (ggml) ${{ inputs.tag }}" --notes "Egyptian Arabic speech model converted to ggml for Elmohamdy Studio. Converted from ${{ inputs.repo }} (Apache-2.0)."
+          gh release upload "${{ inputs.tag }}" --repo "${{ github.repository }}" "$file" --clobber
+          gh release upload "${{ inputs.tag }}" --repo "${{ github.repository }}" out/sha256.txt --clobber
