@@ -1,3 +1,4 @@
+import { I18n } from "../i18n.slint";
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Jareer Abdullah
 
@@ -58,7 +59,7 @@ component EffectChip inherits Rectangle {
             IconButton {
                 glyph: Glyph.close;
                 icon-size: 12px;
-                label: "Remove " + root.name;
+                label: I18n.t("effects.remove") + " " + root.name;
                 clicked => { root.removed(); }
             }
         }
@@ -99,16 +100,16 @@ export component EffectsPanel inherits VerticalLayout {
     Section {
         first: true;
         SectionHeader {
-            title: "Effects";
+            title: I18n.t("effects.title");
             IconButton {
                 glyph: Glyph.plus;
-                label: "Add effect";
+                label: I18n.t("effects.addEffect");
                 clicked => { root.add-effect(false); }
             }
         }
         SectionBody {
             for effect in root.video-effects: Row {
-                label: "FX";
+                label: I18n.t("effects.fx");
                 EffectChip {
                     name: effect.name;
                     removed => { root.remove-effect(effect.id); }
@@ -119,28 +120,28 @@ export component EffectsPanel inherits VerticalLayout {
 
     Section {
         SectionHeader {
-            title: "Animation";
-            IconButton { glyph: Glyph.plus; label: "Add effect"; }
+            title: I18n.t("effects.animation");
+            IconButton { glyph: Glyph.plus; label: I18n.t("effects.addEffect"); }
         }
     }
     Section {
         SectionHeader {
-            title: "Transition";
-            IconButton { glyph: Glyph.plus; label: "Add effect"; }
+            title: I18n.t("effects.transition");
+            IconButton { glyph: Glyph.plus; label: I18n.t("effects.addEffect"); }
         }
     }
     Section {
         SectionHeader {
-            title: "Mask";
-            IconButton { glyph: Glyph.plus; label: "Add effect"; }
+            title: I18n.t("effects.mask");
+            IconButton { glyph: Glyph.plus; label: I18n.t("effects.addEffect"); }
         }
     }
 
     Section {
-        SectionHeader { title: "Audio"; }
+        SectionHeader { title: I18n.t("common.audio"); }
         SectionBody {
             Row {
-                label: "Volume";
+                label: I18n.t("effects.volume");
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: Theme.gap;
@@ -171,7 +172,7 @@ export component EffectsPanel inherits VerticalLayout {
                                     y: (parent.height - self.height) / 2;
                                     text: "M";
                                     wide: true;
-                                    label: "Mute";
+                                    label: I18n.t("effects.mute");
                                     checked: root.muted;
                                     clicked => { root.toggle-mute(); }
                                 }
@@ -183,7 +184,7 @@ export component EffectsPanel inherits VerticalLayout {
                                     y: (parent.height - self.height) / 2;
                                     text: "S";
                                     wide: true;
-                                    label: "Solo";
+                                    label: I18n.t("effects.solo");
                                     checked: root.soloed;
                                     clicked => { root.soloed = !root.soloed; }
                                 }
@@ -222,16 +223,16 @@ export component EffectsPanel inherits VerticalLayout {
 
     Section {
         SectionHeader {
-            title: "Audio effects";
+            title: I18n.t("effects.audioEffects");
             IconButton {
                 glyph: Glyph.plus;
-                label: "Add effect";
+                label: I18n.t("effects.addEffect");
                 clicked => { root.add-effect(true); }
             }
         }
         SectionBody {
             for effect in root.audio-effects: Row {
-                label: "FX";
+                label: I18n.t("effects.fx");
                 EffectChip {
                     name: effect.name;
                     audio: true;

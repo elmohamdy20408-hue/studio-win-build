@@ -25,7 +25,7 @@ export component MotionDialog inherits Modal {
     VerticalLayout { padding: 18px; spacing: 6px;
         Text { text: I18n.t("motion.intro"); color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
         Text { text: I18n.t("motion.renderNote"); wrap: word-wrap; color: Theme.fg-muted; height: 43px; }
-        Text { text: "Title"; color: Theme.fg; height: 20px; } Field { value <=> root.heading; }
+        Text { text: I18n.t("common.title"); color: Theme.fg; height: 20px; } Field { value <=> root.heading; }
         Text { text: I18n.t("motion.cards"); color: Theme.fg; height: 20px; }
         Rectangle { height: 65px; background: Theme.well; border-width: 1px; border-color: Theme.line;
             TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.cards; color: Theme.fg; single-line: false; wrap: word-wrap; }

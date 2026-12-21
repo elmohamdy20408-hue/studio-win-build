@@ -184,7 +184,7 @@ component MoreMenu inherits Rectangle {
                     spacing: 6px;
                     Button { label: I18n.t("trackHeader.applyLabel"); primary: true; clicked => { root.error = root.role-validate(root.draft); if (root.error == "") { root.role-set(root.draft); list.close(); } } }
                     Button { label: I18n.t("trackHeader.clearRole"); clicked => { root.role-cleared(); list.close(); } }
-                    Button { label: "Cancel"; clicked => { list.close(); } }
+                    Button { label: I18n.t("common.cancel"); clicked => { list.close(); } }
                 }
 
                 Rectangle {
