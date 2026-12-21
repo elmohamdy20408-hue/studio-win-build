@@ -978,5 +978,9 @@
   "models.medium-egyptian.label": "Medium (Egyptian Arabic)",
   "models.medium-egyptian.blurb": "Trained on Egyptian speech: 54.8% word error against Small's 70.1% on the same take. 1.5 GB, and slower.",
   "models.large-v3-turbo-q5_0.label": "Large v3 Turbo (Multilingual, compressed)",
-  "models.large-v3-turbo-q5_0.blurb": "Best Arabic: much better on dialect than Small; about 2x slower than Small. 574 MB."
+  "models.large-v3-turbo-q5_0.blurb": "Best Arabic: much better on dialect than Small; about 2x slower than Small. 574 MB.",
+  "playback.decodeFailed": "audio decode failed for {0}: {1}",
+  "playback.streamFailed": "audio stream failed; rebuilding",
+  "playback.noOutput": "no audio output available: {0}; will keep trying",
+  "playback.streamError": "audio stream error: {0}"
 }

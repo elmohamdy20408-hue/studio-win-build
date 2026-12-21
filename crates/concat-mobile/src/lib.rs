@@ -115,8 +115,8 @@ impl PlaybackEvents for Clock {
         self.position_bits
             .store(seconds.to_bits(), Ordering::Relaxed);
     }
-    fn error(&self, message: String) {
-        log::warn!("playback: {message}");
+    fn error(&self, fault: concat_host::playback::PlaybackFault) {
+        log::warn!("playback: {fault}");
     }
 }
 

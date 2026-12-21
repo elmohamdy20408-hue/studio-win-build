@@ -17,12 +17,13 @@ use std::sync::Arc;
 
 use concat_host::export::Exporter;
 pub use concat_host::media::{strip_window, window_span, window_start};
-use concat_host::playback::{Playback, PlaybackEvents};
+use concat_host::playback::{Playback, PlaybackEvents, PlaybackFault};
 use concat_host::preview::Monitor;
 use concat_host::{AppDirs, media};
 use concat_speech::{Speech, Transcriber};
 
 use crate::gpu::Gpu;
+use crate::i18n;
 use crate::studio::{Models, Studio};
 use crate::ui::App;
 
@@ -105,7 +106,18 @@ struct Events;
 impl PlaybackEvents for Events {
     fn position(&self, _seconds: f64) {}
 
-    fn error(&self, message: String) {
+    fn error(&self, fault: PlaybackFault) {
+        // The sentence is written here, in the interface's language, and the
+        // device's own words are carried inside it as a detail: an Arabic
+        // window does not show an English error because a sound card failed.
+        let message = match &fault {
+            PlaybackFault::Decode { file, detail } => {
+                i18n::tf("playback.decodeFailed", &[file, detail])
+            }
+            PlaybackFault::StreamFailed => i18n::t("playback.streamFailed"),
+            PlaybackFault::NoOutput { detail } => i18n::tf("playback.noOutput", &[detail]),
+            PlaybackFault::StreamError { detail } => i18n::tf("playback.streamError", &[detail]),
+        };
         let _ = slint::invoke_from_event_loop(move || {
             Shell::with(|shell, app| {
                 shell.studio.borrow_mut().notify(&message, true);
