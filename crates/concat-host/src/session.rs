@@ -100,7 +100,7 @@ impl Session {
                 // closed before its first edit reopens empty, it is not
                 // corrupt.
                 None if projects::is_settings_only(&document) => {
-                    Editor::with_video_named(settings.video(), &first_timeline_name(settings))
+                    Editor::with_video_named(settings.video(), &first_timeline_name(&settings))
                 }
                 None if concat_project::document_version(&document)
                     > concat_project::DOCUMENT_VERSION =>
@@ -114,7 +114,7 @@ impl Session {
                 }
             },
             // No document yet - a project created moments ago.
-            Ok(None) => Editor::with_video_named(settings.video(), &first_timeline_name(settings)),
+            Ok(None) => Editor::with_video_named(settings.video(), &first_timeline_name(&settings)),
             // Unreadable or not JSON: a save cut short, a disk in trouble.
             // The one thing open must not do is answer with an empty
             // project, since the next save would replace what was edited.
@@ -205,8 +205,9 @@ impl Session {
             rate_num: video.rate_num,
             rate_den: video.rate_den,
             canvas: video.canvas,
-        }
+            language: self.settings.language.clone(),
             ..Default::default()
+        }
     }
 
     /// The active timeline's frame and rate.
