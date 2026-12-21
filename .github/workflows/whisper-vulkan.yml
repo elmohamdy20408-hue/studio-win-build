@@ -1,0 +1,69 @@
+name: whisper-vulkan
+# One binary to answer one question: how fast is the Egyptian model on a card.
+# whisper.cpp's own command line, built with its Vulkan backend, so the speed
+# can be measured on the machine that has the GPU without porting anything
+# into the app first. Not shipped: the app build is a separate thing.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish the built binaries under
+        required: true
+        default: whisper-vulkan-v1
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Vulkan SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "1.4.363.0"
+          curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 --output vk.exe "https://sdk.lunarg.com/sdk/download/$version/windows/vulkan_sdk.exe"
+          Start-Process -Wait -FilePath .\vk.exe -ArgumentList "--accept-licenses", "--default-answer", "--confirm-command", "install"
+          "VULKAN_SDK=C:\VulkanSDK\$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: The MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: whisper.cpp
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp src
+      - name: Configure and build whisper-cli with Vulkan
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # Ninja and an explicit compiler, because the shader generator runs
+          # its own cmake project as a child and the Visual Studio generator
+          # does not carry the compiler environment into it.
+          cmake -S src -B build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl `
+            -DGGML_VULKAN=1 -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
+          if ($LASTEXITCODE -ne 0) { throw "configure failed" }
+          cmake --build build --config Release --target whisper-cli
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
+      - name: Collect what a card needs beside the exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item build\bin\whisper-cli.exe out\
+          Get-ChildItem build\bin\*.dll -ErrorAction SilentlyContinue | Copy-Item -Destination out\
+          if (-not (Test-Path out\whisper-cli.exe)) { throw "no whisper-cli.exe" }
+          Get-ChildItem out | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+          & out\whisper-cli.exe --help 2>&1 | Select-Object -First 5 | Write-Host
+          Compress-Archive -Path out\* -DestinationPath whisper-cli-vulkan-windows-x64.zip -Force
+      - name: Publish it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view "${{ inputs.tag }}" --repo "${{ github.repository }}" > /dev/null 2>&1 || gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" --prerelease --title "whisper.cpp with Vulkan, for measuring a card" --notes "whisper.cpp's own command line, built with its Vulkan backend, for measuring speech recognition speed on a machine with a graphics card. Unzip, then run whisper-cli.exe with -m the ggml model and -f a wav."
+          gh release upload "${{ inputs.tag }}" --repo "${{ github.repository }}" whisper-cli-vulkan-windows-x64.zip --clobber
