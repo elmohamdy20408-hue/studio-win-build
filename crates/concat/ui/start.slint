@@ -1793,15 +1793,22 @@ component WideHome inherits Rectangle {
 
                 // ── learn, under the projects ────────────────────────
                 if !root.aside: VerticalLayout {
-                    padding-top: 48px;
+                    // On a short page the learn cards are hidden and the page
+                    // ends after the projects: at 768 rows the section opened
+                    // on a row of cards cut by the window edge, which reads as
+                    // unfinished rather than as more below. The version line
+                    // stays, so the page still ends on something.
+                    padding-top: root.learn-room ? 48px : 20px;
                     spacing: 16px;
 
                     SectionHead {
                         height: 34px;
+                        visible: root.learn-room;
                         text: I18n.t("start.learnAndCommunity");
                     }
 
                     LearnGrid {
+                        visible: root.learn-room;
                         items: Learn.desk;
                         link(name) => { root.link(name); }
                     }
@@ -2022,24 +2029,18 @@ component NarrowHome inherits Rectangle {
                 forgotten => { root.forget-recent(project.path); }
             }
 
-            // Hidden rather than absent when the page has no room for it: an
-            // `if` around the panel compiles but the interpreter will not
-            // resolve the named list inside it, and an invisible child is
-            // skipped by the layout all the same.
-            Rectangle { height: root.learn-room ? 32px : 0px; visible: root.learn-room; }
+            Rectangle { height: 32px; }
 
             SectionHead {
                 height: 28px;
-                visible: root.learn-room;
                 text: I18n.t("start.learnAndCommunity");
             }
 
-            Rectangle { height: root.learn-room ? 10px : 0px; visible: root.learn-room; }
+            Rectangle { height: 10px; }
 
             // One grouped list, as a phone's settings are: one surface,
             // rows on it, hairlines between.
             Rectangle {
-                visible: root.learn-room;
                 border-radius: Theme.r-lg;
                 background: Theme.launch-panel;
                 border-width: 1px;
