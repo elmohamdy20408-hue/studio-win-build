@@ -43,10 +43,13 @@ def local_copy(spec):
             with urllib.request.urlopen(url, timeout=120) as stream:
                 target.write_bytes(stream.read())
         except Exception:
-            # tokenizer.json is not in every repository; the vocabulary is.
-            if name == 'tokenizer.json':
-                continue
-            raise
+            # Not every repository carries every name: the tokenizer file may
+            # be tokenizer.json or vocabulary.json, and a 404 on an optional
+            # one is not a failure. Only the weights and the config are
+            # required.
+            if name in ('model.bin', 'config.json'):
+                raise
+            continue
     return str(folder)
 
 
