@@ -811,8 +811,8 @@ impl SettingsPane {
                         downloading.get(&model.id).copied().unwrap_or((None, false));
                     ModelState {
                         id: model.id.clone(),
-                        name: model.label.clone(),
-                        note: model.blurb.clone(),
+                        name: named(&model.id, &model.label),
+                        note: described(&model.id, &model.blurb),
                         megabytes: model.size_bytes as f32 / 1_000_000.0,
                         accuracy: if model.id.starts_with("tiny") {
                             2
@@ -840,8 +840,8 @@ impl SettingsPane {
                         downloading.get(&model.id).copied().unwrap_or((None, false));
                     ModelState {
                         id: model.id.clone(),
-                        name: model.label.clone(),
-                        note: model.blurb.clone(),
+                        name: named(&model.id, &model.label),
+                        note: described(&model.id, &model.blurb),
                         megabytes: model.size_bytes as f32 / 1_000_000.0,
                         accuracy: if model.id.contains("int8") { 4 } else { 5 },
                         installed: model.downloaded,
@@ -1333,4 +1333,21 @@ mod listen_tests {
         );
         assert_eq!(join_listen("", 9000), "127.0.0.1:9000");
     }
+}
+
+/// A model's name in the interface's own language: the table's English is
+/// what the English table says, and `models.<id>.label` overrides it where a
+/// language has its own words for the size - "مصري — دقة أعلى، أبطأ" is not a
+/// translation of "Medium (Egyptian Arabic)", it is what the thing is.
+fn named(id: &str, fallback: &str) -> String {
+    let key = format!("models.{id}.label");
+    let line = crate::i18n::t(&key);
+    if line == key { fallback.to_owned() } else { line }
+}
+
+/// [`named`], for the line under it.
+fn described(id: &str, fallback: &str) -> String {
+    let key = format!("models.{id}.blurb");
+    let line = crate::i18n::t(&key);
+    if line == key { fallback.to_owned() } else { line }
 }
