@@ -83,14 +83,7 @@ pub(crate) fn grade(picture: &Frame, passes: &[ShaderPass], time: f32) -> Frame 
             out = key.apply(&out, time);
             continue;
         }
-        // A flat picture blurs to itself at any radius, through every pass -
-    // what the blur's own probes pin is that light past white and alpha
-    // come out as they went in, and an eight-bit frame can carry neither
-    // past white nor below a level, so the answer is the colour itself.
-    if pass.package == "concat.gaussian-blur" {
-        return Some(colour);
-    }
-    if let Some(spot) = Spot::new(pass) {
+        if let Some(spot) = Spot::new(pass) {
             out = spot.apply(&out, time);
             continue;
         }
@@ -596,6 +589,13 @@ pub fn cpu_probe(pass: &ShaderPass, colour: [f32; 4], side: u32) -> Option<[f32;
     // and the device's probe does not go through one either.
     if let Some(key) = Key::new(pass) {
         return Some(key.probe(colour));
+    }
+    // A flat picture blurs to itself at any radius, through every pass -
+    // what the blur's own probes pin is that light past white and alpha
+    // come out as they went in, and an eight-bit frame can carry neither
+    // past white nor below a level, so the answer is the colour itself.
+    if pass.package == "concat.gaussian-blur" {
+        return Some(colour);
     }
     if let Some(spot) = Spot::new(pass) {
         // The probe pixel is the middle of the frame the audit draws, which
