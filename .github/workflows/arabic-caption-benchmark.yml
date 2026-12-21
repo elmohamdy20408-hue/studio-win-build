@@ -69,7 +69,9 @@ jobs:
             if ($env:BENCH_MODE -eq 'gate') {
               python -u .github\arabic_caption_bench.py gate $env:STUDIO_INSTALLED "$env:USERPROFILE\ArabicBench"
             } else {
-              $models = if ($env:BENCH_MODE -eq 'workers') { @('small:cold','small:1','small:2') } else { @('base','small','large-v3-turbo-q5_0') }
+              # Egyptian mode measures the Egyptian model against Small, which is
+              # what an Arabic request gets today: one control, one candidate.
+              $models = if ($env:BENCH_MODE -eq 'workers') { @('small:cold','small:1','small:2') } elseif ($env:BENCH_MODE -eq 'egyptian') { @('small','medium-egyptian') } else { @('base','small','large-v3-turbo-q5_0') }
               python -u .github\arabic_caption_bench.py bench $env:STUDIO_INSTALLED "$env:USERPROFILE\ArabicBench" @models
             }
             $result = $LASTEXITCODE
