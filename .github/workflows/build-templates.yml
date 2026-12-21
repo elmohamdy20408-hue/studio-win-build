@@ -87,6 +87,15 @@ jobs:
           cargo build --release -p concat -p concat-cli --target x86_64-pc-windows-msvc \
             --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee build.log
 
+      - name: The export's CPU fallback, tested
+        shell: bash
+        timeout-minutes: 40
+        run: |
+          set -o pipefail
+          cargo test --release -p concat-export --lib \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            a_given_up_device_finishes_its_frames_on_the_cpu 2>&1 | tee export-test.log
+
       - name: Stage it with its resources
         shell: pwsh
         run: |
