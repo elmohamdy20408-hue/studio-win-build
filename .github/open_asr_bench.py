@@ -21,7 +21,7 @@ original = norm(ref['transcript'])
 audio = str(work / 'speech.wav')
 
 FILES = ['model.bin', 'config.json', 'tokenizer.json', 'vocabulary.json',
-         'preprocessor_config.json', 'tokenizer_config.json']
+         'vocabulary.txt', 'preprocessor_config.json', 'tokenizer_config.json']
 
 
 def local_copy(spec):
