@@ -3394,7 +3394,7 @@ mod key_tests {
     fn middle(frame: &Frame) -> [f32; 4] {
         let width = frame.width() as usize;
         let at = ((frame.height() as usize / 2) * width + width / 2) * 4;
-        std::array::from_fn(|channel| linear(frame.pixels()[at + channel]))
+        std::array::from_fn(|channel| linear(f32::from(frame.pixels()[at + channel])))
     }
 
     fn key() -> Key {
