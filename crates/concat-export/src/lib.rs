@@ -1889,7 +1889,7 @@ fn render_picture(
         cpu_picture_supported(request, visible, &transitions)?;
     }
     let mut cpu = CpuCompositor;
-    let cpu_workers = if cpu_only { cpu_draw_workers(request.width, request.height) } else { 0 };
+    let mut cpu_workers = if cpu_only { cpu_draw_workers(request.width, request.height) } else { 0 };
     // Which chip and API the file is drawn on: the first thing a report of
     // an export gone wrong needs to say, and until now could not (#202).
     if let Some(gpu) = &compositor {
@@ -2147,6 +2147,7 @@ fn render_picture(
             let drawing = std::time::Instant::now();
             spent.reading += drawing - reading;
             let mut drawn = Vec::new();
+            let mut gave_up: Option<GivenUp> = None;
             if let Some(gpu) = &mut compositor {
                 let mut device = Device {
                     compositor: gpu,
@@ -2160,33 +2161,46 @@ fn render_picture(
                 // A frame one draw makes goes to the device and is collected a
                 // frame or two later, so the device draws while the next frame's
                 // footage is read; one a transition spans is several draws, and
-                // waits for those ahead of it to come back first.
-                let mut unsent = Some(frame_plan);
-                if !transitions.iter().any(|span| span.covers(time))
-                    && let Some(mut plan) = unsent.take()
-                {
-                    plan.treatments = live_treatments(&treatments, time);
-                    if in_flight.len() >= IN_FLIGHT {
-                        drawn.extend(device.collect(&mut in_flight)?);
+                // waits for those ahead of it to come back first. A device that
+                // gives up for good hands back the frames it owes instead of
+                // ending the export; they are drawn on the CPU below.
+                let outcome = (|| -> Result<(), GivenUp> {
+                    let mut unsent = Some(frame_plan);
+                    if !transitions.iter().any(|span| span.covers(time))
+                        && let Some(mut plan) = unsent.take()
+                    {
+                        plan.treatments = live_treatments(&treatments, time);
+                        if in_flight.len() >= IN_FLIGHT {
+                            drawn.extend(device.collect(&mut in_flight)?);
+                        }
+                        if device.clock().submit(&plan) {
+                            in_flight.push_back((index, plan));
+                        } else {
+                            unsent = Some(plan);
+                        }
                     }
-                    if device.clock().submit(&plan) {
-                        in_flight.push_back((index, plan));
-                    } else {
-                        unsent = Some(plan);
+                    if let Some(frame_plan) = unsent {
+                        while !in_flight.is_empty() {
+                            drawn.extend(device.collect(&mut in_flight)?);
+                        }
+                        // The plan is kept for a second drawing: a frame drawn on a
+                        // device that died under it is black, and is drawn again on
+                        // the device that takes over. Both drawings borrow it - the
+                        // layers' pictures were never copied, and their passes are
+                        // not either.
+                        match device.surviving(index, time, |clock| {
+                            composite_treated(clock, &frame_plan, &treatments, &transitions)
+                        }) {
+                            Ok(frame) => drawn.push(Drawn::Rgba(frame)),
+                            Err(reason) => {
+                                return Err(GivenUp { reason, owed: vec![(index, frame_plan)] });
+                            }
+                        }
                     }
-                }
-                if let Some(frame_plan) = unsent {
-                    while !in_flight.is_empty() {
-                        drawn.extend(device.collect(&mut in_flight)?);
-                    }
-                    // The plan is kept for a second drawing: a frame drawn on a
-                    // device that died under it is black, and is drawn again on
-                    // the device that takes over. Both drawings borrow it - the
-                    // layers' pictures were never copied, and their passes are
-                    // not either.
-                    drawn.push(Drawn::Rgba(device.surviving(index, time, |clock| {
-                        composite_treated(clock, &frame_plan, &treatments, &transitions)
-                    })?));
+                    Ok(())
+                })();
+                if let Err(gave) = outcome {
+                    gave_up = Some(gave);
                 }
             } else {
                 if frame_plan.layers.iter().any(|layer| layer.effects.iter().any(|pass| !concat_render::cpu_pass_supported(pass)) || !layer.warp.is_none()) {
@@ -2203,6 +2217,19 @@ fn render_picture(
                     drawn.push(Drawn::Rgba(composite_treated(&mut cpu, &frame_plan, &treatments, &transitions)));
                     spent.cpu_work += began.elapsed();
                 }
+            }
+            if let Some(gave) = gave_up {
+                // The device is not coming back. This frame and every frame
+                // after it are drawn on the CPU: a slower file that finishes
+                // beats a fast one that stops half written.
+                compositor = None;
+                if cpu_workers == 0 {
+                    cpu_workers = cpu_draw_workers(request.width, request.height);
+                }
+                if cpu_workers > 1 && cpu_pool.is_none() {
+                    cpu_pool = Some(CpuDrawPool::new(cpu_workers, &treatments, &transitions)?);
+                }
+                cpu_finish(gave, &mut drawn, &mut cpu, &treatments, &transitions, &mut spent, total_frames)?;
             }
             let queueing = std::time::Instant::now();
             spent.drawing += queueing - drawing;
@@ -2232,6 +2259,8 @@ fn render_picture(
         }
 
         let mut taken = true;
+        let mut tail: Vec<Drawn> = Vec::new();
+        let mut tail_gave_up: Option<GivenUp> = None;
         if let Some(gpu) = &mut compositor {
             // The last frames, still on their way back.
             let mut device = Device {
@@ -2243,11 +2272,29 @@ fn render_picture(
                 total_frames,
                 planar,
             };
-            while taken && !in_flight.is_empty() {
-                let drawn = device.collect(&mut in_flight)?;
-                taken = drawn.into_iter().all(|frame| writer.write(frame));
+            let outcome = (|| -> Result<(), GivenUp> {
+                while !in_flight.is_empty() {
+                    tail.extend(device.collect(&mut in_flight)?);
+                }
+                Ok(())
+            })();
+            if let Err(gave) = outcome {
+                tail_gave_up = Some(gave);
             }
         }
+        if let Some(gave) = tail_gave_up {
+            // The device gave up with frames still owed; the file's last
+            // frames are drawn on the CPU rather than lost.
+            compositor = None;
+            if cpu_workers == 0 {
+                cpu_workers = cpu_draw_workers(request.width, request.height);
+            }
+            if cpu_workers > 1 && cpu_pool.is_none() {
+                cpu_pool = Some(CpuDrawPool::new(cpu_workers, &treatments, &transitions)?);
+            }
+            cpu_finish(gave, &mut tail, &mut cpu, &treatments, &transitions, &mut spent, total_frames)?;
+        }
+        taken = tail.into_iter().all(|frame| writer.write(frame));
         if let Some(pool) = &mut cpu_pool {
             while taken && !pool.pending.is_empty() {
                 reporter.cancelled()?;
@@ -2738,7 +2785,7 @@ impl Device<'_> {
     fn collect(
         &mut self,
         in_flight: &mut std::collections::VecDeque<(i64, FramePlan)>,
-    ) -> Result<Vec<Drawn>, String> {
+    ) -> Result<Vec<Drawn>, GivenUp> {
         let Some(oldest) = in_flight.pop_front() else {
             return Ok(Vec::new());
         };
@@ -2748,13 +2795,75 @@ impl Device<'_> {
         {
             return Ok(vec![frame]);
         }
-        let mut frames = Vec::with_capacity(in_flight.len() + 1);
-        for (index, plan) in std::iter::once(oldest).chain(in_flight.drain(..)) {
-            let frame = self.surviving(index, plan.time, |clock| clock.render(&plan))?;
-            frames.push(Drawn::Rgba(frame));
+        let mut owed: std::collections::VecDeque<(i64, FramePlan)> =
+            std::iter::once(oldest).chain(in_flight.drain(..)).collect();
+        let mut frames = Vec::with_capacity(owed.len());
+        while let Some((index, plan)) = owed.pop_front() {
+            match self.surviving(index, plan.time, |clock| clock.render(&plan)) {
+                Ok(frame) => frames.push(Drawn::Rgba(frame)),
+                Err(reason) => {
+                    // This frame and the ones behind it are still owed: the
+                    // export draws them on the CPU rather than ending here.
+                    owed.push_front((index, plan));
+                    return Err(GivenUp { reason, owed: owed.into_iter().collect() });
+                }
+            }
         }
         Ok(frames)
     }
+}
+
+/// The device stopped drawing for good, and the frames it still owes, in
+/// order. The export draws them on the CPU instead of ending with a file
+/// half written: a lost device or a pass that never finished then costs
+/// speed, not the work (#297).
+struct GivenUp {
+    reason: String,
+    owed: Vec<(i64, FramePlan)>,
+}
+
+/// Draws the frames `gave` owes on the CPU, in order, and says once in the
+/// log what the export finished without the device, naming the effects.
+fn cpu_finish(
+    gave: GivenUp,
+    drawn: &mut Vec<Drawn>,
+    cpu: &mut CpuCompositor,
+    treatments: &[Treatment],
+    transitions: &[TransitionSpan],
+    spent: &mut Spent,
+    total_frames: i64,
+) -> Result<(), String> {
+    let first = gave.owed.first().map_or(0, |(index, _)| *index);
+    let mut effects: Vec<String> = Vec::new();
+    for (index, plan) in gave.owed {
+        if plan.layers.iter().any(|layer| {
+            layer.effects.iter().any(|pass| !concat_render::cpu_pass_supported(pass)) || !layer.warp.is_none()
+        }) {
+            return Err(format!(
+                "{} - and the CPU cannot draw a shader in frame {index} of the export, \
+                 so the file stops there",
+                gave.reason
+            ));
+        }
+        for layer in &plan.layers {
+            for pass in &layer.effects {
+                if !effects.contains(&pass.package) {
+                    effects.push(pass.package.clone());
+                }
+            }
+        }
+        let began = std::time::Instant::now();
+        drawn.push(Drawn::Rgba(composite_treated(cpu, &plan, treatments, transitions)));
+        spent.cpu_work += began.elapsed();
+    }
+    log::warn!(
+        "export: {}; the export goes on drawing on the CPU from frame {first} of {total_frames}, \
+         finishing {} effect(s) there: {}",
+        gave.reason,
+        effects.len(),
+        if effects.is_empty() { "none".to_owned() } else { effects.join(", ") }
+    );
+    Ok(())
 }
 
 /// The two pictures a transition combines: the stack beneath its lane as it
@@ -5035,5 +5144,32 @@ mod tests {
             begun.elapsed().as_secs_f64(),
             std::fs::metadata(&written).map_or(0, |meta| meta.len())
         );
+    }
+
+    /// A device that gives up for good hands back the frames it still owes,
+    /// and they are drawn on the CPU in order: the export ends with a file
+    /// rather than an error, and the log says once what fell back (#297).
+    #[test]
+    fn a_given_up_device_finishes_its_frames_on_the_cpu() {
+        let plan = || FramePlan {
+            time: Rational::ZERO,
+            width: 8,
+            height: 8,
+            canvas: [0, 0, 0, 255],
+            layers: Vec::new(),
+            treatments: Vec::new(),
+            output: output_of(ColorSpace::Sdr),
+        };
+        let mut drawn = Vec::new();
+        let mut cpu = CpuCompositor;
+        let mut spent = Spent::default();
+        let gave = GivenUp {
+            reason: "the GPU device was lost 3 times".to_owned(),
+            owed: vec![(4, plan()), (5, plan())],
+        };
+        cpu_finish(gave, &mut drawn, &mut cpu, &[], &[], &mut spent, 10)
+            .expect("the CPU draws the frames the device owed");
+        assert_eq!(drawn.len(), 2, "every frame the device owed is drawn");
+        assert!(spent.cpu_work > std::time::Duration::ZERO, "the work is counted as CPU drawing");
     }
 }
