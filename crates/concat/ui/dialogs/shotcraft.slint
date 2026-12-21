@@ -1,3 +1,4 @@
+import { I18n } from "../i18n.slint";
 import { Theme } from "../theme/theme.slint";
 import { Modal, Button } from "../primitives/modal.slint";
 import { Glyph } from "../icons.slint";
@@ -13,18 +14,18 @@ export component ShotcraftDialog inherits Modal {
  in property <bool> busy;
  in property <string> status;
  callback render(source: string, destination: string, seconds: string);
- title: "Elmohamdy Studio | Shotcraft template QA";
- note: "Private preview, helper review pending";
+ title: I18n.t("shotcraft.title");
+ note: I18n.t("common.privatePreview");
  glyph: Glyph.settings;
  surface-width: 850px; surface-height: 620px;
  VerticalLayout { padding: 18px; spacing: 10px;
- Text { text: "Shotcraft template to silent MP4"; color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
- Text { text: "Reviewed Shotcraft template only. Fixed960x540 at30fps, muted. Template text stays placeholder. Not a custom finished film. No narration or automatic timeline import."; color: Theme.fg-muted; wrap: word-wrap; height: 65px; }
- Text { text: "Existing reviewed Shotcraft template folder"; color: Theme.fg; height: 20px; } Field { value <=> root.source; }
- Text { text: "Existing export folder"; color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
- Text { text: "Whole seconds (1-4)"; color: Theme.fg; height: 20px; } Field { value <=> root.seconds; }
+ Text { text: I18n.t("shotcraft.intro"); color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
+ Text { text: I18n.t("shotcraft.scope"); color: Theme.fg-muted; wrap: word-wrap; height: 65px; }
+ Text { text: I18n.t("shotcraft.templateFolder"); color: Theme.fg; height: 20px; } Field { value <=> root.source; }
+ Text { text: I18n.t("common.existingExportFolder"); color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
+ Text { text: I18n.t("common.wholeSeconds1to4"); color: Theme.fg; height: 20px; } Field { value <=> root.seconds; }
  Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 70px; }
- Text { text: "Requires existing Remotion4.0.484 runtime, Chrome and FFmpeg. License eligibility applies. No installs or paid calls. Each run retains source archive, state and logs."; color: Theme.fg-muted; wrap: word-wrap; height: 45px; }
+ Text { text: I18n.t("shotcraft.requires"); color: Theme.fg-muted; wrap: word-wrap; height: 45px; }
  Button { label: root.busy ? "Rendering..." : "Render a new silent MP4"; enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination,root.seconds); } }
  }
 }
