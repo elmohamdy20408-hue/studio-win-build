@@ -1,0 +1,85 @@
+name: five-steps
+# His own five steps, on the published build, with a clock on each: import,
+# silence cut, colour, captions, export. Two takes - the real Arabic clip in
+# the repo, and a synthetic take whose pauses are known to the millisecond -
+# and every number read off the files afterwards rather than from what a step
+# claimed.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: Run holding the tested-windows-setup to measure
+        required: true
+      release_tag:
+        description: Tag the installer belongs to, printed in the report
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  five:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+      - name: Install the build under test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          "release: ${{ inputs.release_tag }}" | Tee-Object -FilePath out\build.txt
+          (Get-FileHash $bundles[0].FullName -Algorithm SHA256).Hash.ToLower() + "  setup.exe" | Add-Content out\build.txt
+          "STUDIO_INSTALLED=$installed" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: The real clip, in Arabic
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          python -u .github\pipeline_run.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout-ar.txt -RedirectStandardError out\stderr-ar.txt
+          Start-Sleep -Seconds 12
+          python -u .github\five_steps_run.py drive\clips\1-31-gulf.mp4 "$env:USERPROFILE\real" "$PWD\out\real.mp4" $env:STUDIO_INSTALLED real concat.teal-orange medium-egyptian ar
+          $code = $LASTEXITCODE
+          if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+          if ($code -ne 0) { throw "The five steps failed on the real clip ($code)" }
+      - name: A take whose pauses are known
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $ff = "$env:STUDIO_INSTALLED\ffmpeg.exe"
+          $folder = Join-Path $env:RUNNER_TEMP 'known take'
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          $clip = Join-Path $folder 'known-pauses.mp4'
+          # Three seconds of tone, then half a second of nothing, seventeen
+          # times: 60 s of take, 8.5 s of it silent, every pause boundary
+          # known to the millisecond.
+          & $ff -v error -y -f lavfi -i "testsrc2=size=1080x1920:rate=30:duration=60" -f lavfi -i "sine=frequency=320:sample_rate=48000:duration=60,volume='if(lt(mod(t,3.5),3),1,0)':eval=frame" -ac 1 -c:v libopenh264 -b:v 3M -c:a aac -b:a 96k $clip
+          if ($LASTEXITCODE -ne 0) { throw 'Could not make the known take' }
+          # What is really in the sound, measured by ffmpeg rather than by us.
+          & $ff -hide_banner -i $clip -af "silencedetect=noise=-35dB:d=0.1" -f null NUL 2> out\known-silences.txt
+          python -u .github\pipeline_run.py enable
+          $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout-known.txt -RedirectStandardError out\stderr-known.txt
+          Start-Sleep -Seconds 12
+          python -u .github\five_steps_run.py $clip "$env:USERPROFILE\known" "$PWD\out\known.mp4" $env:STUDIO_INSTALLED known concat.teal-orange base en
+          $code = $LASTEXITCODE
+          if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
+          if ($code -ne 0) { throw "The five steps failed on the known take ($code)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: five-steps-out
+          path: out/*
