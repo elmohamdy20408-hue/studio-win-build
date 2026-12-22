@@ -52,7 +52,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
           $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout-ar.txt -RedirectStandardError out\stderr-ar.txt
           Start-Sleep -Seconds 12
-          python -u .github\five_steps_run.py drive\clips\1-31-gulf.mp4 "$env:USERPROFILE\real" "$PWD\out\real.mp4" $env:STUDIO_INSTALLED real concat.teal-orange medium-egyptian ar
+          python -u .github\five_steps_run.py drive\clips\1-31-gulf.mp4 "$env:USERPROFILE\real" "$env:USERPROFILE\real\real.mp4" $env:STUDIO_INSTALLED real concat.teal-orange medium-egyptian ar
+          if (Test-Path "$env:USERPROFILE\real\real.mp4") { Copy-Item "$env:USERPROFILE\real\real.mp4" out\real.mp4 }
           $code = $LASTEXITCODE
           if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
           if ($code -ne 0) { throw "The five steps failed on the real clip ($code)" }
@@ -74,7 +75,8 @@ jobs:
           python -u .github\pipeline_run.py enable
           $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout-known.txt -RedirectStandardError out\stderr-known.txt
           Start-Sleep -Seconds 12
-          python -u .github\five_steps_run.py $clip "$env:USERPROFILE\known" "$PWD\out\known.mp4" $env:STUDIO_INSTALLED known concat.teal-orange base en
+          python -u .github\five_steps_run.py $clip "$env:USERPROFILE\known" "$env:USERPROFILE\known\known.mp4" $env:STUDIO_INSTALLED known concat.teal-orange base en
+          if (Test-Path "$env:USERPROFILE\known\known.mp4") { Copy-Item "$env:USERPROFILE\known\known.mp4" out\known.mp4 }
           $code = $LASTEXITCODE
           if (-not $app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit() }
           if ($code -ne 0) { throw "The five steps failed on the known take ($code)" }

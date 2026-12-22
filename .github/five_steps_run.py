@@ -78,8 +78,10 @@ result['colour_seconds_taken'] = round(time.perf_counter() - started, 3)
 
 # ── 4. captions ──────────────────────────────────────────────────────────
 started = time.perf_counter()
+# The app asks before it transcribes Arabic, because the words it hears
+# there are not reliable yet. This is the caller saying it has been told.
 captions = api.call('captions.run', path=str(project), clipId=clip,
-                    modelId=model, language=language)
+                    modelId=model, language=language, confirmArabic=True)
 result['captions_seconds_taken'] = round(time.perf_counter() - started, 3)
 result['captions_model'] = captions['model']
 result['captions_model_downloaded'] = captions['downloaded']
