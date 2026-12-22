@@ -1,0 +1,61 @@
+name: kept-air
+# What the cut leaves behind. A 0.6 s pause should come out as a 0.2 s gap,
+# because the rule keeps a tenth of a second either side. This builds that
+# take, cuts it, exports it, and asks ffmpeg what gaps are really in the film.
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: Run holding the tested-windows-setup to measure
+        required: true
+      release_tag:
+        description: Tag the installer belongs to
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  air:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+      - name: Install the build under test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $installed = "$env:LOCALAPPDATA\Programs\ElmohamdyStudioQA"
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
+          "release: ${{ inputs.release_tag }}" | Tee-Object -FilePath out\build.txt
+          (Get-FileHash $bundles[0].FullName -Algorithm SHA256).Hash.ToLower() + "  setup.exe" | Add-Content out\build.txt
+          "STUDIO_INSTALLED=$installed" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: What the cut leaves behind
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          python -u .github\pipeline_run.py enable
+          if ($LASTEXITCODE -ne 0) { throw 'Could not configure the loopback API' }
+          $app = Start-Process -FilePath "$env:STUDIO_INSTALLED\concat.exe" -ArgumentList '--software' -PassThru -RedirectStandardOutput out\stdout.txt -RedirectStandardError out\stderr.txt
+          Start-Sleep -Seconds 12
+          python -u .github\kept_air.py $env:STUDIO_INSTALLED "$env:USERPROFILE\kept-air"
+          $code = $LASTEXITCODE
+          if (-not $app.HasExited) { Stop-Process -Id $app.Id }
+          if ($code -ne 0) { throw "The kept-air measurement failed ($code)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kept-air-out
+          path: out/*
