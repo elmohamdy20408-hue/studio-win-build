@@ -9,7 +9,7 @@ component Field inherits Rectangle {
 }
 export component MotionDialog inherits Modal {
     property <string> heading: "Elmohamdy Studio";
-    property <string> cards: "Motion graphics";
+    property <string> cards: I18n.t("motion.cardsDefault");
     property <string> video;
     property <string> logo;
     property <string> destination;
@@ -35,10 +35,10 @@ export component MotionDialog inherits Modal {
         Text { text: I18n.t("common.existingExportFolder"); color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
         HorizontalLayout { spacing: 15px;
             Text { text: "Seconds (1-44)"; color: Theme.fg; vertical-alignment: center; } Field { width: 90px; value <=> root.seconds; }
-            Button { label: root.split ? "Layout: split cards" : "Layout: title overlay"; clicked => { root.split = !root.split; } }
+            Button { label: root.split ? I18n.t("motion.layoutSplit") : I18n.t("motion.layoutTitle"); clicked => { root.split = !root.split; } }
         }
         Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 43px; }
         Text { text: I18n.t("motion.requires"); color: Theme.fg-muted; wrap: word-wrap; height: 38px; }
-        Button { label: root.busy ? "Rendering..." : "Render a new MP4"; enabled: !root.busy && root.destination != "" && root.heading != ""; clicked => { root.render(root.heading, root.cards, root.video, root.logo, root.destination, root.seconds, root.split); } }
+        Button { label: root.busy ? I18n.t("common.rendering") : I18n.t("motion.render"); enabled: !root.busy && root.destination != "" && root.heading != ""; clicked => { root.render(root.heading, root.cards, root.video, root.logo, root.destination, root.seconds, root.split); } }
     }
 }

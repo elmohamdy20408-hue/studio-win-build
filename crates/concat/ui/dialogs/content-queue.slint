@@ -24,6 +24,6 @@ export component ContentQueueDialog inherits Modal {
  Text { text: I18n.t("transcript.outputFolder"); color: Theme.fg; height: 20px; } Field { value <=> root.destination; }
  Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 100px; }
  Text { text: I18n.t("contentQueue.keeps"); color: Theme.fg-muted; wrap: word-wrap; height: 55px; }
- Button { label: root.busy ? "Rendering..." : "Render queue as new private drafts"; enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination); } }
+ Button { label: root.busy ? I18n.t("common.rendering") : I18n.t("contentQueue.render"); enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination); } }
  }
 }

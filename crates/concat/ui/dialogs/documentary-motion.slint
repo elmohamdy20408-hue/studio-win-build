@@ -15,12 +15,12 @@ export component DocumentaryMotionDialog inherits Modal {
  in property <string> status;
  callback autoassemble(title: string, subtitle: string, seconds: string, vox: bool);
  callback insert(title: string, subtitle: string, seconds: string, vox: bool);
- title: root.vox ? "Elmohamdy Studio | VOX motion" : "Elmohamdy Studio | Smooth motion";
+ title: root.vox ? I18n.t("documentary.titleVox") : I18n.t("documentary.titleSmooth");
  note: I18n.t("documentary.note");
  glyph: Glyph.settings;
  surface-width: 760px; surface-height: 620px;
  VerticalLayout { padding: 20px; spacing: 10px;
- Text { text: root.vox ? "12 visual states per second, continuous media clock" : "Continuous eased 2D card motion, no overshoot"; color: Theme.fg; wrap: word-wrap; height: 44px; }
+ Text { text: root.vox ? I18n.t("documentary.modeVox") : I18n.t("documentary.modeSmooth"); color: Theme.fg; wrap: word-wrap; height: 44px; }
  Text { text: "Title / العنوان"; color: Theme.fg; height: 22px; } Field { value <=> root.headline; }
  Text { text: "Subtitle / عنوان فرعي"; color: Theme.fg; height: 22px; } Field { value <=> root.subtitle; }
  Text { text: I18n.t("documentary.seconds"); color: Theme.fg; height: 22px; } Field { value <=> root.seconds; }

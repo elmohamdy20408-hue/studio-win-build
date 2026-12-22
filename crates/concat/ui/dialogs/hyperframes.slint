@@ -26,6 +26,6 @@ export component HyperFramesDialog inherits Modal {
 
  Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 70px; }
  Text { text: I18n.t("hyperframes.requires"); color: Theme.fg-muted; wrap: word-wrap; height: 55px; }
- Button { label: root.busy ? "Rendering..." : "Export a new private MP4"; enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination); } }
+ Button { label: root.busy ? I18n.t("common.rendering") : I18n.t("hyperframes.render"); enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination); } }
  }
 }

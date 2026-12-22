@@ -26,6 +26,6 @@ export component HtmlMotionDialog inherits Modal {
  Text { text: I18n.t("common.wholeSeconds1to10"); color: Theme.fg; height: 20px; } Field { value <=> root.seconds; }
  Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 70px; }
  Text { text: I18n.t("htmlMotion.requires"); color: Theme.fg-muted; wrap: word-wrap; height: 45px; }
- Button { label: root.busy ? "Rendering..." : "Render a new silent MP4"; enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination,root.seconds); } }
+ Button { label: root.busy ? I18n.t("common.rendering") : I18n.t("htmlMotion.render"); enabled: !root.busy && root.source != "" && root.destination != ""; clicked => { root.render(root.source,root.destination,root.seconds); } }
  }
 }

@@ -177,7 +177,7 @@ component MoreMenu inherits Rectangle {
                 spacing: 6px;
                 alignment: start;
                 Text { text: I18n.t("trackHeader.roleHeading"); color: Theme.fg; font-size: Theme.fs; }
-                Text { text: root.role-unrecognized ? "Unrecognized metadata is preserved until replaced or cleared." : "No automatic routing. Duplicate labels are allowed."; color: Theme.fg-muted; font-size: Theme.fs-xs; wrap: word-wrap; }
+                Text { text: root.role-unrecognized ? I18n.t("trackHeader.unrecognized") : I18n.t("trackHeader.noRouting"); color: Theme.fg-muted; font-size: Theme.fs-xs; wrap: word-wrap; }
                 Field { value: root.draft; placeholder: "e.g. A-roll, VO, Music"; edited(text) => { root.draft = text; } }
                 Text { text: root.error; color: Theme.danger; font-size: Theme.fs-xs; wrap: word-wrap; min-height: 26px; }
                 HorizontalLayout {
