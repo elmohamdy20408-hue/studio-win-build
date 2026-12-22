@@ -96,6 +96,8 @@ mod wayland_drop {
 }
 
 use crate::i18n::{t, tf};
+
+mod auto_edit_frame;
 use dock::{Dock, SEAT_MIN_GRAB, SEAT_MIN_H, SEAT_MIN_W};
 use host::{Host, Shell};
 use panes::Msg;
@@ -2389,25 +2391,19 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                 // made vertical for it crops the sides off every frame. The
                 // vertical default stays only for a source that will not
                 // probe, where there is nothing better to go on.
-                let own = if frame.is_some() {
+                let chosen = frame.as_ref().map(|frame| (frame.width, frame.height));
+                let own = if chosen.is_some() {
                     None
                 } else {
                     concat_host::media::probe(&source)
                         .ok()
                         .and_then(|summary| summary.video)
                         .map(|video| (video.width, video.height))
-                        .filter(|(width, height)| *width >= 2 && *height >= 2)
                 };
+                let (width, height) = auto_edit_frame::frame_for(chosen, own);
                 let spec = concat_api::PipelineSpec {
                     source, location: None,
-                    width: frame.as_ref().map_or_else(
-                        || own.map_or(1080, |(width, _)| width),
-                        |frame| frame.width,
-                    ),
-                    height: frame.as_ref().map_or_else(
-                        || own.map_or(1920, |(_, height)| height),
-                        |frame| frame.height,
-                    ),
+                    width, height,
                     look: concat_api::PIPELINE_LOOK.to_owned(), language: None,
                     // The window asks its own question when the take turns
                     // out to be Arabic, and turns captions off if the answer
