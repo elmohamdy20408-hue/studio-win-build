@@ -2384,10 +2384,30 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     return;
                 };
                 let frame = studio.session.as_ref().map(|session| session.video());
+                // A take with no frame chosen follows its own picture: a
+                // landscape interview is not a vertical film, and a project
+                // made vertical for it crops the sides off every frame. The
+                // vertical default stays only for a source that will not
+                // probe, where there is nothing better to go on.
+                let own = if frame.is_some() {
+                    None
+                } else {
+                    concat_host::media::probe(&source)
+                        .ok()
+                        .and_then(|summary| summary.video)
+                        .map(|video| (video.width, video.height))
+                        .filter(|(width, height)| *width >= 2 && *height >= 2)
+                };
                 let spec = concat_api::PipelineSpec {
                     source, location: None,
-                    width: frame.as_ref().map_or(1080, |frame| frame.width),
-                    height: frame.as_ref().map_or(1920, |frame| frame.height),
+                    width: frame.as_ref().map_or_else(
+                        || own.map_or(1080, |(width, _)| width),
+                        |frame| frame.width,
+                    ),
+                    height: frame.as_ref().map_or_else(
+                        || own.map_or(1920, |(_, height)| height),
+                        |frame| frame.height,
+                    ),
                     look: concat_api::PIPELINE_LOOK.to_owned(), language: None,
                     // The window asks its own question when the take turns
                     // out to be Arabic, and turns captions off if the answer
