@@ -318,6 +318,7 @@ export component TitleBar inherits Rectangle {
                     text: "Elmohamdy Studio | " + root.project-name;
                     color: Theme.fg-muted;
                     font-size: Theme.fs;
+                    overflow: elide;
                 }
             }
 
@@ -410,7 +411,7 @@ export component TitleBar inherits Rectangle {
                 // "ريل: محتاج فيديو" is the longest label it carries, and a
                 // label that does not fit would spill out of the pill the
                 // same way the automatic edit's did.
-                width: 128px;
+                width: 88px;
                 height: 24px;
                 border-radius: Theme.r-sm;
                 background: reel-touch.has-hover && root.reel-enabled ? Theme.accent-soft : transparent;
