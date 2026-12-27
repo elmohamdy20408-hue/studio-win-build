@@ -134,8 +134,8 @@ impl Studio {
         let has_film = project.media.iter().any(|media| {
             media.kind == concat_project::model::MediaKind::Video && !media.path.is_empty()
         });
-        editor.set_reel_enabled(has_film);
-        editor.set_reel_label(&if has_film {
+        app.set_reel_enabled(has_film);
+        app.set_reel_label(&if has_film {
             i18n::t("titleBar.reel")
         } else {
             i18n::t("titleBar.reelNeedsVideo")

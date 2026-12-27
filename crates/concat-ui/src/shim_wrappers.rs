@@ -1783,6 +1783,9 @@ impl App {
     pub fn set_reel_busy(&self, busy: bool) {
         let _ = self.inner.set_property("reel-busy", Value::Bool(busy));
     }
+    pub fn get_reel_busy(&self) -> bool {
+        bool::try_from(self.get_prop("reel-busy").expect("get reel-busy")).expect("bool")
+    }
     /// What the reel's pill says: the action, or the plain reason it cannot
     /// run yet.
     pub fn set_reel_label(&self, label: &str) {
