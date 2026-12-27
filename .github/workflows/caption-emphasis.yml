@@ -109,6 +109,26 @@ jobs:
             --config profile.release.lto=false --config profile.release.codegen-units=16 \
             -- --nocapture 2>&1 | tee reel-command-test.log
 
+      - name: The reel, measured off the film
+        if: always()
+        shell: pwsh
+        timeout-minutes: 60
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force reel-out | Out-Null
+          $still = Join-Path $env:GITHUB_WORKSPACE "reel-out\still.mp4"
+          $moving = Join-Path $env:GITHUB_WORKSPACE "reel-out\moving.mp4"
+          # A locked-off picture and a busy one, both with a silent track so
+          # the sources are the films the reel expects.
+          & ffmpeg -v error -f lavfi -i "color=c=0x204060:s=1080x1920:r=30:d=6" -f lavfi -i "anullsrc=r=48000:cl=stereo" -shortest -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -c:a aac -y $still
+          if ($LASTEXITCODE -ne 0) { throw "the still source failed" }
+          & ffmpeg -v error -f lavfi -i "testsrc2=s=1080x1920:r=30:d=6" -f lavfi -i "anullsrc=r=48000:cl=stereo" -shortest -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -c:a aac -y $moving
+          if ($LASTEXITCODE -ne 0) { throw "the moving source failed" }
+          cargo run --release -p concat-api --example reel_check \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            -- $still $moving (Join-Path $env:GITHUB_WORKSPACE "reel-out") 6.0 2>&1 | Tee-Object -FilePath reel-measured.log
+          if ($LASTEXITCODE -ne 0) { throw "the reel run failed" }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -119,4 +139,5 @@ jobs:
             reel-test.log
             reel-command-test.log
             api-check.log
+            reel-measured.log
           if-no-files-found: warn
