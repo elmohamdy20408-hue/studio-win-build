@@ -92,7 +92,10 @@ impl Api {
             ));
         }
         let words: usize = segments.iter().map(|segment| segment.text.split_whitespace().count()).sum();
-        let speaking_seconds: f64 = segments.iter().map(|segment| (segment.end - segment.start).max(0.0)).sum();
+        // Never a negative zero: a film with no speech says nothing, and it
+        // says it as 0.000 rather than -0.000.
+        let speaking_seconds: f64 =
+            segments.iter().map(|segment| (segment.end - segment.start).max(0.0)).sum::<f64>() + 0.0;
 
         // The cuts.
         let (cuts, _) = concat_host::reel_motion::cuts_between(&source, 0.0, seconds).map_err(ApiError::failed)?;

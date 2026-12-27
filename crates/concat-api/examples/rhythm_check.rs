@@ -1,7 +1,11 @@
-//! Measure a reference clip's rhythm and a produced film's, and say how far
-//! the produced one sits from the reference on each measure.
+//! Measure the rhythm of each film named, then say how far each later film
+//! sits from the first, which is the reference.
 //!
-//!     cargo run -p concat-api --example rhythm_check -- <reference.mp4> <produced.mp4> [language]
+//!     cargo run -p concat-api --example rhythm_check -- <reference> <film>... [language]
+//!
+//! Each film is measured once, in this one process: the transcriber loads
+//! its model per run, and loading it twice to measure twice is minutes of
+//! waiting for nothing.
 
 use concat_api::{Api, RhythmReport};
 use concat_project::rhythm::{compare, Rhythm, TOLERANCE};
@@ -30,24 +34,34 @@ fn print_one(label: &str, report: &RhythmReport) {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 2 {
-        eprintln!("usage: rhythm_check <reference> <produced> [language]");
+        eprintln!("usage: rhythm_check <reference> <film>... [language]");
         std::process::exit(2);
     }
-    let language = args.get(2).map(String::as_str);
+    // A trailing two-letter language code is the transcriber's, not a film.
+    let language = args
+        .last()
+        .filter(|last| last.len() <= 3 && last.chars().all(|c| c.is_ascii_alphabetic()))
+        .map(|code| args.pop().map(String::as_str).unwrap_or(code.as_str()));
     let mut api = Api::new(Arc::new(|_event: concat_api::Event| {})).expect("an api");
-    let reference = api.rhythm(&args[0], language, true).expect("the reference's rhythm");
-    let produced = api.rhythm(&args[1], language, true).expect("the produced film's rhythm");
-    print_one("reference", &reference);
-    print_one("produced", &produced);
-    let comparison = compare(rhythm_of(&reference), rhythm_of(&produced));
-    println!(
-        "distance: words {:.1}% , cuts {:.1}% (worst {:.1}%, tolerance {:.0}%) -> {}",
-        comparison.words * 100.0,
-        comparison.cuts * 100.0,
-        comparison.worst() * 100.0,
-        TOLERANCE * 100.0,
-        if comparison.within_tolerance() { "inside" } else { "outside" }
-    );
+    let mut measured: Vec<(String, RhythmReport)> = Vec::new();
+    for path in &args {
+        let report = api.rhythm(path, language, true).expect("a rhythm");
+        print_one(path, &report);
+        measured.push((path.clone(), report));
+    }
+    let reference = rhythm_of(&measured[0].1);
+    for (path, report) in &measured[1..] {
+        let comparison = compare(reference, rhythm_of(report));
+        println!(
+            "distance {path} from {}: words {:.1}%, cuts {:.1}% (worst {:.1}%, tolerance {:.0}%) -> {}",
+            measured[0].0,
+            comparison.words * 100.0,
+            comparison.cuts * 100.0,
+            comparison.worst() * 100.0,
+            TOLERANCE * 100.0,
+            if comparison.within_tolerance() { "inside" } else { "outside" }
+        );
+    }
 }
