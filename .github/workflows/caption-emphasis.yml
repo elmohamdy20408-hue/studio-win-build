@@ -59,6 +59,14 @@ jobs:
         with:
           key: caption-emphasis
 
+      - name: The api compiles with the reel in it
+        shell: bash
+        timeout-minutes: 60
+        run: |
+          set -o pipefail
+          cargo check --release -p concat-api \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee api-check.log
+
       - name: The rule that picks the word
         shell: bash
         timeout-minutes: 60
@@ -110,4 +118,5 @@ jobs:
             ink-test.log
             reel-test.log
             reel-command-test.log
+            api-check.log
           if-no-files-found: warn
