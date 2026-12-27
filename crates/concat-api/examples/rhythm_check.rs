@@ -40,10 +40,14 @@ fn main() {
         std::process::exit(2);
     }
     // A trailing two-letter language code is the transcriber's, not a film.
-    let language = args
+    let mut language: Option<String> = None;
+    if args
         .last()
-        .filter(|last| last.len() <= 3 && last.chars().all(|c| c.is_ascii_alphabetic()))
-        .map(|code| args.pop().map(String::as_str).unwrap_or(code.as_str()));
+        .is_some_and(|last| last.len() <= 3 && last.chars().all(|c| c.is_ascii_alphabetic()))
+    {
+        language = args.pop();
+    }
+    let language = language.as_deref();
     let mut api = Api::new(Arc::new(|_event: concat_api::Event| {})).expect("an api");
     let mut measured: Vec<(String, RhythmReport)> = Vec::new();
     for path in &args {
