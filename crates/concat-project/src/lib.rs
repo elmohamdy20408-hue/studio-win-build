@@ -30,6 +30,7 @@ pub mod elmohamdy_studio_ops;
 pub mod model;
 pub mod placement;
 pub mod reel;
+pub mod rhythm;
 pub mod runs;
 pub mod source_review;
 pub mod speed;
