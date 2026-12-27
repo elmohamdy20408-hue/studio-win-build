@@ -29,6 +29,7 @@ pub mod editor;
 pub mod elmohamdy_studio_ops;
 pub mod model;
 pub mod placement;
+pub mod reel;
 pub mod runs;
 pub mod source_review;
 pub mod speed;
