@@ -19,6 +19,25 @@ impl Studio {
 
     // ── publishing ──
 
+    /// The reel's pill: whether it can run, and what it says.
+    ///
+    /// It runs on the project's own films - a video with a picture and a
+    /// path is what the measurement needs - so a project with none shows
+    /// the reason in place of the action rather than refusing after the
+    /// press. The filesystem is not asked here: this runs on every drag.
+    pub(crate) fn reel_pill(project: &concat_project::model::Project) -> (bool, String) {
+        let has_film = project.media.iter().any(|media| {
+            media.kind == concat_project::model::MediaKind::Video && !media.path.is_empty()
+        });
+        let label = if has_film {
+            i18n::t("titleBar.reel")
+        } else {
+            i18n::t("titleBar.reelNeedsVideo")
+        };
+        (has_film, label)
+    }
+
+
     pub fn publish(&self, app: &App, models: &Models) {
         // The tray's three menu labels and the tooltips' bare-letter
         // hints, spelled from the keymap so a rebind moves the words
@@ -128,18 +147,10 @@ impl Studio {
         let editor = app.global::<Editor>();
         let project = self.project();
         // The reel can only run on a film: its pill says so before the
-        // press rather than refusing after it. A media item with a picture
-        // and a path is what the measurement needs; the filesystem is not
-        // asked on every drag.
-        let has_film = project.media.iter().any(|media| {
-            media.kind == concat_project::model::MediaKind::Video && !media.path.is_empty()
-        });
-        app.set_reel_enabled(has_film);
-        app.set_reel_label(&if has_film {
-            i18n::t("titleBar.reel")
-        } else {
-            i18n::t("titleBar.reelNeedsVideo")
-        });
+        // press rather than refusing after it.
+        let (enabled, label) = Studio::reel_pill(project);
+        app.set_reel_enabled(enabled);
+        app.set_reel_label(&label);
         sync(
             &models.tabs,
             project
@@ -560,5 +571,53 @@ impl Studio {
         }
         sync(&models.visual_wheels, wheel_groups);
         sync(&models.visual_curves, curve_groups);
+    }
+}
+
+#[cfg(test)]
+mod reel_pill_tests {
+    use super::*;
+    use concat_project::model::{MediaItem, MediaKind, Project};
+
+    fn project(media: Vec<MediaItem>) -> Project {
+        let mut project = Project::new();
+        project.media = media;
+        project
+    }
+
+    fn item(kind: MediaKind, path: &str) -> MediaItem {
+        MediaItem {
+            id: format!("m-{path}"),
+            name: path.to_owned(),
+            path: path.to_owned(),
+            kind,
+            width: Some(1080),
+            height: Some(1920),
+            duration: Some(6.0),
+            ..MediaItem::default()
+        }
+    }
+
+    /// A project with no film says why the reel cannot run, in place of the
+    /// action, and cannot be pressed.
+    #[test]
+    fn a_project_with_no_video_shows_the_reason_and_stays_shut() {
+        let (enabled, label) = Studio::reel_pill(&project(Vec::new()));
+        assert!(!enabled);
+        assert_eq!(label, i18n::t("titleBar.reelNeedsVideo"));
+        // A picture with no path is not a film either.
+        let (enabled, _) = Studio::reel_pill(&project(vec![item(MediaKind::Video, "")]));
+        assert!(!enabled, "a video with no path has nothing to measure");
+        // An image is not a film.
+        let (enabled, _) = Studio::reel_pill(&project(vec![item(MediaKind::Image, "/still.png")]));
+        assert!(!enabled, "an image has no motion to measure");
+    }
+
+    /// A project with a film offers the action.
+    #[test]
+    fn a_project_with_a_film_offers_the_action() {
+        let (enabled, label) = Studio::reel_pill(&project(vec![item(MediaKind::Video, "/take.mp4")]));
+        assert!(enabled);
+        assert_eq!(label, i18n::t("titleBar.reel"));
     }
 }
