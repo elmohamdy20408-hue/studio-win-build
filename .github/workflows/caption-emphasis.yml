@@ -91,6 +91,16 @@ jobs:
             --config profile.release.lto=false --config profile.release.codegen-units=16 \
             -- --nocapture 2>&1 | tee reel-test.log
 
+      - name: The reel command
+        if: always()
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          cargo test --release -p concat-project --test reel_command \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            -- --nocapture 2>&1 | tee reel-command-test.log
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -99,4 +109,5 @@ jobs:
             rule-test.log
             ink-test.log
             reel-test.log
+            reel-command-test.log
           if-no-files-found: warn
