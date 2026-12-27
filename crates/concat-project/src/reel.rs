@@ -14,7 +14,10 @@
 //! sampler reports it.
 
 /// The shortest a window may be, in seconds: the floor of the person's
-/// "every 1 to 1.5 seconds".
+/// "every 1 to 1.5 seconds". A rate whose second is not a whole number of
+/// frames puts the window on the nearest frame, so 23.976 fps cuts a still
+/// at 24 frames - 1.001 s, a millisecond past the second, which is the
+/// closest a whole frame comes.
 pub const SHORTEST: f64 = 1.0;
 
 /// The longest a window may be, in seconds.
@@ -111,8 +114,13 @@ pub fn plan(
     if !rate.is_finite() || rate <= 0.0 {
         return Err(Error::Rate);
     }
+    // Whole frames, and as close to the two lengths as a frame allows: at
+    // 23.976 fps a second is 23.976 frames, so the shortest window is the
+    // nearest frame count (24 frames, 1.001 s) and the longest is the last
+    // one that does not pass one and a half (35 frames, 1.460 s). Rounding
+    // the longest up would pass it, which the rule forbids.
     let shortest = ((SHORTEST * rate).round() as u64).max(1);
-    let longest = ((LONGEST * rate).round() as u64).max(shortest);
+    let longest = ((LONGEST * rate).floor() as u64).max(shortest);
     let mut windows = Vec::new();
     let mut at_source = vec![0.0_f64; sources.len()];
     let mut placed_frames = 0_u64;

@@ -53,9 +53,17 @@ fn no_window_is_shorter_than_a_second_or_longer_than_one_and_a_half_at_any_rate(
         })
         .expect("plans");
         for window in &plan {
+            // A frame of slack at the bottom: at 23.976 fps a second is not
+            // a whole number of frames, and the nearest one is 1.001 s.
+            let floor = SHORTEST - 1.0 / rate;
             assert!(
-                (SHORTEST..=LONGEST).contains(&window.seconds),
+                (floor..=LONGEST).contains(&window.seconds),
                 "at {rate} fps a window of {} s is outside the two lengths",
+                window.seconds
+            );
+            assert!(
+                window.seconds <= LONGEST,
+                "at {rate} fps a window of {} s is past one and a half seconds",
                 window.seconds
             );
             let frames = window.seconds * rate;

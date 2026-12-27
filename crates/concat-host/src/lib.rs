@@ -49,6 +49,7 @@ pub mod silence;
 pub mod sounds;
 pub mod stabilize;
 pub mod templates;
+pub mod reel_motion;
 pub mod titles;
 pub mod updates;
 pub mod voices;
