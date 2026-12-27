@@ -24,8 +24,10 @@ mod clips;
 mod crop_flash;
 mod first_cut;
 mod paper_cut;
+mod reel;
 pub use first_cut::source_bound as first_cut_source_bound;
 pub use paper_cut::PaperCutShot;
+pub use reel::ReelWindow;
 pub mod animated_counter;
 pub mod auto_edit;
 pub mod biomech_overlays;
@@ -395,6 +397,16 @@ pub enum Command {
         #[serde(default)]
         center_sources: bool,
         /// Preserve recorded source sound when true; mute the new clips otherwise.
+        keep_audio: bool,
+    },
+    /// Lay a reel's windows on a new editable timeline, in the order given.
+    /// The pacing that chose the windows is `crate::reel::plan`; this places
+    /// what it chose. Existing timelines and media stay unchanged.
+    AssembleReel {
+        /// 1..=2000 windows, each a source, a start in it and a length.
+        windows: Vec<ReelWindow>,
+        /// Preserve recorded source sound when true; mute the new clips otherwise.
+        #[serde(default)]
         keep_audio: bool,
     },
     /// Assemble explicit source ranges and editorial reasons on a separate timeline.
@@ -1561,6 +1573,9 @@ pub fn apply_with_preflight(
             paper_cut::apply(project, mint, shots, keep_audio)
         }
         Command::AssembleCropFlash { shots } => crop_flash::apply(project, mint, shots),
+        Command::AssembleReel { windows, keep_audio } => {
+            reel::apply(project, mint, windows, keep_audio)
+        }
         Command::AssembleFirstCut {
             media_ids,
             source_durations,
