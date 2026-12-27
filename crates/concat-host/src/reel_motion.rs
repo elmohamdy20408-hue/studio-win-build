@@ -10,7 +10,7 @@
 
 use concat_core::frame::Frame;
 use concat_core::time::Rational;
-use concat_media::{DecodeOptions, Decoder};
+use concat_media::{DecodeOptions, Decoder, FrameSource};
 
 /// The width every window is measured at.
 pub const SAMPLE_WIDTH: u32 = 160;
