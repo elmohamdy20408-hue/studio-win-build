@@ -158,6 +158,15 @@ export component TitleBar inherits Rectangle {
     callback automatic-edit();
     in property <bool> automatic-edit-visible: false;
     in property <bool> automatic-edit-busy: false;
+    /// The reel: cuts the project's own films into shots of one to one and
+    /// a half seconds. The label carries either the action or the plain
+    /// reason it cannot run yet - there is no film to measure - so the
+    /// person reads why before pressing, not after.
+    callback reel();
+    in property <bool> reel-visible: false;
+    in property <bool> reel-busy: false;
+    in property <string> reel-label: "";
+    in property <bool> reel-enabled: false;
 
     height: 32px;
     // The window's ground, not a panel's: the strip is the frame the panes
@@ -389,6 +398,41 @@ export component TitleBar inherits Rectangle {
                     enabled: !root.automatic-edit-busy;
                     mouse-cursor: pointer;
                     clicked => { root.automatic-edit(); }
+                }
+            }
+        }
+
+        if root.reel-visible: VerticalLayout {
+            alignment: center;
+            padding-left: 4px;
+            Rectangle {
+                // Wide enough for the reason it shows when it cannot run:
+                // "ريل: محتاج فيديو" is the longest label it carries, and a
+                // label that does not fit would spill out of the pill the
+                // same way the automatic edit's did.
+                width: 128px;
+                height: 24px;
+                border-radius: Theme.r-sm;
+                background: reel-touch.has-hover && root.reel-enabled ? Theme.accent-soft : transparent;
+                border-width: 1px;
+                border-color: root.reel-enabled ? Theme.accent : Theme.line;
+                reel-label-text := Text {
+                    x: 9px;
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width - 18px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    text: root.reel-busy
+                        ? I18n.t("titleBar.reelBusy")
+                        : root.reel-label;
+                    color: root.reel-enabled ? Theme.accent : Theme.muted;
+                    font-size: Theme.fs;
+                }
+                reel-touch := TouchArea {
+                    enabled: !root.reel-busy && root.reel-enabled;
+                    mouse-cursor: root.reel-enabled ? pointer : default;
+                    clicked => { root.reel(); }
                 }
             }
         }

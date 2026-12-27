@@ -127,6 +127,19 @@ impl Studio {
     pub fn publish_lanes(&self, app: &App, models: &Models) {
         let editor = app.global::<Editor>();
         let project = self.project();
+        // The reel can only run on a film: its pill says so before the
+        // press rather than refusing after it. A media item with a picture
+        // and a path is what the measurement needs; the filesystem is not
+        // asked on every drag.
+        let has_film = project.media.iter().any(|media| {
+            media.kind == concat_project::model::MediaKind::Video && !media.path.is_empty()
+        });
+        editor.set_reel_enabled(has_film);
+        editor.set_reel_label(&if has_film {
+            i18n::t("titleBar.reel")
+        } else {
+            i18n::t("titleBar.reelNeedsVideo")
+        });
         sync(
             &models.tabs,
             project

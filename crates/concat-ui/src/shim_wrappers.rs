@@ -1777,6 +1777,22 @@ impl App {
     pub fn set_automatic_edit_busy(&self, busy: bool) {
         let _ = self.inner.set_property("automatic-edit-busy", Value::Bool(busy));
     }
+    pub fn on_reel(&self, f: impl Fn() + 'static) {
+        let _ = self.cb_root("reel", move |_| { f(); Value::Void });
+    }
+    pub fn set_reel_busy(&self, busy: bool) {
+        let _ = self.inner.set_property("reel-busy", Value::Bool(busy));
+    }
+    /// What the reel's pill says: the action, or the plain reason it cannot
+    /// run yet.
+    pub fn set_reel_label(&self, label: &str) {
+        let _ = self
+            .inner
+            .set_property("reel-label", Value::String(label.into()));
+    }
+    pub fn set_reel_enabled(&self, enabled: bool) {
+        let _ = self.inner.set_property("reel-enabled", Value::Bool(enabled));
+    }
     pub fn on_export_clicked(&self, f: impl FnMut() + 'static) {
         let f = std::cell::RefCell::new(f);
         self.cb_root("export-clicked", move |args: &[Value]| {

@@ -458,6 +458,12 @@ export component App inherits Window {
     callback export-clicked();
     callback automatic-edit();
     in-out property <bool> automatic-edit-busy: false;
+    /// The reel: cuts the project's own films into shots of one to one and
+    /// a half seconds, as one undo step.
+    callback reel();
+    in-out property <bool> reel-busy: false;
+    in-out property <string> reel-label: "";
+    in-out property <bool> reel-enabled: false;
 
     /// The project sheet, opened from the Details panel.
     in property <ProjectSheetData> project-sheet;
@@ -803,6 +809,11 @@ export component App inherits Window {
                 automatic-edit-visible: true;
                 automatic-edit-busy: root.automatic-edit-busy;
                 automatic-edit => { root.automatic-edit(); }
+                reel-visible: true;
+                reel-busy: root.reel-busy;
+                reel-label: root.reel-label;
+                reel-enabled: root.reel-enabled;
+                reel => { root.reel(); }
                 export-clicked => { root.export-clicked(); }
             }
 
