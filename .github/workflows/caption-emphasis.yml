@@ -81,6 +81,16 @@ jobs:
             --config profile.release.lto=false --config profile.release.codegen-units=16 \
             -- --nocapture 2>&1 | tee ink-test.log
 
+      - name: The reel's pacing
+        if: always()
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          cargo test --release -p concat-project --test reel \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            -- --nocapture 2>&1 | tee reel-test.log
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -88,4 +98,5 @@ jobs:
           path: |
             rule-test.log
             ink-test.log
+            reel-test.log
           if-no-files-found: warn
