@@ -415,7 +415,7 @@ export component TitleBar inherits Rectangle {
                 border-radius: Theme.r-sm;
                 background: reel-touch.has-hover && root.reel-enabled ? Theme.accent-soft : transparent;
                 border-width: 1px;
-                border-color: root.reel-enabled ? Theme.accent : Theme.line;
+                border-color: root.reel-enabled ? Theme.accent : Theme.fg-dim;
                 reel-label-text := Text {
                     x: 9px;
                     y: (parent.height - self.height) / 2;
@@ -426,7 +426,7 @@ export component TitleBar inherits Rectangle {
                     text: root.reel-busy
                         ? I18n.t("titleBar.reelBusy")
                         : root.reel-label;
-                    color: root.reel-enabled ? Theme.accent : Theme.muted;
+                    color: root.reel-enabled ? Theme.accent : Theme.fg-muted;
                     font-size: Theme.fs;
                 }
                 reel-touch := TouchArea {
