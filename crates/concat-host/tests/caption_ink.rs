@@ -69,6 +69,15 @@ fn the_important_word_is_bigger_and_sits_on_the_lines_baseline() {
     let (plain_top, plain_bottom) = ink(&plain, word);
     let (big_top, big_bottom) = ink(&emphasised, word);
     let ratio = (big_bottom - big_top) as f32 / (plain_bottom - plain_top).max(1) as f32;
+    println!(
+        "important word ink: plain {} px (rows {}..{}), emphasised {} px (rows {}..{}), ratio {ratio:.3}",
+        plain_bottom - plain_top,
+        plain_top,
+        plain_bottom,
+        big_bottom - big_top,
+        big_top,
+        big_bottom
+    );
     assert!(
         (1.15..1.45).contains(&ratio),
         "the important word measures about 1.3x its own plain height: {ratio}"
@@ -86,6 +95,13 @@ fn the_important_word_is_bigger_and_sits_on_the_lines_baseline() {
     let plain_height = (plain_neighbour_bottom - plain_neighbour_top).max(1) as f32;
     let big_height = (neighbour_bottom - neighbour_top).max(1) as f32;
     let neighbour_ratio = big_height / plain_height;
+    println!(
+        "baseline: emphasised word bottom {big_bottom} px, its neighbour {neighbour_bottom} px, difference {} px",
+        (big_bottom - neighbour_bottom).abs()
+    );
+    println!(
+        "neighbour ink: {plain_height:.0} px plain, {big_height:.0} px emphasised, ratio {neighbour_ratio:.3}"
+    );
     assert!(
         (0.97..1.03).contains(&neighbour_ratio),
         "its neighbour keeps its size: {neighbour_ratio}"
@@ -158,5 +174,7 @@ fn every_scale_the_rule_accepts_is_painted_inside_the_frame() {
     }
     assert!(accepted > 0, "some size takes an emphasis");
     assert!(refused > 0, "some size refuses one");
-    eprintln!("sizes taking the smaller step: {smaller_step} of {}", accepted + refused);
+    println!(
+        "fit rule over 41 sizes: {accepted} took an emphasis, {smaller_step} of those the 1.15x step, {refused} refused it"
+    );
 }
