@@ -2372,6 +2372,136 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         });
     });
 
+    // The reel: the project's own films, cut into shots of one to one and a
+    // half seconds, as one undo step. The measurement runs on a worker - it
+    // decodes a second of every window - and the placement lands on the
+    // window thread, so one press is one undo.
+    app.on_reel(|| {
+        Shell::with(|shell, app| {
+            if app.get_reel_busy() {
+                return;
+            }
+            let films: Vec<(String, String, f64)> = {
+                let studio = shell.studio.borrow();
+                let project = studio.project();
+                project
+                    .media
+                    .iter()
+                    .filter(|media| media.kind == concat_project::model::MediaKind::Video)
+                    .filter(|media| !media.path.is_empty())
+                    .filter_map(|media| {
+                        media
+                            .duration
+                            .filter(|seconds| seconds.is_finite() && *seconds > 0.0)
+                            .map(|seconds| (media.id.clone(), media.path.clone(), seconds))
+                    })
+                    .collect()
+            };
+            if films.is_empty() {
+                app.set_reel_busy(false);
+                let message = t("reel.noFilm");
+                shell.studio.borrow_mut().notify(&message, true);
+                return;
+            }
+            let rate = shell.studio.borrow().project().active().video.rate();
+            app.set_reel_busy(true);
+            host::spawn_in_project(
+                move || {
+                    // A film that will not decode has no motion to measure,
+                    // and a reel cut blind is not what was asked for: the
+                    // first second of each is read before anything is
+                    // planned, and a refusal names the file.
+                    for (_, path, seconds) in &films {
+                        let window = seconds.min(concat_project::reel::SHORTEST);
+                        if concat_host::reel_motion::window_motion(path, 0.0, window).is_err() {
+                            return Err(path.clone());
+                        }
+                    }
+                    let sources: Vec<concat_project::reel::Source> = films
+                        .iter()
+                        .map(|(id, _, seconds)| concat_project::reel::Source {
+                            id: id.clone(),
+                            seconds: *seconds,
+                        })
+                        .collect();
+                    let mut measured: std::collections::HashMap<(usize, u64), f64> =
+                        std::collections::HashMap::new();
+                    let mut motion = |index: usize, start: f64| -> f64 {
+                        let key = (index, (start * 1000.0).round() as u64);
+                        if let Some(found) = measured.get(&key) {
+                            return *found;
+                        }
+                        let value = concat_host::reel_motion::window_motion(
+                            &films[index].1,
+                            start,
+                            concat_project::reel::SHORTEST,
+                        )
+                        .unwrap_or(0.0);
+                        measured.insert(key, value);
+                        value
+                    };
+                    // Thirty seconds is a reel; a shorter project makes a
+                    // shorter one, because the planner stops when its
+                    // sources do.
+                    match concat_project::reel::plan(&sources, 30.0, rate, motion) {
+                        Ok(planned) if !planned.is_empty() => Ok(planned
+                            .into_iter()
+                            .map(|window| concat_project::commands::ReelWindow {
+                                media_id: sources[window.source].id.clone(),
+                                source_start: window.start,
+                                frames: (window.seconds * rate).round() as u64,
+                            })
+                            .collect::<Vec<_>>()),
+                        _ => Err(String::new()),
+                    }
+                },
+                |studio, app, _, result| {
+                    app.set_reel_busy(false);
+                    match result {
+                        Ok(windows) => {
+                            let shots = windows.len();
+                            let shortest = windows
+                                .iter()
+                                .map(|window| window.frames as f64 / rate)
+                                .fold(f64::INFINITY, f64::min);
+                            let longest = windows
+                                .iter()
+                                .map(|window| window.frames as f64 / rate)
+                                .fold(0.0_f64, f64::max);
+                            if studio
+                                .apply(concat_project::Command::AssembleReel {
+                                    windows,
+                                    keep_audio: false,
+                                })
+                                .is_some()
+                            {
+                                studio.selection.clear();
+                                studio.seek(0.0);
+                                let message = tf(
+                                    "reel.created",
+                                    &[
+                                        &shots.to_string(),
+                                        &format!("{shortest:.1}"),
+                                        &format!("{longest:.1}"),
+                                    ],
+                                );
+                                studio.notify(&message, false);
+                            }
+                        }
+                        Err(path) if !path.is_empty() => {
+                            let message = tf("reel.sourceUnreadable", &[&path]);
+                            studio.notify(&message, true);
+                        }
+                        Err(_) => {
+                            let message = t("reel.tooShort");
+                            studio.notify(&message, true);
+                        }
+                    }
+                },
+            );
+        });
+    });
+
     app.on_automatic_edit(|| {
         host::pick_files_then(
             "مونتاج أوتوماتيك: اختار فيديو".to_owned(),
