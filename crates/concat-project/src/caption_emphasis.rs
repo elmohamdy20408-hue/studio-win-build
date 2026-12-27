@@ -149,14 +149,24 @@ pub fn runs_for(content: &str, scale: f64) -> Vec<TextRun> {
     runs
 }
 
-/// Which scale to give a line, from what the line measures at each
-/// candidate size: the bigger one when it fits inside `limit`, the smaller
-/// when the bigger one does not, and nothing when neither does - the line
-/// itself is then too wide and the caller shrinks it as it always has.
-pub fn scale_that_fits(at_scale: f64, at_narrow: f64, limit: f64) -> Option<f64> {
-    if at_scale <= limit {
+/// What a line measures when it is painted: the width of its block in
+/// pixels, and how many rows its words took.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fit {
+    pub width: f64,
+    pub rows: usize,
+}
+
+/// Which scale to give a line, from what it measures plain and at each
+/// candidate size: the bigger one when it fits inside `limit` and is still
+/// the same number of rows, the smaller one when the bigger does not, and
+/// nothing when neither does - the line keeps its plain look rather than
+/// re-wrapping into a row the caption never had.
+pub fn scale_that_fits(plain: Fit, at_scale: Fit, at_narrow: Fit, limit: f64) -> Option<f64> {
+    let keeps = |fit: &Fit| fit.width <= limit && fit.rows <= plain.rows;
+    if keeps(&at_scale) {
         Some(SCALE)
-    } else if at_narrow <= limit {
+    } else if keeps(&at_narrow) {
         Some(NARROW_SCALE)
     } else {
         None

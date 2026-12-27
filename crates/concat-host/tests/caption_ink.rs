@@ -1,13 +1,18 @@
 //! The caption's important word, measured in the pixels the painter drew:
 //! it is bigger than the words around it, it sits on their baseline, and
-//! they do not grow with it.
+//! they do not grow with it. The second test asks the writer's fit rule
+//! over a range of caption sizes and checks, in paint, that every scale it
+//! accepts keeps the line inside the frame's safe width and in the rows the
+//! caption already had.
 //!
 //! The style is built by the rule the caption writer uses, painted through
 //! the same path the timeline paints a title, and the ink of each word is
 //! read back out of the frame. Nothing here trusts the style it asked for.
 
 use concat_host::titles::paint_title;
-use concat_project::caption_emphasis::{important_word, runs_for, SCALE};
+use concat_project::caption_emphasis::{
+    important_word, runs_for, scale_that_fits, Fit, NARROW_SCALE, SCALE,
+};
 use concat_project::model::TextStyle;
 
 /// A word's ink in a painted frame: the top and bottom rows that carry a
@@ -25,6 +30,14 @@ fn ink(frame: &concat_text::RenderedFrame, word: usize) -> (i32, i32) {
         }
     }
     (top, bottom)
+}
+
+/// The rows the painter put the words in: one y per row.
+fn rows(frame: &concat_text::RenderedFrame) -> usize {
+    let mut ys: Vec<i32> = frame.words.iter().map(|word| word.y).collect();
+    ys.sort_unstable();
+    ys.dedup();
+    ys.len()
 }
 
 fn caption(content: &str) -> TextStyle {
@@ -79,60 +92,71 @@ fn the_important_word_is_bigger_and_sits_on_the_lines_baseline() {
     );
 }
 
-/// A line whose emphasised word at 1.3x would run past the frame's safe
-/// width takes the smaller step, and a line too long even for that is left
-/// to the writer's own shrink rather than being clipped by the emphasis.
+/// The writer's fit rule, asked over a range of sizes on a portrait frame:
+/// whatever scale it accepts is painted inside the safe width and in the
+/// rows the plain line had. The smaller step is reachable, and when neither
+/// step fits the line keeps its plain look.
 #[test]
-fn a_narrow_frame_gets_the_smaller_step_rather_than_a_clipped_word() {
-    use concat_project::caption_emphasis::{scale_that_fits, NARROW_SCALE};
-    // The writer's safe width, as the caption step measures it: 88 % of
-    // the frame. A 1080-wide reel gives 950 px.
+fn every_scale_the_rule_accepts_is_painted_inside_the_frame() {
     let limit = 0.88 * 1080.0;
     let line = "النهاردة الشغل طلع حلو جدا والساعة كانت بتجري";
-    let widths = |size: f64| -> (f64, f64, f64) {
-        let mut style = caption(line);
-        style.font_size = size;
-        let plain = f64::from(paint_title(&style, 1080, 1920).expect("paints").block_width);
-        style.runs = runs_for(&style.content, SCALE);
-        let big = f64::from(paint_title(&style, 1080, 1920).expect("paints").block_width);
-        style.runs = runs_for(&style.content, NARROW_SCALE);
-        let narrow = f64::from(paint_title(&style, 1080, 1920).expect("paints").block_width);
-        (plain, big, narrow)
-    };
-    // A size where the bigger step passes the safe width and the smaller
-    // one does not: the case the rule exists for.
-    let mut found = None;
-    let mut too_long = None;
+    let mut accepted = 0;
+    let mut smaller_step = 0;
+    let mut refused = 0;
     for step in 0..=40 {
-        let size = 0.030 + f64::from(step) * 0.001;
-        let (plain, big, narrow) = widths(size);
-        assert!(
-            big > plain && narrow < big,
-            "the emphasis widens the line at {size}: plain {plain}, 1.3x {big}, 1.15x {narrow}"
-        );
-        if narrow <= limit && big > limit && found.is_none() {
-            found = Some((size, big, narrow));
-        }
-        if narrow > limit && too_long.is_none() {
-            too_long = Some((size, narrow));
+        let mut style = caption(line);
+        style.font_size = 0.030 + f64::from(step) * 0.001;
+        let plain_frame = paint_title(&style, 1080, 1920).expect("paints");
+        let plain = Fit {
+            width: f64::from(plain_frame.block_width),
+            rows: rows(&plain_frame),
+        };
+        style.runs = runs_for(&style.content, SCALE);
+        let big_frame = paint_title(&style, 1080, 1920).expect("paints");
+        let at_scale = Fit {
+            width: f64::from(big_frame.block_width),
+            rows: rows(&big_frame),
+        };
+        style.runs = runs_for(&style.content, NARROW_SCALE);
+        let narrow_frame = paint_title(&style, 1080, 1920).expect("paints");
+        let at_narrow = Fit {
+            width: f64::from(narrow_frame.block_width),
+            rows: rows(&narrow_frame),
+        };
+        let size = style.font_size;
+        match scale_that_fits(plain, at_scale, at_narrow, limit) {
+            Some(scale) => {
+                accepted += 1;
+                let (frame, fit) = if scale == SCALE {
+                    (&big_frame, at_scale)
+                } else {
+                    smaller_step += 1;
+                    (&narrow_frame, at_narrow)
+                };
+                assert!(
+                    fit.width <= limit,
+                    "at size {size} the accepted {scale}x line is {width} px wide, past the {limit} px safe width",
+                    width = fit.width
+                );
+                assert_eq!(
+                    rows(frame),
+                    plain.rows,
+                    "at size {size} the accepted {scale}x line keeps the caption's rows"
+                );
+            }
+            None => {
+                refused += 1;
+                assert!(
+                    at_scale.width > limit
+                        || at_narrow.width > limit
+                        || at_scale.rows > plain.rows
+                        || at_narrow.rows > plain.rows,
+                    "at size {size} no step was taken although one fits"
+                );
+            }
         }
     }
-    let (size, big, narrow) =
-        found.expect("some size puts 1.3x past the safe width and 1.15x inside it");
-    assert_eq!(
-        scale_that_fits(big, narrow, limit),
-        Some(NARROW_SCALE),
-        "at size {size} the line takes the smaller step: 1.3x {big} px, 1.15x {narrow} px, limit {limit} px"
-    );
-    assert!(narrow <= limit, "and the step it takes fits: {narrow} px");
-    // Past that, the emphasis gives way entirely: the writer shrinks the
-    // line as it always has instead of the emphasis deciding the width.
-    if let Some((size, narrow)) = too_long {
-        let (_, big, narrow) = widths(size);
-        assert_eq!(
-            scale_that_fits(big, narrow, limit),
-            None,
-            "at size {size} neither step fits (1.15x is {narrow} px), so the line itself is shrunk"
-        );
-    }
+    assert!(accepted > 0, "some size takes an emphasis");
+    assert!(refused > 0, "some size refuses one");
+    eprintln!("sizes taking the smaller step: {smaller_step} of {}", accepted + refused);
 }

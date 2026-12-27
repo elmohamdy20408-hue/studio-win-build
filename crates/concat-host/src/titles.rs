@@ -353,6 +353,28 @@ impl Titles {
         out
     }
 
+    /// How many rows a title's words are painted in, and how wide its block
+    /// comes out: what the caption writer asks before it makes a word
+    /// bigger, since an emphasis that re-wraps the line - a third row on a
+    /// portrait frame - is not the emphasis anyone asked for.
+    pub fn rows_and_width(
+        &self,
+        project: &Project,
+        style: &TextStyle,
+        width: u32,
+        height: u32,
+    ) -> Result<(usize, f32), String> {
+        let title = title_style(style);
+        let mut fonts = self.fonts.lock().unwrap_or_else(|e| e.into_inner());
+        let fonts = self.fonts_for(project, &mut fonts);
+        let rendered =
+            concat_text::render_frame(fonts, &title, width, height).map_err(|e| e.to_string())?;
+        let mut rows: Vec<i32> = rendered.words.iter().map(|word| word.y).collect();
+        rows.sort_unstable();
+        rows.dedup();
+        Ok((rows.len(), rendered.block_width as f32))
+    }
+
     /// One style at one size, painted in memory: the name the monitor is
     /// to hold the pixels under, the block, and the pixels.
     fn painted_live(

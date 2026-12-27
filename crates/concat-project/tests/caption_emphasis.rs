@@ -67,9 +67,28 @@ fn runs_land_on_the_right_line_of_two() {
 
 #[test]
 fn the_bigger_scale_gives_way_to_the_smaller_one_only_when_it_must() {
-    assert_eq!(scale_that_fits(900.0, 800.0, 950.0), Some(SCALE));
-    assert_eq!(scale_that_fits(1000.0, 800.0, 950.0), Some(NARROW_SCALE));
-    assert_eq!(scale_that_fits(1200.0, 1100.0, 950.0), None);
+    let plain = Fit { width: 900.0, rows: 1 };
+    // The bigger step fits the width and keeps one row: it is the one.
+    assert_eq!(
+        scale_that_fits(plain, Fit { width: 940.0, rows: 1 }, Fit { width: 920.0, rows: 1 }, 950.0),
+        Some(SCALE)
+    );
+    // Too wide at 1.3x, inside at 1.15x: the smaller step.
+    assert_eq!(
+        scale_that_fits(plain, Fit { width: 1010.0, rows: 1 }, Fit { width: 940.0, rows: 1 }, 950.0),
+        Some(NARROW_SCALE)
+    );
+    // An emphasis that re-wraps the line - a third row - is not taken even
+    // when it would be narrower: the caption keeps the shape it was given.
+    assert_eq!(
+        scale_that_fits(plain, Fit { width: 880.0, rows: 2 }, Fit { width: 860.0, rows: 2 }, 950.0),
+        None
+    );
+    // Neither step fits: no emphasis at all, rather than a clipped word.
+    assert_eq!(
+        scale_that_fits(plain, Fit { width: 1200.0, rows: 1 }, Fit { width: 1100.0, rows: 1 }, 950.0),
+        None
+    );
 }
 
 #[test]
