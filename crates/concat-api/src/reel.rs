@@ -6,7 +6,8 @@
 //! rather than on anything the container claims.
 
 use super::*;
-use concat_project::commands::ReelWindow;
+use concat_project::commands::{ClipPatch, ReelWindow};
+use concat_project::model::AppliedFilter;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
