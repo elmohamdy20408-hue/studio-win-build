@@ -62,13 +62,17 @@ jobs:
       - name: The rule that picks the word
         shell: bash
         timeout-minutes: 60
+        # The rule's tests are an integration test, not the crate's unit
+        # tests: concat-project's own test module has not compiled since the
+        # document settings gained a language field, and that is a separate
+        # repair. This checks the rule itself either way.
         run: |
           set -o pipefail
-          cargo test --release -p concat-project --lib \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 \
-            caption_emphasis 2>&1 | tee rule-test.log
+          cargo test --release -p concat-project --test caption_emphasis \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee rule-test.log
 
       - name: The pixels it is drawn with
+        if: always()
         shell: bash
         timeout-minutes: 60
         run: |
