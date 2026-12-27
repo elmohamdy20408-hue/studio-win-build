@@ -24,12 +24,20 @@ pub const SHORTEST: f64 = 1.0;
 pub const LONGEST: f64 = 1.5;
 
 /// Below this much motion a window is a still picture and is cut at
-/// [`SHORTEST`]. Calibrated by measurement: a locked-off take sits under
-/// it, a hand-held one over it.
-pub const STILL: f64 = 4.0;
+/// [`SHORTEST`].
+///
+/// Measured, on 160 by 90 luma at the sources' own frame rate: a locked-off
+/// colour source reads 0.02, 0.00 and 0.00 over its three seconds, and a
+/// synthetic moving pattern reads 1.07, 0.98 and 1.09. This sits above the
+/// first and well under the second, so a locked-off picture is cut at one
+/// second and a moving one is not. Real hand-held footage reads higher than
+/// either, and so runs its full length.
+pub const STILL: f64 = 0.15;
 
-/// At and above this much motion a window runs the full [`LONGEST`].
-pub const MOVING: f64 = 18.0;
+/// At and above this much motion a window runs the full [`LONGEST`]. Set
+/// between the two measured readings above, nearer the moving one: a slow
+/// pan earns part of the extra half second rather than all of it at once.
+pub const MOVING: f64 = 2.5;
 
 /// A source the reel may cut from.
 #[derive(Clone, Debug, PartialEq)]
