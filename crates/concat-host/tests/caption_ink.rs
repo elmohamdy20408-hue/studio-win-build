@@ -80,35 +80,59 @@ fn the_important_word_is_bigger_and_sits_on_the_lines_baseline() {
 }
 
 /// A line whose emphasised word at 1.3x would run past the frame's safe
-/// width keeps the smaller step: the caption's own writer picks the scale,
-/// and the painted line stays inside the frame it was given.
+/// width takes the smaller step, and a line too long even for that is left
+/// to the writer's own shrink rather than being clipped by the emphasis.
 #[test]
 fn a_narrow_frame_gets_the_smaller_step_rather_than_a_clipped_word() {
     use concat_project::caption_emphasis::{scale_that_fits, NARROW_SCALE};
     // The writer's safe width, as the caption step measures it: 88 % of
     // the frame. A 1080-wide reel gives 950 px.
     let limit = 0.88 * 1080.0;
-    let wide = "النهاردة الشغل طلع حلو جدا والساعة كانت بتجري";
-    let mut style = caption(wide);
-    style.font_size = 0.055;
-    let plain_width = f64::from(paint_title(&style, 1080, 1920).expect("paints").block_width);
-    style.runs = runs_for(&style.content, SCALE);
-    let big_width = f64::from(paint_title(&style, 1080, 1920).expect("paints").block_width);
-    style.runs = runs_for(&style.content, NARROW_SCALE);
-    let narrow_width = f64::from(paint_title(&style, 1080, 1920).expect("paints").block_width);
-    assert!(
-        big_width > plain_width && narrow_width < big_width,
-        "the emphasis widens the line: plain {plain_width}, 1.3x {big_width}, 1.15x {narrow_width}"
-    );
-    let scale = scale_that_fits(big_width, narrow_width, limit);
-    if big_width > limit {
-        assert_eq!(
-            scale,
-            Some(NARROW_SCALE),
-            "a line whose 1.3x word passes the {limit} px safe width takes the smaller step: {big_width} px"
+    let line = "النهاردة الشغل طلع حلو جدا والساعة كانت بتجري";
+    let widths = |size: f64| -> (f64, f64, f64) {
+        let mut style = caption(line);
+        style.font_size = size;
+        let plain = f64::from(paint_title(&style, 1080, 1920).expect("paints").block_width);
+        style.runs = runs_for(&style.content, SCALE);
+        let big = f64::from(paint_title(&style, 1080, 1920).expect("paints").block_width);
+        style.runs = runs_for(&style.content, NARROW_SCALE);
+        let narrow = f64::from(paint_title(&style, 1080, 1920).expect("paints").block_width);
+        (plain, big, narrow)
+    };
+    // A size where the bigger step passes the safe width and the smaller
+    // one does not: the case the rule exists for.
+    let mut found = None;
+    let mut too_long = None;
+    for step in 0..=40 {
+        let size = 0.030 + f64::from(step) * 0.001;
+        let (plain, big, narrow) = widths(size);
+        assert!(
+            big > plain && narrow < big,
+            "the emphasis widens the line at {size}: plain {plain}, 1.3x {big}, 1.15x {narrow}"
         );
-        assert!(narrow_width <= limit, "and that step fits: {narrow_width} px");
-    } else {
-        assert_eq!(scale, Some(SCALE), "1.3x fits at {big_width} px");
+        if narrow <= limit && big > limit && found.is_none() {
+            found = Some((size, big, narrow));
+        }
+        if narrow > limit && too_long.is_none() {
+            too_long = Some((size, narrow));
+        }
+    }
+    let (size, big, narrow) =
+        found.expect("some size puts 1.3x past the safe width and 1.15x inside it");
+    assert_eq!(
+        scale_that_fits(big, narrow, limit),
+        Some(NARROW_SCALE),
+        "at size {size} the line takes the smaller step: 1.3x {big} px, 1.15x {narrow} px, limit {limit} px"
+    );
+    assert!(narrow <= limit, "and the step it takes fits: {narrow} px");
+    // Past that, the emphasis gives way entirely: the writer shrinks the
+    // line as it always has instead of the emphasis deciding the width.
+    if let Some((size, narrow)) = too_long {
+        let (_, big, narrow) = widths(size);
+        assert_eq!(
+            scale_that_fits(big, narrow, limit),
+            None,
+            "at size {size} neither step fits (1.15x is {narrow} px), so the line itself is shrunk"
+        );
     }
 }
