@@ -25,6 +25,19 @@ fn main() {
     let dir = rest[rest.len() - 1].clone();
     let sources: Vec<String> = rest[..rest.len() - 1].to_vec();
 
+    // How much each source moves, printed before anything is planned: the
+    // thresholds the pacing uses are calibrated against numbers like these.
+    for source in &sources {
+        let readings: Vec<String> = (0..3)
+            .map(|second| {
+                let motion = concat_host::reel_motion::window_motion(source, f64::from(second), 1.0)
+                    .unwrap_or(-1.0);
+                format!("{second}s {motion:.2}")
+            })
+            .collect();
+        println!("motion: {source} -> {}", readings.join(", "));
+    }
+
     let mut api = Api::new(Arc::new(|event: concat_api::Event| {
         println!("event: {event:?}");
     }))
