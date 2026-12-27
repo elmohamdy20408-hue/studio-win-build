@@ -113,6 +113,10 @@ jobs:
         if: always()
         shell: pwsh
         timeout-minutes: 60
+        env:
+          # The runner has no GPU: drawing on the CPU is the export path the
+          # window's own software mode takes.
+          CONCAT_GPU: software
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force reel-out | Out-Null
