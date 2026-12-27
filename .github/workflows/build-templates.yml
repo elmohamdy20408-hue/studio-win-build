@@ -108,6 +108,15 @@ jobs:
             --config profile.release.lto=false --config profile.release.codegen-units=16 \
             auto_edit_frame 2>&1 | tee frame-test.log
 
+      - name: The reel's pill, and the reason it cannot run
+        shell: bash
+        timeout-minutes: 40
+        run: |
+          set -o pipefail
+          cargo test --release -p concat --lib \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            reel_pill_tests 2>&1 | tee reel-pill-test.log
+
       - name: Stage it with its resources
         shell: pwsh
         run: |
