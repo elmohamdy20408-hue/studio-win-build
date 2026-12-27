@@ -1,0 +1,87 @@
+name: caption-emphasis
+# The caption's important word: the rule that picks it, and the pixels that
+# prove it is drawn bigger and stays on its line's baseline. Compiles the two
+# crates only - no app build - so the rule can be checked in minutes.
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Source branch under test
+        required: true
+        default: windows-cpu-threads
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+
+      - name: The pinned toolchain
+        id: toolchain
+        shell: bash
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+
+      - name: LLVM for bindgen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o llvm.exe "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.0/LLVM-21.1.0-win64.exe"
+          Start-Process -Wait -FilePath .\llvm.exe -ArgumentList "/S", "/D=C:\llvm"
+          if (-not (Test-Path C:\llvm\bin\libclang.dll)) { throw "LLVM did not install" }
+          "C:\llvm\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=C:\llvm\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: FFmpeg and ONNX Runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n8.1.3-9-g29e619e767-win64-lgpl-shared-8.1.zip"
+          Expand-Archive ffmpeg.zip -DestinationPath ffdl
+          $dir = (Get-ChildItem ffdl -Directory | Select-Object -First 1).FullName
+          "FFMPEG_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$dir\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          curl.exe -sSL -o ort.zip "https://github.com/microsoft/onnxruntime/releases/download/v1.28.0/onnxruntime-win-x64-1.28.0.zip"
+          Expand-Archive ort.zip -DestinationPath .
+          "ORT_DIR=$env:GITHUB_WORKSPACE\onnxruntime-win-x64-1.28.0\lib" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: caption-emphasis
+
+      - name: The rule that picks the word
+        shell: bash
+        timeout-minutes: 60
+        run: |
+          set -o pipefail
+          cargo test --release -p concat-project --lib \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            caption_emphasis 2>&1 | tee rule-test.log
+
+      - name: The pixels it is drawn with
+        shell: bash
+        timeout-minutes: 60
+        run: |
+          set -o pipefail
+          cargo test --release -p concat-host --lib \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            the_important_word 2>&1 | tee ink-test.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: caption-emphasis-logs
+          path: |
+            rule-test.log
+            ink-test.log
+          if-no-files-found: warn
