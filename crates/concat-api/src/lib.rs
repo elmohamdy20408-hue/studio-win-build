@@ -807,10 +807,27 @@ impl Api {
                 if ranges.is_empty() { continue; }
                 let content = pair.join("\n");
                 let mut style = concat_project::model::TextStyle { content: content.clone(), ..base.clone() };
-                let (width, _) = self.titles.unwrapped_size(&project, &style, video.height).map_err(ApiError::failed)?;
-                // Only an unusually wide individual word needs to shrink.
-                if f64::from(width) > width_limit {
-                    style.font_size *= width_limit / f64::from(width);
+                // The important word of the line is the one made bigger;
+                // see caption_emphasis. A line that would run past the
+                // frame's safe width keeps a smaller step rather than
+                // touching the edge, and only a line that overflows even
+                // then has its whole size shrunk, as it always did.
+                let emphasise = |scale: f64, style: &mut concat_project::model::TextStyle| {
+                    style.runs = concat_project::caption_emphasis::runs_for(&content, scale);
+                    self.titles.unwrapped_size(&project, style, video.height)
+                        .map(|(width, _)| f64::from(width)).map_err(ApiError::failed)
+                };
+                let at_scale = emphasise(concat_project::caption_emphasis::SCALE, &mut style)?;
+                let at_narrow = emphasise(concat_project::caption_emphasis::NARROW_SCALE, &mut style)?;
+                match concat_project::caption_emphasis::scale_that_fits(at_scale, at_narrow, width_limit) {
+                    Some(scale) => {
+                        style.runs = concat_project::caption_emphasis::runs_for(&content, scale);
+                    }
+                    None => {
+                        style.runs = concat_project::caption_emphasis::runs_for(&content, concat_project::caption_emphasis::NARROW_SCALE);
+                        let width = at_narrow;
+                        style.font_size *= width_limit / width;
+                    }
                 }
                 let (_, height) = self.titles.unwrapped_size(&project, &style, video.height).map_err(ApiError::failed)?;
                 // Bottom of the text box at 91%, leaving 8% clear plus 1%

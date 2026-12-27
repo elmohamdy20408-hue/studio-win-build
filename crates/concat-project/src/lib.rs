@@ -22,6 +22,7 @@
 //! more than the adjacency.
 
 pub mod capcut;
+pub mod caption_emphasis;
 pub mod commands;
 pub mod doc;
 pub mod editor;

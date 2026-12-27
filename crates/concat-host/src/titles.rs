@@ -1166,4 +1166,73 @@ mod tests {
             "painted to disk like a title"
         );
     }
+
+    /// The important word of a caption is painted bigger than the words
+    /// around it and keeps their baseline, measured in the pixels the
+    /// painter actually drew - not read back from the style that asked.
+    #[test]
+    fn the_important_word_is_bigger_and_sits_on_the_lines_baseline() {
+        let fonts = concat_text::Fonts::new();
+        let mut style = TextStyle {
+            content: "this edit is more different".to_owned(),
+            font_family: String::new(),
+            font_size: 0.04,
+            font_weight: 600.0,
+            shadow: false,
+            ..Default::default()
+        };
+        let plain =
+            concat_text::render_frame(&fonts, &title_style(&style), 1080, 1920).expect("paints");
+        let important = concat_project::caption_emphasis::important_word(&style.content)
+            .expect("a word to emphasise");
+        assert_eq!(important, (18, 27), "different");
+        style.runs = concat_project::caption_emphasis::runs_for(
+            &style.content,
+            concat_project::caption_emphasis::SCALE,
+        );
+        let emphasised =
+            concat_text::render_frame(&fonts, &title_style(&style), 1080, 1920).expect("paints");
+        // One word's ink: the top and bottom rows that carry a solid pixel
+        // inside its box. Every word of this line is without a descender,
+        // so a bottom row is a baseline.
+        let ink = |frame: &concat_text::RenderedFrame, word: usize| -> (i32, i32) {
+            let rect = frame.words[word];
+            let (mut top, mut bottom) = (i32::MAX, i32::MIN);
+            for y in 0..frame.height as i32 {
+                for x in rect.x.max(0)..(rect.x + rect.width as i32).min(frame.width as i32) {
+                    let at = (y as usize * frame.width as usize + x as usize) * 4;
+                    if frame.rgba[at + 3] > 200 {
+                        top = top.min(y);
+                        bottom = bottom.max(y);
+                    }
+                }
+            }
+            (top, bottom)
+        };
+        assert_eq!(plain.words.len(), 5, "this edit is more different");
+        let word = 4; // "different" is the line's longest carrying word
+        let (plain_top, plain_bottom) = ink(&plain, word);
+        let (big_top, big_bottom) = ink(&emphasised, word);
+        let ratio = (big_bottom - big_top) as f32 / (plain_bottom - plain_top).max(1) as f32;
+        assert!(
+            (1.15..1.45).contains(&ratio),
+            "the important word measures about 1.3x its own plain height: {ratio}"
+        );
+        let (neighbour_top, neighbour_bottom) = ink(&emphasised, word - 1);
+        assert!(
+            (big_bottom - neighbour_bottom).abs() <= 2,
+            "and it sits on the line's baseline: {} against {}",
+            big_bottom,
+            neighbour_bottom
+        );
+        // Its neighbour did not grow: the emphasis is on one word only.
+        let (plain_neighbour_top, plain_neighbour_bottom) = ink(&plain, word - 1);
+        let plain_height = (plain_neighbour_bottom - plain_neighbour_top).max(1) as f32;
+        let big_height = (neighbour_bottom - neighbour_top).max(1) as f32;
+        let neighbour_ratio = big_height / plain_height;
+        assert!(
+            (0.97..1.03).contains(&neighbour_ratio),
+            "its neighbour keeps its size: {neighbour_ratio}"
+        );
+    }
 }
