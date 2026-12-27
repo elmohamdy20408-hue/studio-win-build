@@ -78,7 +78,8 @@ jobs:
         run: |
           set -o pipefail
           cargo test --release -p concat-host --test caption_ink \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee ink-test.log
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            -- --nocapture 2>&1 | tee ink-test.log
 
       - uses: actions/upload-artifact@v4
         if: always()
