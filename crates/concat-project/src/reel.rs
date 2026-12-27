@@ -103,7 +103,7 @@ pub fn plan(
     sources: &[Source],
     total: f64,
     rate: f64,
-    motion: impl Fn(usize, f64) -> f64,
+    mut motion: impl FnMut(usize, f64) -> f64,
 ) -> Result<Vec<Window>, Error> {
     if sources.is_empty() {
         return Err(Error::NoSources);

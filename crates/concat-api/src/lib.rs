@@ -31,7 +31,9 @@
 mod job;
 pub mod message;
 mod pipeline;
+mod reel;
 pub use pipeline::{PIPELINE_LOOK, PipelineReport, PipelineSpec};
+pub use reel::{ReelReport, ReelSpec};
 pub mod rpc;
 
 use std::collections::BTreeMap;
