@@ -77,9 +77,8 @@ jobs:
         timeout-minutes: 60
         run: |
           set -o pipefail
-          cargo test --release -p concat-host --lib \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 \
-            the_important_word 2>&1 | tee ink-test.log
+          cargo test --release -p concat-host --test caption_ink \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee ink-test.log
 
       - uses: actions/upload-artifact@v4
         if: always()
