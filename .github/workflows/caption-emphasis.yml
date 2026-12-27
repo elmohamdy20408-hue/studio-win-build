@@ -160,7 +160,11 @@ jobs:
             $filter = ''
             for ($i = 0; $i -lt $colors.Count; $i++) { $filter += "[$i`:v]" }
             $filter += "concat=n=$($colors.Count):v=1:a=0[v]"
-            & ffmpeg -v error @inputs -i $wav -filter_complex $filter -map "[v]" -map "$($colors.Count):a" -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -c:a aac -shortest -y $path
+            # No -shortest: it would cut the picture down to the length of
+            # the spoken track, and the reference's own length is half of
+            # what makes its cut rate known.
+            $length = $colors.Count * $segment
+            & ffmpeg -v error @inputs -i $wav -filter_complex $filter -map "[v]" -map "$($colors.Count):a" -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -c:a aac -t $length -y $path
             if ($LASTEXITCODE -ne 0) { throw "reference $path failed" }
           }
           $fast = Join-Path $out "reference-fast.mp4"
@@ -172,12 +176,10 @@ jobs:
 
           $reel = Join-Path $out "Reel 1\reel.mp4"
           if (-not (Test-Path $reel)) { throw "the reel film from the earlier step is missing" }
-          Write-Host "== reference-fast against the reel"
-          cargo run --release -p concat-api --example rhythm_check --config profile.release.lto=false --config profile.release.codegen-units=16 -- $fast $reel 2>&1 | Tee-Object -FilePath rhythm-fast.log
-          Write-Host "== reference-slow against the reel"
-          cargo run --release -p concat-api --example rhythm_check --config profile.release.lto=false --config profile.release.codegen-units=16 -- $slow $reel 2>&1 | Tee-Object -FilePath rhythm-slow.log
-          Write-Host "== the fast reference against itself"
-          cargo run --release -p concat-api --example rhythm_check --config profile.release.lto=false --config profile.release.codegen-units=16 -- $fast $fast 2>&1 | Tee-Object -FilePath rhythm-self.log
+          cargo run --release -p concat-api --example rhythm_check --config profile.release.lto=false --config profile.release.codegen-units=16 -- $fast $slow $reel 2>&1 | Tee-Object -FilePath rhythm.log
+          if ($LASTEXITCODE -ne 0) { throw "the rhythm run failed" }
+
+
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -190,7 +192,5 @@ jobs:
             reel-command-test.log
             api-check.log
             reel-measured.log
-            rhythm-fast.log
-            rhythm-slow.log
-            rhythm-self.log
+            rhythm.log
           if-no-files-found: warn
