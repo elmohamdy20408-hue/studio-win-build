@@ -2455,7 +2455,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                         _ => Err(String::new()),
                     }
                 },
-                |studio, app, _, result| {
+                move |studio, app, _, result| {
                     app.set_reel_busy(false);
                     match result {
                         Ok(windows) => {
