@@ -99,6 +99,27 @@ jobs:
           "model $model : $bytes bytes, take $((Get-Item work/take.wav).Length) bytes"
           if ($bytes -lt 50000000) { throw "the model did not download" }
 
+      - name: MSVC environment for Ninja
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # Ninja cannot use MSVC's CUDA build customization, which is what
+          # "No CUDA toolset found" was about: it hands the build to nvcc
+          # directly. In exchange it needs cl.exe with INCLUDE/LIB in the
+          # environment, which is what vcvars64 sets.
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { throw "no vswhere at $vswhere" }
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "vswhere found no VC tools" }
+          $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
+          if (-not (Test-Path $vcvars)) { throw "no vcvars64 at $vcvars" }
+          cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($matches[1])=$($matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append }
+          }
+          $ninja = Get-Command ninja -ErrorAction SilentlyContinue
+          if (-not $ninja) { throw "ninja is not on PATH" }
+          "ninja at $($ninja.Source)"
+
       - name: The app's own recipe, on the CPU
         shell: pwsh
         env:
@@ -110,8 +131,16 @@ jobs:
           CONCAT_WER_CPU: "1"
           CONCAT_WER_ONLY: "1"
           CONCAT_WER_RECIPE: ${{ matrix.recipe }}
+          CMAKE_GENERATOR: Ninja
+          CMAKE_CUDA_ARCHITECTURES: "86"
         run: |
           $ErrorActionPreference = "Stop"
+          # A restored cache can hold whisper-rs-sys' CMakeCache.txt from the
+          # MSVC generator, and cmake refuses to reconfigure a directory with
+          # a different generator. Clearing just that configure dir keeps the
+          # rest of the build cached.
+          Get-ChildItem target\quick\build -Directory -Filter 'whisper-rs-sys-*' -ErrorAction SilentlyContinue |
+            Remove-Item -Recurse -Force
           # The runner image carries the CUDA toolkit, and whisper.cpp builds
           # its cuBLAS backend against it: no shader generator to configure.
           # This runner image has no CUDA toolkit at all, so the compiler is
@@ -136,6 +165,7 @@ jobs:
             $env:CUDA_PATH = $found.FullName
             "CUDA_PATH=$($found.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
           }
+          "CUDACXX=$(Join-Path $env:CUDA_PATH 'bin\nvcc.exe')" | Out-File -FilePath $env:GITHUB_ENV -Append
           "CUDA_PATH=$env:CUDA_PATH"
           if (-not (Test-Path (Join-Path $env:CUDA_PATH 'bin\nvcc.exe'))) { throw "nvcc is not in $env:CUDA_PATH" }
           $cargo = @('test', '--profile', 'quick', '-p', 'concat-speech', '--features', 'cuda')
