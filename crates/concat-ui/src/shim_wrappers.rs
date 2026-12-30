@@ -1777,6 +1777,10 @@ impl App {
     pub fn set_automatic_edit_busy(&self, busy: bool) {
         let _ = self.inner.set_property("automatic-edit-busy", Value::Bool(busy));
     }
+    pub fn invoke_reel(&self) {
+        let r = self.inv_root("reel", &[]).expect("invoke reel");
+        let _ = r;
+    }
     pub fn on_reel(&self, f: impl Fn() + 'static) {
         let _ = self.cb_root("reel", move |_| { f(); Value::Void });
     }
