@@ -59,23 +59,127 @@ jobs:
         with:
           key: caption-emphasis
 
+      - name: The api compiles with the reel in it
+        shell: bash
+        timeout-minutes: 60
+        run: |
+          set -o pipefail
+          cargo check --release -p concat-api \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee api-check.log
+
       - name: The rule that picks the word
         shell: bash
         timeout-minutes: 60
+        # The rule's tests are an integration test, not the crate's unit
+        # tests: concat-project's own test module has not compiled since the
+        # document settings gained a language field, and that is a separate
+        # repair. This checks the rule itself either way.
         run: |
           set -o pipefail
-          cargo test --release -p concat-project --lib \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 \
-            caption_emphasis 2>&1 | tee rule-test.log
+          cargo test --release -p concat-project --test caption_emphasis \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee rule-test.log
 
       - name: The pixels it is drawn with
+        if: always()
         shell: bash
         timeout-minutes: 60
         run: |
           set -o pipefail
-          cargo test --release -p concat-host --lib \
+          cargo test --release -p concat-host --test caption_ink \
             --config profile.release.lto=false --config profile.release.codegen-units=16 \
-            the_important_word 2>&1 | tee ink-test.log
+            -- --nocapture 2>&1 | tee ink-test.log
+
+      - name: The reel's pacing
+        if: always()
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          cargo test --release -p concat-project --test reel \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            -- --nocapture 2>&1 | tee reel-test.log
+
+      - name: The reel command
+        if: always()
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          cargo test --release -p concat-project --test reel_command \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            -- --nocapture 2>&1 | tee reel-command-test.log
+
+      - name: The reel, measured off the film
+        if: always()
+        shell: pwsh
+        timeout-minutes: 60
+        env:
+          # The runner has no GPU: drawing on the CPU is the export path the
+          # window's own software mode takes.
+          CONCAT_GPU: software
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force reel-out | Out-Null
+          $still = Join-Path $env:GITHUB_WORKSPACE "reel-out\still.mp4"
+          $moving = Join-Path $env:GITHUB_WORKSPACE "reel-out\moving.mp4"
+          # A locked-off picture and a busy one, both with a silent track so
+          # the sources are the films the reel expects.
+          & ffmpeg -v error -f lavfi -i "color=c=0x204060:s=1080x1920:r=30:d=6" -f lavfi -i "anullsrc=r=48000:cl=stereo" -shortest -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -c:a aac -y $still
+          if ($LASTEXITCODE -ne 0) { throw "the still source failed" }
+          & ffmpeg -v error -f lavfi -i "testsrc2=s=1080x1920:r=30:d=6" -f lavfi -i "anullsrc=r=48000:cl=stereo" -shortest -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -c:a aac -y $moving
+          if ($LASTEXITCODE -ne 0) { throw "the moving source failed" }
+          $out = Join-Path $env:GITHUB_WORKSPACE "reel-out"
+          cargo run --release -p concat-api --example reel_check --config profile.release.lto=false --config profile.release.codegen-units=16 -- $still $moving $out 6.0 2>&1 | Tee-Object -FilePath reel-measured.log
+          if ($LASTEXITCODE -ne 0) { throw "the reel run failed" }
+
+      - name: The reference rhythm, against known numbers
+        if: always()
+        shell: pwsh
+        timeout-minutes: 90
+        env:
+          CONCAT_GPU: software
+        run: |
+          $ErrorActionPreference = "Stop"
+          $out = Join-Path $env:GITHUB_WORKSPACE "reel-out"
+          $wav = Join-Path $out "speech.wav"
+          # Seventeen words, spoken by the machine, so the transcriber's
+          # count has something known to be wrong against.
+          Add-Type -AssemblyName System.Speech
+          $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $voice.SetOutputToWaveFile($wav)
+          $voice.Speak("This is a test of the rhythm measurement and it has exactly sixteen words in it now")
+          $voice.Dispose()
+          Write-Host "known: 17 words in speech.wav"
+
+          function New-Reference($path, $segment) {
+            $colors = @('0xff0000','0x00ff00','0x0000ff','0xffff00','0xff00ff','0x00ffff','0x808080','0xffffff')
+            $inputs = @()
+            foreach ($colour in $colors) {
+              $inputs += @('-f','lavfi','-i',"color=c=$colour`:s=1080x1920:r=30:d=$segment")
+            }
+            $filter = ''
+            for ($i = 0; $i -lt $colors.Count; $i++) { $filter += "[$i`:v]" }
+            $filter += "concat=n=$($colors.Count):v=1:a=0[v]"
+            # No -shortest: it would cut the picture down to the length of
+            # the spoken track, and the reference's own length is half of
+            # what makes its cut rate known.
+            $length = $colors.Count * $segment
+            & ffmpeg -v error @inputs -i $wav -filter_complex $filter -map "[v]" -map "$($colors.Count):a" -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -c:a aac -t $length -y $path
+            if ($LASTEXITCODE -ne 0) { throw "reference $path failed" }
+          }
+          $fast = Join-Path $out "reference-fast.mp4"
+          $slow = Join-Path $out "reference-slow.mp4"
+          New-Reference $fast 0.5
+          New-Reference $slow 1.2
+          Write-Host "known: reference-fast.mp4 8 segments of 0.5 s = 7 cuts over 4 s = 1.75 cuts/s"
+          Write-Host "known: reference-slow.mp4 8 segments of 1.2 s = 7 cuts over 9.6 s = 0.729 cuts/s"
+
+          $reel = Join-Path $out "Reel 1\reel.mp4"
+          if (-not (Test-Path $reel)) { throw "the reel film from the earlier step is missing" }
+          cargo run --release -p concat-api --example rhythm_check --config profile.release.lto=false --config profile.release.codegen-units=16 -- $fast $slow $reel 2>&1 | Tee-Object -FilePath rhythm.log
+          if ($LASTEXITCODE -ne 0) { throw "the rhythm run failed" }
+
+
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -84,4 +188,9 @@ jobs:
           path: |
             rule-test.log
             ink-test.log
+            reel-test.log
+            reel-command-test.log
+            api-check.log
+            reel-measured.log
+            rhythm.log
           if-no-files-found: warn
