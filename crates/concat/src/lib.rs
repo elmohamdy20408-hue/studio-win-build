@@ -2403,11 +2403,25 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     .collect()
             };
             if films.is_empty() {
+                log::info!("reel: pressed with no film in the project");
                 app.set_reel_busy(false);
                 let message = t("reel.noFilm");
                 shell.studio.borrow_mut().notify(&message, true);
                 return;
             }
+            // A press that changes nothing on screen has to say what it did
+            // somewhere: these three lines are what told the difference
+            // between a key that never arrived and a plan that came back
+            // empty on the same window.
+            log::info!(
+                "reel: pressed with {} film(s): {}",
+                films.len(),
+                films
+                    .iter()
+                    .map(|(_, path, seconds)| format!("{path} {seconds:.2}s"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
             let rate = shell.studio.borrow().project().active().video.rate();
             app.set_reel_busy(true);
             host::spawn_in_project(
@@ -2448,6 +2462,11 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     // Thirty seconds is a reel; a shorter project makes a
                     // shorter one, because the planner stops when its
                     // sources do.
+                    log::info!(
+                        "reel: {} source(s) at {rate} fps, motion measured for {}",
+                        sources.len(),
+                        measured.len()
+                    );
                     match concat_project::reel::plan(&sources, 30.0, rate, motion) {
                         Ok(planned) if !planned.is_empty() => Ok(planned
                             .into_iter()
@@ -2462,6 +2481,11 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                 },
                 move |studio, app, _, result| {
                     app.set_reel_busy(false);
+                    match &result {
+                        Ok(windows) => log::info!("reel: {} window(s) planned", windows.len()),
+                        Err(path) if path.is_empty() => log::info!("reel: nothing planned"),
+                        Err(path) => log::info!("reel: {path} would not decode"),
+                    }
                     match result {
                         Ok(windows) => {
                             let shots = windows.len();
@@ -2473,13 +2497,14 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                                 .iter()
                                 .map(|window| window.frames as f64 / rate)
                                 .fold(0.0_f64, f64::max);
-                            if studio
+                            let landed = studio
                                 .apply(concat_project::Command::AssembleReel {
                                     windows,
                                     keep_audio: false,
                                 })
-                                .is_some()
-                            {
+                                .is_some();
+                            log::info!("reel: the shots landed: {landed}");
+                            if landed {
                                 studio.selection.clear();
                                 studio.seek(0.0);
                                 let message = tf(
