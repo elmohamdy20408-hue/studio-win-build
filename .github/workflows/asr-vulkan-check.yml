@@ -130,8 +130,12 @@ jobs:
           CONCAT_WER_RECIPE: ${{ matrix.recipe }}
         run: |
           $ErrorActionPreference = "Stop"
-          $features = if ('${{ inputs.vulkan }}' -eq 'true') { '--features vulkan' } else { '' }
-          cargo test --profile quick -p concat-speech $features -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
+          # Arguments as a list, not a string: PowerShell handed
+          # "--features vulkan" to cargo as one argument and cargo refused it.
+          $cargo = @('test', '--profile', 'quick', '-p', 'concat-speech')
+          if ('${{ inputs.vulkan }}' -eq 'true') { $cargo += @('--features', 'vulkan') }
+          $cargo += @('--', '--ignored', '--nocapture', 'word_error_rate')
+          & cargo @cargo 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
           if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
 
       - uses: actions/upload-artifact@v4
