@@ -1,0 +1,142 @@
+name: asr-vulkan-check
+# The app's own transcriber, measured on a known take: whisper.cpp with
+# the recipe the app ships, beside the same recipe with beam 5 and
+# beside the recipe the app used before all of it, plus the shipped
+# recipe on the Egyptian model.
+#
+# One recipe per job, in parallel. The first version ran all three
+# recipes of one model in one job and was killed at 150 minutes without
+# finishing: medium on a CPU-only runner is minutes of compute per
+# minute of audio, and the recipes add up. The small model answers the
+# recipe question quickly; medium answers what the app hears.
+on:
+  workflow_dispatch:
+    inputs:
+      take_url:
+        description: Where the 16 kHz mono wav is
+        required: true
+        default: https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1/speech.wav
+      reference_url:
+        description: Where the reference transcript (plain text) is
+        required: true
+        default: https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1/reference.txt
+      vulkan:
+        description: Build whisper with its Vulkan backend (needs the SDK at build time; runs on the CPU where there is no driver)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-2022
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: small-shipped-vulkan
+            model: small
+            recipe: beam=1,speech=1,detect=1,prune=1
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: windows-cpu-threads
+
+      - name: The pinned toolchain
+        id: toolchain
+        shell: bash
+        run: echo "channel=$(sed -n 's/^channel = \"\(.*\)\"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+
+      - name: LLVM for bindgen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o llvm.exe "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.0/LLVM-21.1.0-win64.exe"
+          Start-Process -Wait -FilePath .\llvm.exe -ArgumentList "/S", "/D=C:\llvm"
+          if (-not (Test-Path C:\llvm\bin\libclang.dll)) { throw "LLVM did not install" }
+          "C:\llvm\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=C:\llvm\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: FFmpeg and ONNX Runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n8.1.3-9-g29e619e767-win64-lgpl-shared-8.1.zip"
+          Expand-Archive ffmpeg.zip -DestinationPath ffdl
+          $dir = (Get-ChildItem ffdl -Directory | Select-Object -First 1).FullName
+          "FFMPEG_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$dir\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          curl.exe -sSL -o ort.zip "https://github.com/microsoft/onnxruntime/releases/download/v1.28.0/onnxruntime-win-x64-1.28.0.zip"
+          Expand-Archive ort.zip -DestinationPath .
+          "ORT_DIR=$env:GITHUB_WORKSPACE\onnxruntime-win-x64-1.28.0\lib" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Vulkan SDK for whisper
+        if: inputs.vulkan
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "1.4.363.0"
+          curl.exe --fail --silent --show-error --location --retry 2 --max-time 900 `
+            --output vk.exe "https://sdk.lunarg.com/sdk/download/$version/windows/vulkan_sdk.exe"
+          Start-Process -Wait -FilePath .\vk.exe -ArgumentList "--accept-licenses", "--default-answer", "--confirm-command", "install"
+          $sdk = "C:\VulkanSDK\$version"
+          if (-not (Test-Path "$sdk\Bin\glslc.exe")) { throw "glslc is not in $sdk" }
+          "VULKAN_SDK=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$sdk\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: asr-app-accuracy
+
+      - name: The take, the reference and the model
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force work | Out-Null
+          curl.exe -sSL -o work/take.wav "${{ inputs.take_url }}"
+          curl.exe -sSL -o work/reference.txt "${{ inputs.reference_url }}"
+          if (-not (Test-Path work/take.wav)) { throw "the take did not download" }
+          if (-not (Test-Path work/reference.txt)) { throw "the reference did not download" }
+          $data = Join-Path $env:GITHUB_WORKSPACE "data"
+          New-Item -ItemType Directory -Force (Join-Path $data "whisper-models") | Out-Null
+          $model = "${{ matrix.model }}"
+          $modelUrl = if ($model -eq "medium-egyptian") {
+            "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-egyptian-medium-v1/ggml-medium-egyptian.bin"
+          } else {
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-$model.bin"
+          }
+          $file = Join-Path $data "whisper-models\ggml-$model.bin"
+          curl.exe -sSL -o $file $modelUrl
+          $bytes = (Get-Item $file).Length
+          "model $model : $bytes bytes, take $((Get-Item work/take.wav).Length) bytes"
+          if ($bytes -lt 50000000) { throw "the model did not download" }
+
+      - name: The app's own recipe, on the CPU
+        shell: pwsh
+        env:
+          CONCAT_WER_AUDIO: ${{ github.workspace }}\work\take.wav
+          CONCAT_WER_REFERENCE: ${{ github.workspace }}\work\reference.txt
+          CONCAT_WER_DATA: ${{ github.workspace }}\data
+          CONCAT_WER_MODELS: ${{ matrix.model }}
+          CONCAT_WER_LANGUAGE: ar
+          CONCAT_WER_CPU: "1"
+          CONCAT_WER_ONLY: "1"
+          CONCAT_WER_RECIPE: ${{ matrix.recipe }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $features = if ('${{ inputs.vulkan }}' -eq 'true') { '--features vulkan' } else { '' }
+          cargo test --profile quick -p concat-speech $features -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
+          if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asr-app-${{ matrix.label }}${{ inputs.vulkan && '-vulkan' || '' }}
+          path: wer-${{ matrix.label }}.log
+          if-no-files-found: warn
