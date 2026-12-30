@@ -1,0 +1,101 @@
+name: asr-app-accuracy
+# The app's own transcriber, measured on a known take: whisper.cpp with
+# the recipe the app ships (greedy, whisper's fallback, Silero speech
+# only, language heard over the speech), beside the same recipe with
+# beam 5 and beside the recipe the app used before all of it.
+# The harness is the ignored test in crates/concat-speech; this only
+# gives it a take, a reference, a model and a machine.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model id from the app's own table
+        required: true
+        default: medium-egyptian
+      take_url:
+        description: Where the 16 kHz mono wav is
+        required: true
+        default: https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1/speech.wav
+      reference_url:
+        description: Where the reference transcript (plain text) is
+        required: true
+        default: https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1/reference.txt
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-2022
+    timeout-minutes: 150
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: windows-cpu-threads
+
+      - name: The pinned toolchain
+        id: toolchain
+        shell: bash
+        run: echo "channel=$(sed -n 's/^channel = \"\(.*\)\"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+
+      - name: LLVM for bindgen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o llvm.exe "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.0/LLVM-21.1.0-win64.exe"
+          Start-Process -Wait -FilePath .\llvm.exe -ArgumentList "/S", "/D=C:\llvm"
+          if (-not (Test-Path C:\llvm\bin\libclang.dll)) { throw "LLVM did not install" }
+          "C:\llvm\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=C:\llvm\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: asr-app-accuracy
+
+      - name: The take, the reference and the model
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force work | Out-Null
+          curl.exe -sSL -o work/take.wav "${{ inputs.take_url }}"
+          curl.exe -sSL -o work/reference.txt "${{ inputs.reference_url }}"
+          if (-not (Test-Path work/take.wav)) { throw "the take did not download" }
+          if (-not (Test-Path work/reference.txt)) { throw "the reference did not download" }
+          "take: $((Get-Item work/take.wav).Length) bytes, reference: $((Get-Item work/reference.txt).Length) bytes"
+          $data = Join-Path $env:GITHUB_WORKSPACE "data"
+          New-Item -ItemType Directory -Force (Join-Path $data "whisper-models") | Out-Null
+          $model = "${{ inputs.model }}"
+          $modelUrl = if ($model -eq "medium-egyptian") {
+            "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-egyptian-medium-v1/ggml-medium-egyptian.bin"
+          } else {
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-$model.bin"
+          }
+          curl.exe -sSL -o (Join-Path $data "whisper-models\ggml-$model.bin") $modelUrl
+          $bytes = (Get-Item (Join-Path $data "whisper-models\ggml-$model.bin")).Length
+          "model $model : $bytes bytes"
+          if ($bytes -lt 100000000) { throw "the model did not download" }
+
+      - name: The app's own recipe, on the CPU
+        shell: pwsh
+        env:
+          CONCAT_WER_AUDIO: ${{ github.workspace }}\work\take.wav
+          CONCAT_WER_REFERENCE: ${{ github.workspace }}\work\reference.txt
+          CONCAT_WER_DATA: ${{ github.workspace }}\data
+          CONCAT_WER_MODELS: ${{ inputs.model }}
+          CONCAT_WER_LANGUAGE: ar
+          CONCAT_WER_CPU: "1"
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo test --profile quick -p concat-speech -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath wer.log
+          if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asr-app-accuracy
+          path: wer.log
+          if-no-files-found: warn
