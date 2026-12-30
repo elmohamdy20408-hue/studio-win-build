@@ -102,7 +102,7 @@ jobs:
           set -o pipefail
           features=$([ "${{ inputs.vulkan }}" = "true" ] && echo "--features concat-speech/vulkan" || echo "")
           cargo build --release -p concat -p concat-cli --target x86_64-pc-windows-msvc $features \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee build.log
+            --config profile.release.lto=thin --config profile.release.codegen-units=16 2>&1 | tee build.log
 
       - name: The export's CPU fallback, tested
         shell: bash
@@ -110,10 +110,10 @@ jobs:
         run: |
           set -o pipefail
           cargo test --release -p concat-export --lib \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            --config profile.release.lto=thin --config profile.release.codegen-units=16 \
             a_given_up_device_finishes_its_frames_on_the_cpu 2>&1 | tee export-test.log
           cargo test --release -p concat-render --lib \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            --config profile.release.lto=thin --config profile.release.codegen-units=16 \
             key_tests 2>&1 | tee key-test.log
 
       - name: The automatic edit's frame, tested
@@ -122,7 +122,7 @@ jobs:
         run: |
           set -o pipefail
           cargo test --release -p concat --lib \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            --config profile.release.lto=thin --config profile.release.codegen-units=16 \
             auto_edit_frame 2>&1 | tee frame-test.log
 
       - name: The reel's pill, and the reason it cannot run
@@ -131,7 +131,7 @@ jobs:
         run: |
           set -o pipefail
           cargo test --release -p concat --lib \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            --config profile.release.lto=thin --config profile.release.codegen-units=16 \
             reel_pill_tests 2>&1 | tee reel-pill-test.log
 
       - name: The keyboard's table, tested
@@ -140,7 +140,7 @@ jobs:
         run: |
           set -o pipefail
           cargo test --release -p concat --lib \
-            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            --config profile.release.lto=thin --config profile.release.codegen-units=16 \
             keymap 2>&1 | tee keymap-test.log
 
       - name: Stage it with its resources
