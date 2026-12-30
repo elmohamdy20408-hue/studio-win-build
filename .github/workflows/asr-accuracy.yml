@@ -1,0 +1,75 @@
+name: asr-accuracy
+# Caption accuracy, measured the same way every time: one 90 s Egyptian
+# take, one reference transcript, one normalisation, word error rate.
+# The baseline is medium-egyptian at beam 1: 54.8%. Every row here is a
+# decode variant of the same model on the same audio, so a row that
+# beats 54.8 is worth making and a row that does not is dropped.
+on:
+  workflow_dispatch:
+    inputs:
+      configs:
+        description: JSON list of {label, kwargs} to measure, in order
+        required: true
+        default: >-
+          [{"label":"baseline-beam1","kwargs":{"beam_size":1,"vad_filter":false,"condition_on_previous_text":false}},
+          {"label":"beam5","kwargs":{"beam_size":5,"vad_filter":false,"condition_on_previous_text":false}},
+          {"label":"beam5-vad","kwargs":{"beam_size":5,"vad_filter":true,"condition_on_previous_text":false}},
+          {"label":"beam5-context","kwargs":{"beam_size":5,"vad_filter":false,"condition_on_previous_text":true}},
+          {"label":"beam5-fallback","kwargs":{"beam_size":5,"vad_filter":false,"condition_on_previous_text":false,"temperature":[0.0,0.2,0.4,0.6,0.8,1.0]}}]
+      model:
+        description: faster-whisper model id
+        required: true
+        default: nabbra/whisper-medium-egyptian-arabic-ct2
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: faster-whisper
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet "faster-whisper==1.2.1"
+
+      - name: The take and its reference
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force work | Out-Null
+          $base = "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1"
+          curl.exe -sSL -o work/speech.wav "$base/speech.wav"
+          curl.exe -sSL -o work/reference.json "$base/reference.json"
+          if (-not (Test-Path work/speech.wav)) { throw "the take did not download" }
+          if (-not (Test-Path work/reference.json)) { throw "the reference did not download" }
+          "take: $((Get-Item work/speech.wav).Length) bytes"
+
+      - name: Measure every variant
+        shell: pwsh
+        env:
+          ASR_MODEL: ${{ inputs.model }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Content -Path work/configs.json -Value '${{ inputs.configs }}' -Encoding utf8NoBOM
+          python scripts/auto-captions/accuracy.py work/speech.wav work/reference.json work/configs.json 2>&1 | Tee-Object -FilePath accuracy.log
+          if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asr-accuracy
+          path: |
+            accuracy.log
+            work/accuracy.json
+          if-no-files-found: warn
