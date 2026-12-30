@@ -2462,12 +2462,15 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     // Thirty seconds is a reel; a shorter project makes a
                     // shorter one, because the planner stops when its
                     // sources do.
+                    // The plan takes the measuring closure, so the borrow
+                    // ends with it: the counts are read after it returns.
+                    let planned = concat_project::reel::plan(&sources, 30.0, rate, motion);
                     log::info!(
                         "reel: {} source(s) at {rate} fps, motion measured for {}",
                         sources.len(),
                         measured.len()
                     );
-                    match concat_project::reel::plan(&sources, 30.0, rate, motion) {
+                    match planned {
                         Ok(planned) if !planned.is_empty() => Ok(planned
                             .into_iter()
                             .map(|window| concat_project::commands::ReelWindow {
