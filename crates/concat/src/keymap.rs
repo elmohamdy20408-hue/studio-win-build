@@ -97,7 +97,10 @@ pub const ACTIONS: &[Action] = &[
     // where the playhead stands, as dragging that edge would.
     Action {
         id: "trim",
-        defaults: &["shift+t"],
+        // Shift+T here, and Premiere's own two keys: `,` and `.` trim
+        // the clip's nearer edge to the playhead there, which is what
+        // this action does.
+        defaults: &["shift+t", ",", "."],
     },
     Action {
         id: "delete",
@@ -131,9 +134,24 @@ pub const ACTIONS: &[Action] = &[
         id: "cut-silences",
         defaults: &["ctrl+shift+x"],
     },
+    // The reel: the title bar's button, reachable from the keyboard, and
+    // through the same callback the button invokes - one press is one
+    // undo whichever door it came through.
+    Action {
+        id: "reel",
+        defaults: &["ctrl+shift+r"],
+    },
     Action {
         id: "split-tool",
-        defaults: &["b"],
+        // B, as this window shipped it, and C, which is the razor's key
+        // in Premiere: someone arriving from there presses C and gets
+        // the blade rather than nothing.
+        defaults: &["b", "c"],
+    },
+    // The selection tool: the razor's other half, on Premiere's V.
+    Action {
+        id: "select-tool",
+        defaults: &["v"],
     },
     Action {
         id: "mute",
@@ -228,6 +246,8 @@ pub fn name(id: &str) -> String {
         "delete-right" => i18n::t("shortcuts.deleteRight"),
         "cut-silences" => i18n::t("studio.cutSilences"),
         "split-tool" => i18n::t("shortcuts.splitTool"),
+        "select-tool" => i18n::t("shortcuts.selectTool"),
+        "reel" => i18n::t("titleBar.reel"),
         "mute" => i18n::t("studio.mute"),
         "pan" => i18n::t("shortcuts.pan"),
         "snap" => i18n::t("common.snapToEdges"),
@@ -661,6 +681,33 @@ mod tests {
         // Unmapped, so nothing takes it.
         assert_eq!(resolve(&prefs, "ctrl+h"), None);
         assert_eq!(resolve(&prefs, "shift+q"), None);
+    }
+
+    /// The keys someone arriving from Premiere presses first: the two
+    /// tools, the two trim keys, and the reel's own chord. A press is
+    /// the chord `chord()` builds from the key event, so the check is
+    /// made on what a press actually produces.
+    #[test]
+    fn the_keys_from_premiere_land_on_the_same_verbs() {
+        let prefs = Preferences::default();
+        // V is the selection tool there; C is the razor, which this
+        // window also ships on B.
+        assert_eq!(press("v", false, false).as_deref(), Some("v"));
+        assert_eq!(resolve(&prefs, "v"), Some("select-tool"));
+        assert_eq!(resolve(&prefs, "c"), Some("split-tool"));
+        assert_eq!(resolve(&prefs, "b"), Some("split-tool"));
+        // `,` and `.` trim the nearer edge to the playhead there.
+        assert_eq!(press(",", false, false).as_deref(), Some(","));
+        assert_eq!(press(".", false, false).as_deref(), Some("."));
+        assert_eq!(resolve(&prefs, ","), Some("trim"));
+        assert_eq!(resolve(&prefs, "."), Some("trim"));
+        assert_eq!(resolve(&prefs, "shift+t"), Some("trim"));
+        // The reel, from the keyboard, on its own chord: Ctrl+Shift+R
+        // as a press builds it.
+        assert_eq!(press("r", true, true).as_deref(), Some("ctrl+shift+r"));
+        assert_eq!(resolve(&prefs, "ctrl+shift+r"), Some("reel"));
+        // And the two tools are two actions, not one.
+        assert_ne!(resolve(&prefs, "v"), resolve(&prefs, "c"));
     }
 
     #[test]

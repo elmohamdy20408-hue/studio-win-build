@@ -541,6 +541,7 @@
   "shortcuts.resetAll": "إعادة تعيين الكل",
   "shortcuts.rippleDelete": "حذف وإغلاق الفجوة",
   "shortcuts.selectAll": "تحديد الكل",
+  "shortcuts.selectTool": "أداة التحديد",
   "shortcuts.splitTool": "أداة التقسيم",
   "shortcuts.stepBack": "إطار واحد للخلف",
   "shortcuts.stepForward": "إطار واحد للأمام",

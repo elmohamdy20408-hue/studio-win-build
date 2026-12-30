@@ -25,6 +25,8 @@ impl Studio {
                 let at = self.playhead;
                 self.split_at(at, true);
             }
+            // V: the selection tool, which is what the razor is not.
+            "select-tool" => self.lanes.tool = TimelineTool::Select,
             // B: the razor, on and off.
             "split-tool" => {
                 self.lanes.tool = if self.lanes.tool == TimelineTool::Split {

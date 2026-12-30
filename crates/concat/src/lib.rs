@@ -1807,6 +1807,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.global::<Focus>()
         .on_release(|| Shell::with(|_, app| app.invoke_blur()));
     editor.on_shortcut(move |action: SharedString| match action.as_str() {
+        // The reel goes through the title bar's own callback: one press
+        // is one undo whichever door it came through, and the button's
+        // checks - no film, already running - are the same ones here.
+        "reel" => Shell::with(|_, app| app.invoke_reel()),
         "import" | "export" | "settings" | "zoom-in" | "zoom-out" | "start" | "end"
         | "prev-edit" | "next-edit" | "snap" | "magnetic" | "linkage" | "pan" | "preview-axis" => {
             Shell::with(|_, app| app.invoke_app_menu_selected(action.clone()));
@@ -1936,6 +1940,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                 // The chords that are also menu rows go through the
                 // menu's own handler, so the key and the row cannot come
                 // apart — the same door on_shortcut keeps open.
+                "reel" => app.invoke_reel(),
                 "save" | "undo" | "redo" | "import" | "export" | "settings" | "zoom-in"
                 | "zoom-out" | "start" | "end" | "prev-edit" | "next-edit" | "snap" | "pan"
                 | "preview-axis" | "delete" | "trim" => {
