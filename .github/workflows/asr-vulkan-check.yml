@@ -76,6 +76,29 @@ jobs:
           Expand-Archive ort.zip -DestinationPath .
           "ORT_DIR=$env:GITHUB_WORKSPACE\onnxruntime-win-x64-1.28.0\lib" | Out-File -FilePath $env:GITHUB_ENV -Append
 
+      - name: The MSVC environment, for the nested cmake project
+        shell: pwsh
+        run: |
+          # ggml's Vulkan shader generator is an ExternalProject: cmake
+          # configures it as a child process, and without INCLUDE/LIB in the
+          # environment that child cannot compile its first test program -
+          # which is exactly how the first attempt failed.
+          $ErrorActionPreference = "Stop"
+          $vswhere = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio with the C++ tools was not found" }
+          $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
+          if (-not (Test-Path $vcvars)) { throw "vcvars64.bat is not at $vcvars" }
+          cmd /c "`"$vcvars`" >nul 2>&1 && set" | ForEach-Object {
+            if ($_ -match '^(.*?)=(.*)$') {
+              $name = $matches[1]
+              if ($name -match '^(INCLUDE|LIB|LIBPATH|PATH|VCINSTALLDIR|VCToolsInstallDir|WindowsSdkDir|WindowsSDKVersion|VSINSTALLDIR)$') {
+                "$name=$($matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+              }
+            }
+          }
+          "vcvars exported"
+
       - name: Vulkan SDK for whisper
         if: inputs.vulkan
         shell: pwsh
