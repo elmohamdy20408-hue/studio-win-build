@@ -21,6 +21,10 @@ on:
         description: "x,y,label points to click in the window, semicolon separated"
         required: false
         default: ""
+      keys:
+        description: "SendKeys stroke:label pairs, semicolon separated, e.g. ^+r:reel (Ctrl+Shift+R)"
+        required: false
+        default: ""
       fixture:
         description: Timeline fixture to open from the installed app
         type: choice
@@ -204,6 +208,7 @@ jobs:
           QA_MODE: ${{ inputs.mode }}
           QA_FIXTURE: ${{ inputs.fixture }}
           CLICK_POINTS: ${{ inputs.clicks }}
+          KEY_STROKES: ${{ inputs.keys }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -337,6 +342,21 @@ jobs:
             [System.Windows.Forms.SendKeys]::SendWait('^e')
             Start-Sleep -Seconds 2
             Shot "02-export-sheet"
+          }
+          # A chord pressed in the window, then a picture of what it did:
+          # the keyboard's proof is the result on screen, not the table.
+          $k = 0
+          foreach ($line in ($env:KEY_STROKES -split ";")) {
+            $t = $line.Trim()
+            if ($t -eq "") { continue }
+            if ($t -notmatch '^[^\s:]{1,40}:[A-Za-z0-9_-]{1,32}$') { throw "Invalid key stroke" }
+            $parts = $t -split ":"
+            $k++
+            [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+            Start-Sleep -Milliseconds 500
+            [System.Windows.Forms.SendKeys]::SendWait($parts[0])
+            Start-Sleep -Seconds 12
+            Shot ("{0:d2}-key-{1}" -f $k, $parts[1].Trim())
           }
           $n = 0
           foreach ($line in ($env:CLICK_POINTS -split ";")) {
