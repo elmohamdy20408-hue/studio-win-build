@@ -355,8 +355,14 @@ jobs:
             if ($t -notmatch '^[^\s:]{1,40}:[A-Za-z0-9_-]{1,32}$') { throw "Invalid key stroke" }
             $parts = $t -split ":"
             $k++
-            [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
-            Start-Sleep -Milliseconds 500
+            # A click into the window is what takes the keyboard on this
+            # runner: SetForegroundWindow alone left the keys going to the
+            # console, which is why Ctrl+E opened nothing here while the
+            # same chord sent a moment after startup opened the sheet.
+            # The point is empty timeline, where a click only clears a
+            # selection.
+            Click 512 640
+            Start-Sleep -Milliseconds 700
             [System.Windows.Forms.SendKeys]::SendWait($parts[0])
             # Long enough for a toast to still be on screen, short enough
             # that the shot is of what the chord did rather than of the
