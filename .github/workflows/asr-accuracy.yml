@@ -41,7 +41,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           python -m pip install --quiet --upgrade pip
-          python -m pip install --quiet "faster-whisper==1.2.1"
+          # PyAV moved `metadata_errors` into open(); an older av fails to
+          # decode anything at all, so it is pinned with faster-whisper.
+          python -m pip install --quiet "faster-whisper==1.2.1" "av==14.4.0"
 
       - name: The take and its reference
         shell: pwsh
