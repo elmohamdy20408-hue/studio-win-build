@@ -338,7 +338,10 @@ jobs:
             Start-Sleep -Seconds 2
             Shot '01-arabic-default-font'
           }
-          if ($env:QA_MODE -ne 'warning') {
+          # A run that presses chords of its own opens nothing first: the
+          # export sheet would take the keys, which is exactly how the first
+          # attempt at this screenshot went wrong.
+          if ($env:QA_MODE -ne 'warning' -and $env:KEY_STROKES -eq '') {
             [System.Windows.Forms.SendKeys]::SendWait('^e')
             Start-Sleep -Seconds 2
             Shot "02-export-sheet"
