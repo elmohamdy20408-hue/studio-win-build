@@ -117,6 +117,15 @@ jobs:
             --config profile.release.lto=false --config profile.release.codegen-units=16 \
             reel_pill_tests 2>&1 | tee reel-pill-test.log
 
+      - name: The keyboard's table, tested
+        shell: bash
+        timeout-minutes: 40
+        run: |
+          set -o pipefail
+          cargo test --release -p concat --lib \
+            --config profile.release.lto=false --config profile.release.codegen-units=16 \
+            keymap 2>&1 | tee keymap-test.log
+
       - name: Stage it with its resources
         shell: pwsh
         run: |
