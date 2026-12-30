@@ -81,23 +81,28 @@ jobs:
         run: |
           # ggml's Vulkan shader generator is an ExternalProject: cmake
           # configures it as a child process, and without INCLUDE/LIB in the
-          # environment that child cannot compile its first test program -
-          # which is exactly how the first attempt failed.
+          # environment that child cannot compile its first test program.
+          # The first attempt at this exported empty values and wiped PATH;
+          # this one writes only what vcvars actually set.
           $ErrorActionPreference = "Stop"
-          $vswhere = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vswhere = "C:\\Program Files (x86)\\Microsoft Visual Studio\\Installer\\vswhere.exe"
           $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vs) { throw "Visual Studio with the C++ tools was not found" }
-          $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
+          $vcvars = Join-Path $vs "VC\\Auxiliary\\Build\\vcvars64.bat"
           if (-not (Test-Path $vcvars)) { throw "vcvars64.bat is not at $vcvars" }
-          cmd /c "`"$vcvars`" >nul 2>&1 && set" | ForEach-Object {
-            if ($_ -match '^(.*?)=(.*)$') {
-              $name = $matches[1]
-              if ($name -match '^(INCLUDE|LIB|LIBPATH|PATH|VCINSTALLDIR|VCToolsInstallDir|WindowsSdkDir|WindowsSDKVersion|VSINSTALLDIR)$') {
-                "$name=$($matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-              }
-            }
+          cmd /c "`"$vcvars`" >nul 2>&1 && set" | Out-File -FilePath vc.env -Encoding utf8
+          $wanted = @('INCLUDE','LIB','LIBPATH','PATH','VCINSTALLDIR','VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion','VSINSTALLDIR')
+          $written = 0
+          foreach ($line in Get-Content vc.env) {
+            if ($line -notmatch '^([A-Za-z_][A-Za-z0-9_]*)=(.*)$') { continue }
+            $name = $matches[1]; $value = $matches[2]
+            if ($wanted -notcontains $name.ToUpperInvariant()) { continue }
+            if ([string]::IsNullOrWhiteSpace($value)) { continue }
+            "$name=$value" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            $written++
           }
-          "vcvars exported"
+          "vcvars: $written variable(s) exported"
+          if ($written -lt 3) { throw "vcvars exported almost nothing" }
 
       - name: Vulkan SDK for whisper
         if: inputs.vulkan
