@@ -63,7 +63,7 @@ jobs:
           # A restored cache would satisfy the build without running the
           # build script, and the configure block is the whole point.
           Remove-Item -Recurse -Force target -ErrorAction SilentlyContinue
-          & cargo build -vv --profile quick -p concat-speech --no-run 2>&1 | Tee-Object -FilePath flags.log
+          & cargo build -vv --profile quick -p concat-speech 2>&1 | Tee-Object -FilePath flags.log
           if ($LASTEXITCODE -ne 0) { throw "the build failed" }
 
       - name: What ggml was configured and compiled for
@@ -72,7 +72,9 @@ jobs:
         run: |
           $lines = Get-Content flags.log
           "== configure" | Out-File flags-summary.txt
-          $lines | Select-String -Pattern 'GGML_NATIVE|INS_ENB|GGML_AVX2|GGML_AVX512|GGML_BMI2|GGML_SSE42|GGML_CPU_ALL_VARIANTS|GGML_BACKEND_DL|GGML_CPU_REPACK|CMAKE_BUILD_TYPE' |
+          $idx = ($lines | Select-String -Pattern 'ggml build configuration' | Select-Object -First 1).LineNumber
+          if ($idx) { $lines[($idx-1)..([Math]::Min($idx+70, $lines.Count-1))] | ForEach-Object { $_.Trim() } | Out-File flags-summary.txt -Append }
+          $lines | Select-String -Pattern 'GGML_NATIVE|INS_ENB|GGML_AVX2|GGML_BMI2|GGML_SSE42|GGML_CPU_ALL_VARIANTS|GGML_BACKEND_DL|GGML_CPU_REPACK' |
             ForEach-Object { $_.Line.Trim() } | Select-Object -Unique | Out-File flags-summary.txt -Append
           "== compiler command lines for ggml-cpu" | Out-File flags-summary.txt -Append
           $lines | Select-String -Pattern 'ggml-cpu\.c' -SimpleMatch:$false |
