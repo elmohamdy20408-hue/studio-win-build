@@ -31,8 +31,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: small-shipped-cuda
-            model: small
+          - label: egyptian-shipped-modules
+            model: medium-egyptian
             recipe: beam=1,speech=1,detect=1,prune=1
     env:
       CARGO_TERM_COLOR: always
