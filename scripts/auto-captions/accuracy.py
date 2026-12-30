@@ -21,9 +21,29 @@ import re
 import sys
 import time
 import unicodedata
+import wave
 from pathlib import Path
 
+import numpy as np
 from faster_whisper import WhisperModel
+
+
+def load_take(path):
+    """The take as the samples the model wants: 16 kHz mono float32.
+
+    Read here rather than through PyAV, which faster-whisper uses for
+    containers: one pinned decoder version is one more thing to get
+    wrong on a runner, and a wav needs no decoder at all.
+    """
+    with wave.open(path, 'rb') as fh:
+        channels = fh.getnchannels()
+        width = fh.getsampwidth()
+        rate = fh.getframerate()
+        raw = fh.readframes(fh.getnframes())
+    if (channels, width, rate) != (1, 2, 16000):
+        raise SystemExit(f'the take must be 16 kHz mono 16-bit; it is {rate} Hz, '
+                         f'{channels} channel(s), {width * 8}-bit')
+    return np.frombuffer(raw, dtype='<i2').astype('float32') / 32768.0
 
 
 def norm(text):
@@ -48,12 +68,14 @@ def distance(a, b):
 def main():
     take, reference, configs_path = sys.argv[1:4]
     model_id = os.environ.get('ASR_MODEL', 'nabbra/whisper-medium-egyptian-arabic-ct2')
+    samples = load_take(take)
     ref = json.loads(Path(reference).read_text(encoding='utf-8'))
     original = norm(ref['transcript'])
     configs = json.loads(Path(configs_path).read_text(encoding='utf-8'))
 
     print(f'model: {model_id}')
-    print(f'take: {take} ({ref.get("seconds", "?")} s), reference {len(original)} words')
+    print(f'take: {take} ({len(samples) / 16000:.2f} s of samples), '
+          f'reference {len(original)} words')
     started = time.time()
     model = WhisperModel(model_id, device='cpu', compute_type='int8')
     print(f'model loaded in {time.time() - started:.1f} s')
@@ -63,7 +85,7 @@ def main():
         label = config['label']
         kwargs = dict(config.get('kwargs', {}))
         began = time.time()
-        segments, info = model.transcribe(take, language='ar', **kwargs)
+        segments, info = model.transcribe(samples, language='ar', **kwargs)
         text = ' '.join(segment.text for segment in segments).strip()
         heard = norm(text)
         edits = distance(original, heard)
