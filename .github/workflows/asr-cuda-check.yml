@@ -139,6 +139,14 @@ jobs:
           # something linked into it. That is the shape being measured.
           GGML_BACKEND_DL: "ON"
           GGML_CPU_ALL_VARIANTS: "ON"
+          # With the CPU backend a module, nothing links ggml_cpu_has_avx and
+          # friends, and whisper-rs' standalone module - pulled in by any
+          # use of get_lang_str - references them. The shipping profile has
+          # thin LTO, which drops that unreferenced function before the
+          # link; the quick profile has none, which is why the module build
+          # failed to link where the app does not. Same profile, LTO on.
+          CARGO_PROFILE_QUICK_LTO: thin
+          CARGO_INCREMENTAL: "0"
         run: |
           $ErrorActionPreference = "Stop"
           # A restored cache can hold whisper-rs-sys' CMakeCache.txt from the
