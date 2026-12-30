@@ -114,13 +114,22 @@ jobs:
           $ErrorActionPreference = "Stop"
           # The runner image carries the CUDA toolkit, and whisper.cpp builds
           # its cuBLAS backend against it: no shader generator to configure.
-          # The runner has the toolkit installed but does not export
-          # CUDA_PATH, which is the variable whisper-rs-sys builds against.
+          # This runner image has no CUDA toolkit at all, so the compiler is
+          # installed here, nvcc only: the build needs nothing else from it,
+          # and the binary has to run without a card either way.
           if (-not $env:CUDA_PATH) {
             $root = 'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA'
             $found = Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |
               Sort-Object Name -Descending | Select-Object -First 1
-            if (-not $found) { throw "no CUDA toolkit under $root" }
+            if (-not $found) {
+              curl.exe --fail --silent --show-error --location --retry 2 --max-time 1800 `
+                --output cuda-net.exe "https://developer.download.nvidia.com/compute/cuda/12.6.3/network_installers/cuda_12.6.3_windows_network.exe"
+              $p = Start-Process -Wait -PassThru -FilePath .\cuda-net.exe -ArgumentList "-s", "nvcc_12.6"
+              if ($p.ExitCode -ne 0) { throw "the CUDA installer exited $($p.ExitCode)" }
+              $found = Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending | Select-Object -First 1
+            }
+            if (-not $found) { throw "no CUDA toolkit under $root after installing" }
             $env:CUDA_PATH = $found.FullName
             "CUDA_PATH=$($found.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
           }
