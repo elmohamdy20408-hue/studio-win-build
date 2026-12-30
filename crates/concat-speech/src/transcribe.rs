@@ -1242,7 +1242,7 @@ fn detect_language(
         .map(|(id, odds)| (id as i32, odds / probes as f32))
         .collect();
     ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let name = |id: i32| whisper_rs::get_lang_str(id).unwrap_or("?");
+    let name = |id: i32| whisper_lang_name(id).unwrap_or_else(|| "?".to_string());
     log::info!(
         "transcribe: heard {} (p = {:.3}) over {probes} stretch(es) of speech; then {} ({:.3}), {} ({:.3})",
         name(ranked[0].0),
@@ -1252,12 +1252,58 @@ fn detect_language(
         name(ranked[2].0),
         ranked[2].1,
     );
-    whisper_rs::get_lang_str(ranked[0].0).ok_or_else(|| {
+    whisper_lang_name(ranked[0].0).ok_or_else(|| {
         format!(
             "whisper heard language {}, which it cannot name",
             ranked[0].0
         )
     })
+}
+
+/// whisper's language helpers, through the C API rather than whisper-rs'
+/// `standalone` module.
+///
+/// `whisper_rs::get_lang_str` and its two neighbours are compiled into the
+/// same codegen unit as `SystemInfo`, and that calls `ggml_cpu_has_avx` and
+/// the three beside it. Those four exist only inside ggml's CPU backend, and
+/// a build that ships the backend as a module - the shape the Windows bundle
+/// uses, GGML_BACKEND_DL=ON - links no CPU backend at all, so the unit
+/// carries four unresolved symbols and `link.exe` stops with LNK1120. What
+/// kept the bundle linking until now is that the reference sits in a
+/// function nothing calls and the shipping profile drops it: thin LTO takes
+/// it out, and a build without LTO fails at the link. Going through
+/// `whisper_rs_sys` removes the reference at its source, so the bundle links
+/// whatever the profile does. These are the same three functions the
+/// wrappers call, so nothing changes but the path.
+fn whisper_lang_name(id: i32) -> Option<String> {
+    use whisper_rs::whisper_rs_sys as sys;
+    // SAFETY: whisper_lang_str answers with a NUL-terminated string owned by
+    // whisper.cpp, which outlives this call, or with a null pointer.
+    let text = unsafe { sys::whisper_lang_str(id) };
+    if text.is_null() {
+        return None;
+    }
+    Some(
+        unsafe { std::ffi::CStr::from_ptr(text) }
+            .to_string_lossy()
+            .into_owned(),
+    )
+}
+
+/// whisper's id for a language code, or nothing when it does not know it.
+fn whisper_lang_id(code: &str) -> Option<i32> {
+    use whisper_rs::whisper_rs_sys as sys;
+    let code = std::ffi::CString::new(code).ok()?;
+    // SAFETY: a NUL-terminated string that outlives the call.
+    let id = unsafe { sys::whisper_lang_id(code.as_ptr()) };
+    (id >= 0).then_some(id)
+}
+
+/// The last id in whisper's language table.
+fn whisper_lang_max_id() -> i32 {
+    use whisper_rs::whisper_rs_sys as sys;
+    // SAFETY: no arguments, no state.
+    unsafe { sys::whisper_lang_max_id() }
 }
 
 /// A line whisper made up of silence: one from a window it took for
@@ -1524,15 +1570,32 @@ mod tests {
         let mut codes: Vec<&str> = LANGUAGES.iter().map(|(code, _)| *code).collect();
         for code in &codes {
             assert!(
-                whisper_rs::get_lang_id(code).is_some(),
+                whisper_lang_id(code).is_some(),
                 "whisper does not know {code}"
             );
         }
         codes.sort_unstable();
         codes.dedup();
         assert_eq!(codes.len(), LANGUAGES.len());
-        assert_eq!(codes.len() as i32, whisper_rs::get_lang_max_id() + 1);
+        assert_eq!(codes.len() as i32, whisper_lang_max_id() + 1);
         assert!(LANGUAGES.iter().all(|(_, name)| !name.trim().is_empty()));
+    }
+
+    /// The three helpers answer what whisper's own table says, so leaving the
+    /// binding's wrappers changed the path and not the answers.
+    #[test]
+    fn the_language_helpers_read_whispers_own_table() {
+        assert_eq!(whisper_lang_id("en"), Some(0));
+        assert_eq!(whisper_lang_name(0).as_deref(), Some("en"));
+        assert!(whisper_lang_id("ar").is_some());
+        assert_eq!(whisper_lang_id("klingon"), None);
+        assert_eq!(whisper_lang_name(-1), None);
+        let max = whisper_lang_max_id();
+        assert!(max > 0);
+        for id in 0..=max {
+            let name = whisper_lang_name(id).expect("every id up to the maximum has a name");
+            assert!(!name.trim().is_empty(), "id {id} has an empty name");
+        }
     }
 
     #[test]
