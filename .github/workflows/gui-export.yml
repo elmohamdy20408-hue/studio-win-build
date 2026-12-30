@@ -358,7 +358,10 @@ jobs:
             [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
             Start-Sleep -Milliseconds 500
             [System.Windows.Forms.SendKeys]::SendWait($parts[0])
-            Start-Sleep -Seconds 12
+            # Long enough for a toast to still be on screen, short enough
+            # that the shot is of what the chord did rather than of the
+            # window settling afterwards.
+            Start-Sleep -Seconds 4
             Shot ("{0:d2}-key-{1}" -f $k, $parts[1].Trim())
           }
           $n = 0
