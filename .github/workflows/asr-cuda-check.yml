@@ -114,8 +114,18 @@ jobs:
           $ErrorActionPreference = "Stop"
           # The runner image carries the CUDA toolkit, and whisper.cpp builds
           # its cuBLAS backend against it: no shader generator to configure.
-          if (-not $env:CUDA_PATH) { throw "the CUDA toolkit is not on this runner" }
+          # The runner has the toolkit installed but does not export
+          # CUDA_PATH, which is the variable whisper-rs-sys builds against.
+          if (-not $env:CUDA_PATH) {
+            $root = 'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA'
+            $found = Get-ChildItem $root -Directory -ErrorAction SilentlyContinue |
+              Sort-Object Name -Descending | Select-Object -First 1
+            if (-not $found) { throw "no CUDA toolkit under $root" }
+            $env:CUDA_PATH = $found.FullName
+            "CUDA_PATH=$($found.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          }
           "CUDA_PATH=$env:CUDA_PATH"
+          if (-not (Test-Path (Join-Path $env:CUDA_PATH 'bin\nvcc.exe'))) { throw "nvcc is not in $env:CUDA_PATH" }
           $cargo = @('test', '--profile', 'quick', '-p', 'concat-speech', '--features', 'cuda')
           $cargo += @('--', '--ignored', '--nocapture', 'word_error_rate')
           & cargo @cargo 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
