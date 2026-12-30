@@ -1,17 +1,17 @@
 name: asr-app-accuracy
 # The app's own transcriber, measured on a known take: whisper.cpp with
-# the recipe the app ships (greedy, whisper's fallback, Silero speech
-# only, language heard over the speech), beside the same recipe with
-# beam 5 and beside the recipe the app used before all of it.
-# The harness is the ignored test in crates/concat-speech; this only
-# gives it a take, a reference, a model and a machine.
+# the recipe the app ships, beside the same recipe with beam 5 and
+# beside the recipe the app used before all of it, plus the shipped
+# recipe on the Egyptian model.
+#
+# One recipe per job, in parallel. The first version ran all three
+# recipes of one model in one job and was killed at 150 minutes without
+# finishing: medium on a CPU-only runner is minutes of compute per
+# minute of audio, and the recipes add up. The small model answers the
+# recipe question quickly; medium answers what the app hears.
 on:
   workflow_dispatch:
     inputs:
-      model:
-        description: Model id from the app's own table
-        required: true
-        default: medium-egyptian
       take_url:
         description: Where the 16 kHz mono wav is
         required: true
@@ -27,6 +27,22 @@ jobs:
   measure:
     runs-on: windows-2022
     timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: small-before
+            model: small
+            recipe: beam=1,speech=0,detect=0,prune=0
+          - label: small-shipped
+            model: small
+            recipe: beam=1,speech=1,detect=1,prune=1
+          - label: small-beam5
+            model: small
+            recipe: beam=5,speech=1,detect=1,prune=1
+          - label: egyptian-shipped
+            model: medium-egyptian
+            recipe: beam=1,speech=1,detect=1,prune=1
     env:
       CARGO_TERM_COLOR: always
     steps:
@@ -78,19 +94,19 @@ jobs:
           curl.exe -sSL -o work/reference.txt "${{ inputs.reference_url }}"
           if (-not (Test-Path work/take.wav)) { throw "the take did not download" }
           if (-not (Test-Path work/reference.txt)) { throw "the reference did not download" }
-          "take: $((Get-Item work/take.wav).Length) bytes, reference: $((Get-Item work/reference.txt).Length) bytes"
           $data = Join-Path $env:GITHUB_WORKSPACE "data"
           New-Item -ItemType Directory -Force (Join-Path $data "whisper-models") | Out-Null
-          $model = "${{ inputs.model }}"
+          $model = "${{ matrix.model }}"
           $modelUrl = if ($model -eq "medium-egyptian") {
             "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-egyptian-medium-v1/ggml-medium-egyptian.bin"
           } else {
             "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-$model.bin"
           }
-          curl.exe -sSL -o (Join-Path $data "whisper-models\ggml-$model.bin") $modelUrl
-          $bytes = (Get-Item (Join-Path $data "whisper-models\ggml-$model.bin")).Length
-          "model $model : $bytes bytes"
-          if ($bytes -lt 100000000) { throw "the model did not download" }
+          $file = Join-Path $data "whisper-models\ggml-$model.bin"
+          curl.exe -sSL -o $file $modelUrl
+          $bytes = (Get-Item $file).Length
+          "model $model : $bytes bytes, take $((Get-Item work/take.wav).Length) bytes"
+          if ($bytes -lt 50000000) { throw "the model did not download" }
 
       - name: The app's own recipe, on the CPU
         shell: pwsh
@@ -98,17 +114,19 @@ jobs:
           CONCAT_WER_AUDIO: ${{ github.workspace }}\work\take.wav
           CONCAT_WER_REFERENCE: ${{ github.workspace }}\work\reference.txt
           CONCAT_WER_DATA: ${{ github.workspace }}\data
-          CONCAT_WER_MODELS: ${{ inputs.model }}
+          CONCAT_WER_MODELS: ${{ matrix.model }}
           CONCAT_WER_LANGUAGE: ar
           CONCAT_WER_CPU: "1"
+          CONCAT_WER_ONLY: "1"
+          CONCAT_WER_RECIPE: ${{ matrix.recipe }}
         run: |
           $ErrorActionPreference = "Stop"
-          cargo test --profile quick -p concat-speech -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath wer.log
+          cargo test --profile quick -p concat-speech -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
           if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: asr-app-accuracy
-          path: wer.log
+          name: asr-app-${{ matrix.label }}
+          path: wer-${{ matrix.label }}.log
           if-no-files-found: warn
