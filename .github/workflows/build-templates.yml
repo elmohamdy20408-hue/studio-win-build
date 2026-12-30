@@ -24,6 +24,18 @@ jobs:
     env:
       ORT_VERSION: 1.28.0
       CARGO_TERM_COLOR: always
+      # whisper's kernels as modules, one per x86_64 generation, loaded at
+      # run time by the best the CPU can run - the shape the measured
+      # module build turned in, and the reason it is worth switching: same
+      # audio, same recipe, same words wrong, and 109 s for 85 s of speech
+      # on the Egyptian model where the single-kernel static build took
+      # 1149 s, with the small model at 0.42 against 4.16. Set here rather
+      # than passed as a feature because the modules are a CMake choice in
+      # whisper-rs-sys, and the app already loads them: concat-speech's
+      # `cpu_backend` calls ggml_backend_load_all_from_path and runs the
+      # best module beside the program.
+      GGML_BACKEND_DL: "ON"
+      GGML_CPU_ALL_VARIANTS: "ON"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -149,6 +161,21 @@ jobs:
           Copy-Item "$env:FFMPEG_DIR\bin\ffmpeg.exe" stage\
           Copy-Item "$env:FFMPEG_DIR\bin\ffprobe.exe" stage\
           Copy-Item "onnxruntime-win-x64-$env:ORT_VERSION\lib\*.dll" stage\
+          # whisper and its kernels: with GGML_BACKEND_DL the program links
+          # whisper.dll, ggml.dll and ggml-base.dll and ggml loads one
+          # ggml-cpu-* module per generation at run time, so all of them go
+          # beside concat.exe. Without them the program does not start at
+          # all, which is why their absence is a failure here rather than a
+          # warning.
+          $built = Get-ChildItem "target\x86_64-pc-windows-msvc\release\build\whisper-rs-sys-*\out\bin\ggml-cpu-x64.dll" -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $built) { throw "whisper-rs-sys installed no ggml-cpu-x64.dll" }
+          Write-Host "whisper's build: $($built.DirectoryName)"
+          Copy-Item "$($built.DirectoryName)\whisper.dll", "$($built.DirectoryName)\ggml*.dll" stage\
+          foreach ($module in "x64", "sandybridge", "haswell") {
+            if (-not (Test-Path "stage\ggml-cpu-$module.dll")) { throw "ggml-cpu-$module.dll is missing from the stage" }
+          }
+          "whisper modules: $((Get-ChildItem stage -Filter 'ggml*.dll' | Measure-Object -Property Length -Sum | ForEach-Object { "$($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }))"
           Get-ChildItem stage | Select-Object Name, Length | Format-Table
           Get-ChildItem stage\resources -Recurse -File | Measure-Object -Property Length -Sum |
             ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
