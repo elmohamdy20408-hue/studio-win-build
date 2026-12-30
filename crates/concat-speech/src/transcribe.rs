@@ -1242,7 +1242,7 @@ fn detect_language(
         .map(|(id, odds)| (id as i32, odds / probes as f32))
         .collect();
     ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let name = |id: i32| whisper_lang_name(id).unwrap_or_else(|| "?".to_string());
+    let name = |id: i32| whisper_lang_name(id).unwrap_or("?");
     log::info!(
         "transcribe: heard {} (p = {:.3}) over {probes} stretch(es) of speech; then {} ({:.3}), {} ({:.3})",
         name(ranked[0].0),
@@ -1275,19 +1275,17 @@ fn detect_language(
 /// `whisper_rs_sys` removes the reference at its source, so the bundle links
 /// whatever the profile does. These are the same three functions the
 /// wrappers call, so nothing changes but the path.
-fn whisper_lang_name(id: i32) -> Option<String> {
+fn whisper_lang_name(id: i32) -> Option<&'static str> {
     use whisper_rs::whisper_rs_sys as sys;
-    // SAFETY: whisper_lang_str answers with a NUL-terminated string owned by
-    // whisper.cpp, which outlives this call, or with a null pointer.
+    // SAFETY: whisper_lang_str answers with a NUL-terminated string from
+    // whisper.cpp's language table, which is static for the life of the
+    // process - which is why the borrow can outlive the call - or with a
+    // null pointer.
     let text = unsafe { sys::whisper_lang_str(id) };
     if text.is_null() {
         return None;
     }
-    Some(
-        unsafe { std::ffi::CStr::from_ptr(text) }
-            .to_string_lossy()
-            .into_owned(),
-    )
+    unsafe { std::ffi::CStr::from_ptr(text) }.to_str().ok()
 }
 
 /// whisper's id for a language code, or nothing when it does not know it.
@@ -1586,7 +1584,7 @@ mod tests {
     #[test]
     fn the_language_helpers_read_whispers_own_table() {
         assert_eq!(whisper_lang_id("en"), Some(0));
-        assert_eq!(whisper_lang_name(0).as_deref(), Some("en"));
+        assert_eq!(whisper_lang_name(0), Some("en"));
         assert!(whisper_lang_id("ar").is_some());
         assert_eq!(whisper_lang_id("klingon"), None);
         assert_eq!(whisper_lang_name(-1), None);
