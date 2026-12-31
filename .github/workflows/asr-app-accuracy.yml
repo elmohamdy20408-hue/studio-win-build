@@ -20,53 +20,36 @@ on:
         description: Where the reference transcript (plain text) is
         required: true
         default: https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1/reference.txt
-      rows:
-        description: Which rows to measure, comma separated labels, or all
-        required: false
-        default: all
 permissions:
   contents: read
 
 jobs:
-  plan:
-    name: Which rows
-    runs-on: ubuntu-24.04
-    outputs:
-      matrix: ${{ steps.pick.outputs.matrix }}
-    steps:
-      - id: pick
-        shell: bash
-        env:
-          ONLY: ${{ inputs.rows }}
-        run: |
-          python3 - >> "$GITHUB_OUTPUT" <<'PY'
-          import json, os
-          rows = [
-              {"label": "small-shipped", "model": "small", "recipe": "beam=1,speech=1,detect=1,prune=1"},
-              {"label": "turbo-shipped", "model": "large-v3-turbo-q5_0", "recipe": "beam=1,speech=1,detect=1,prune=1"},
-              {"label": "turbo-beam5", "model": "large-v3-turbo-q5_0", "recipe": "beam=5,speech=1,detect=1,prune=1"},
-              {"label": "egyptian-refold", "model": "medium-egyptian", "recipe": "beam=1,speech=1,detect=1,prune=1"},
-              {"label": "codeswitching-turbo-beam1", "model": "turbo-egyptian-cs-q5_0", "recipe": "beam=1,speech=1,detect=1,prune=1"},
-              {"label": "codeswitching-turbo-beam5", "model": "turbo-egyptian-cs-q5_0", "recipe": "beam=5,speech=1,detect=1,prune=1"},
-          ]
-          only = (os.environ.get("ONLY") or "all").strip()
-          if only and only.lower() != "all":
-              want = [w.strip() for w in only.split(",") if w.strip()]
-              unknown = [w for w in want if w not in [r["label"] for r in rows]]
-              if unknown:
-                  raise SystemExit("no such row: " + ", ".join(unknown))
-              rows = [r for r in rows if r["label"] in want]
-          print("matrix=" + json.dumps({"include": rows}))
-          PY
-
   measure:
-    name: measure
-    needs: plan
     runs-on: windows-2022
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix:
+        include:
+          - label: small-shipped
+            model: small
+            recipe: beam=1,speech=1,detect=1,prune=1
+          # The model the app already ships and does not default to: Large v3
+          # Turbo q5_0, 574 MB in the installer. Its only number in the record
+          # is 81.4%, measured before the invented-line filter was lowered for
+          # non-English from -1.0 to -1.6, when it was discarding more than
+          # half the words on this take. This re-measures it on the file that
+          # ships, and beside it the same take again on the Egyptian model so
+          # the word splitter's fold can be checked against the Python ruler.
+          - label: turbo-shipped
+            model: large-v3-turbo-q5_0
+            recipe: beam=1,speech=1,detect=1,prune=1
+          - label: turbo-beam5
+            model: large-v3-turbo-q5_0
+            recipe: beam=5,speech=1,detect=1,prune=1
+          - label: egyptian-refold
+            model: medium-egyptian
+            recipe: beam=1,speech=1,detect=1,prune=1
     env:
       CARGO_TERM_COLOR: always
       # Measured on the shape that ships: whisper and ggml as shared
@@ -136,8 +119,6 @@ jobs:
           $model = "${{ matrix.model }}"
           $modelUrl = if ($model -eq "medium-egyptian") {
             "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-egyptian-medium-v1/ggml-medium-egyptian.bin"
-          } elseif ($model -eq "turbo-egyptian-cs-q5_0") {
-            "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-turbo-egyptian-cs-v1/ggml-turbo-egyptian-cs-q5_0.bin"
           } else {
             "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-$model.bin"
           }
@@ -170,6 +151,21 @@ jobs:
           CONCAT_WER_RECIPE: ${{ matrix.recipe }}
         run: |
           $ErrorActionPreference = "Stop"
+          # The module shape links no CPU backend: the executable asks ggml to
+          # load a ggml-cpu-*.dll from target\<profile>\deps\lib. If the DLLs
+          # are not staged there the loader says "search path ... does not
+          # exist" for every attempt and the run quietly proceeds at static
+          # speed - 1,204 s against 109 s on the same take - so build first,
+          # stage the modules beside the test executable, then measure.
+          cargo test --profile quick -p concat-speech --no-run 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { throw "the build failed" }
+          $deps = Join-Path $env:GITHUB_WORKSPACE "target\quick\deps\lib"
+          New-Item -ItemType Directory -Force $deps | Out-Null
+          $dlls = @(Get-ChildItem -Path (Join-Path $env:GITHUB_WORKSPACE "target\quick") -Recurse -Filter "ggml-cpu-*.dll" -ErrorAction SilentlyContinue)
+          if ($dlls.Count -eq 0) { throw "no ggml-cpu module was built, so this run is not the module shape" }
+          foreach ($d in $dlls) { Copy-Item $d.FullName -Destination $deps -Force }
+          "staged $($dlls.Count) ggml-cpu module(s) into $deps"
+          Get-ChildItem $deps -Filter "ggml*.dll" | Select-Object Name, Length | Format-Table -AutoSize | Out-String
           cargo test --profile quick -p concat-speech -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
           if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
 
@@ -193,4 +189,5 @@ jobs:
           path: |
             wer-${{ matrix.label }}.log
             ruler-test.log
+            build.log
           if-no-files-found: warn
