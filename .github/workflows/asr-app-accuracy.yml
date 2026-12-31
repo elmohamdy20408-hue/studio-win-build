@@ -31,20 +31,40 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: small-before
-            model: small
-            recipe: beam=1,speech=0,detect=0,prune=0
           - label: small-shipped
             model: small
             recipe: beam=1,speech=1,detect=1,prune=1
-          - label: small-beam5
-            model: small
+          # The model the app already ships and does not default to: Large v3
+          # Turbo q5_0, 574 MB in the installer. Its only number in the record
+          # is 81.4%, measured before the invented-line filter was lowered for
+          # non-English from -1.0 to -1.6, when it was discarding more than
+          # half the words on this take. This re-measures it on the file that
+          # ships, and beside it the same take again on the Egyptian model so
+          # the word splitter's fold can be checked against the Python ruler.
+          - label: turbo-shipped
+            model: large-v3-turbo-q5_0
+            recipe: beam=1,speech=1,detect=1,prune=1
+          - label: turbo-beam5
+            model: large-v3-turbo-q5_0
             recipe: beam=5,speech=1,detect=1,prune=1
-          - label: egyptian-shipped
+          - label: egyptian-refold
             model: medium-egyptian
             recipe: beam=1,speech=1,detect=1,prune=1
     env:
       CARGO_TERM_COLOR: always
+      # Measured on the shape that ships: whisper and ggml as shared
+      # libraries with one CPU kernel module per x86_64 generation, which is
+      # what rc19 carries and what makes a row ten times faster than the old
+      # single-kernel build (Egyptian: 109 s against 1,847 s on the same
+      # audio). Word error is identical across the two shapes, so the rows
+      # stay comparable with the ones already in the record.
+      GGML_BACKEND_DL: "ON"
+      GGML_CPU_ALL_VARIANTS: "ON"
+      # A module build links no CPU backend, and whisper-rs' codegen unit
+      # references ggml_cpu_has_avx from a function nothing calls: thin LTO
+      # is what drops it, and the quick profile has none of its own.
+      CARGO_PROFILE_QUICK_LTO: thin
+      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -108,6 +128,16 @@ jobs:
           "model $model : $bytes bytes, take $((Get-Item work/take.wav).Length) bytes"
           if ($bytes -lt 50000000) { throw "the model did not download" }
 
+      - name: The ruler, tested
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The word splitter now folds Arabic the way the Python ruler does,
+          # so the two harnesses quote one number. Its cases are pinned by a
+          # test; if that test fails, no number below it means anything.
+          & cargo test --profile quick -p concat-speech --lib arabic_is_folded 2>&1 | Tee-Object -FilePath ruler-test.log
+          if ($LASTEXITCODE -ne 0) { throw "the word splitter's test failed" }
+
       - name: The app's own recipe, on the CPU
         shell: pwsh
         env:
@@ -128,5 +158,7 @@ jobs:
         if: always()
         with:
           name: asr-app-${{ matrix.label }}
-          path: wer-${{ matrix.label }}.log
+          path: |
+            wer-${{ matrix.label }}.log
+            ruler-test.log
           if-no-files-found: warn
