@@ -237,7 +237,17 @@ against Small's 70.1%. 1.5 GB, and slower than Small.",
         label: "Large v3 Turbo (Multilingual, compressed)",
         blurb: "Best Arabic: much better on dialect than Small; about 2x slower than Small. 574 MB.",
         approx_bytes: 574_041_195,
-        sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+        sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c294c6d5a55ffa7e2",
+        english_only: false,
+    },
+    KnownModel {
+        id: "turbo-egyptian-cs-q5_0",
+        label: "Turbo (Egyptian, code-switching, compressed)",
+        blurb: "Large v3 Turbo fine-tuned on Egyptian speech that mixes Arabic and \
+English, and it writes the English words in Latin letters the way people here \
+write them. The same 574 MB as Turbo.",
+        approx_bytes: 574_041_195,
+        sha256: "035a924f406dbf31f44525d6435ea93047e9595f9b5d7fbfd95cad3c5cc98c2b",
         english_only: false,
     },
 ];
@@ -264,6 +274,14 @@ fn model_upstream(id: &str) -> String {
     if id == "medium-egyptian" {
         return "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/\
 asr-egyptian-medium-v1/ggml-medium-egyptian.bin"
+            .to_owned();
+    }
+    // The code-switching Turbo is this project's ggml conversion of
+    // mohammedaly22/whisper-large-v3-turbo-egyptian-code-switching (MIT,
+    // base openai/whisper-large-v3-turbo), published the same way.
+    if id == "turbo-egyptian-cs-q5_0" {
+        return "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/\
+asr-turbo-egyptian-cs-v1/ggml-turbo-egyptian-cs-q5_0.bin"
             .to_owned();
     }
     format!("https://huggingface.co/ggerganov/whisper.cpp/resolve/{UPSTREAM_COMMIT}/ggml-{id}.bin")
