@@ -1743,6 +1743,45 @@ mod tests {
         assert_eq!(Api::caption_ranges(1.0, 6.0, &separate), [(1.0, 2.0), (4.0, 5.0)]);
     }
 
+    /// The cues the app would put on screen for a file, printed one per
+    /// line with how long each is up and how many words it carries, so a
+    /// take's caption timing can be read without opening a window:
+    ///
+    ///   CONCAT_CUES_FILE=take.wav CONCAT_CUES_MODEL=medium-egyptian \
+    ///   CONCAT_CUES_DATA=<a folder with whisper-models/> CONCAT_CUES_LANGUAGE=ar \
+    ///   cargo test -p concat-api -- --ignored --nocapture cues_of_a_file
+    #[test]
+    #[ignore = "needs a downloaded model and a file to caption"]
+    fn cues_of_a_file() {
+        let path = std::env::var("CONCAT_CUES_FILE").expect("CONCAT_CUES_FILE");
+        let model = std::env::var("CONCAT_CUES_MODEL").unwrap_or("medium-egyptian".to_owned());
+        let language = std::env::var("CONCAT_CUES_LANGUAGE").ok();
+        let dirs = match std::env::var("CONCAT_CUES_DATA") {
+            Ok(root) => concat_host::AppDirs::under(std::path::Path::new(&root)),
+            Err(_) => concat_host::AppDirs::locate().expect("app dirs"),
+        };
+        let transcriber = concat_speech::Transcriber::new();
+        let request = concat_speech::transcribe::TranscribeRequest {
+            path: std::path::PathBuf::from(path),
+            audio_stream: None,
+            source_start: 0.0,
+            window: 3600.0,
+            model_id: model.clone(),
+            language,
+            initial_prompt: None,
+        };
+        let segments = transcriber.transcribe(&dirs, &request, |_| {}).expect("transcribes");
+        let cues = Api::caption_lines(&segments);
+        println!("{model}: {} lines heard, {} cues", segments.len(), cues.len());
+        for (text, from, to) in &cues {
+            println!(
+                "{from:7.2} {to:7.2} {:6.2}s {:3} words  {text}",
+                to - from,
+                text.split_whitespace().count()
+            );
+        }
+    }
+
     /// A fourteen-second line with no punctuation at all - what Arabic
     /// whisper gives - comes back as cues that cover it end to end, none
     /// longer than the cap, none carrying more than a dozen words, and with
