@@ -349,8 +349,8 @@ mod tests {
             height: 1080,
             rate_num: 30,
             rate_den: 1,
-        }
             ..Default::default()
+        }
     }
 
     #[test]

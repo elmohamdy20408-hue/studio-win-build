@@ -724,7 +724,7 @@ mod tests {
     #[test]
     fn a_project_named_nul_is_created_and_reads_back() {
         let location = scratch("device-name");
-        let info = create(&location, "nul", 1920, 1080, 30, 1, [0, 0, 0, 255]).expect("creates");
+        let info = create(&location, "nul", 1920, 1080, 30, 1, [0, 0, 0, 255], "en").expect("creates");
         assert!(is_project(Path::new(&info.path)));
         assert_eq!(info.name, "nul");
     }
