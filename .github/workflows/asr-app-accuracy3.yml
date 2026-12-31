@@ -40,6 +40,17 @@
 # stages that one and deletes the rest; with one module there is nothing to
 # score and module is measured against module on the same runner.
 #
+# ONE VARIABLE, OR IT IS NOT A RESULT.
+#
+# Twice on 31 Dec a number looked like a finding and was an artefact of a
+# comparison that moved two things at once. In the morning two rows differed
+# in recipe and in commit. In the afternoon two rows differed in CPU module
+# and in runner, and the "7x slower module" turned out to be a runner 10.2x
+# slower on the same module. Both times the wrong conclusion was one line
+# away from being quoted to the person paying for the work. Before believing
+# any pair of rows, write down what differs between them; if it is more than
+# one thing, the row is not evidence.
+#
 # A row that runs without staging prints "ggml_backend_load_best: search path
 # ... does not exist" and measures the static build at 11x slower, silently,
 # with a perfectly good WER. Every number from this workflow carries the run
