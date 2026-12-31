@@ -76,6 +76,14 @@ jobs:
           python scripts/auto-captions/accuracy.py work/speech.wav work/reference.json work/configs.json 2>&1 | Tee-Object -FilePath accuracy.log
           if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
 
+      - name: The numbers on the run page
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path accuracy.log) {
+            Get-Content accuracy.log | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

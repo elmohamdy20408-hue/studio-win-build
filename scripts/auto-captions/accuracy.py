@@ -65,6 +65,36 @@ def distance(a, b):
     return row[-1]
 
 
+def split(a, b):
+    """The same edit distance, counted by kind: substitutions, deletions (words
+    in the reference that were not heard) and insertions (words heard that the
+    reference does not have). subs + dels + ins always equals distance(a, b)."""
+    n, m = len(a), len(b)
+    d = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        d[i][0] = i
+    for j in range(m + 1):
+        d[0][j] = j
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1,
+                          d[i - 1][j - 1] + (a[i - 1] != b[j - 1]))
+    subs = dels = ins = 0
+    i, j = n, m
+    while i > 0 or j > 0:
+        if i > 0 and j > 0 and d[i][j] == d[i - 1][j - 1] + (a[i - 1] != b[j - 1]):
+            if a[i - 1] != b[j - 1]:
+                subs += 1
+            i, j = i - 1, j - 1
+        elif i > 0 and d[i][j] == d[i - 1][j] + 1:
+            dels += 1
+            i -= 1
+        else:
+            ins += 1
+            j -= 1
+    return subs, dels, ins
+
+
 def main():
     take, reference, configs_path = sys.argv[1:4]
     model_id = os.environ.get('ASR_MODEL', 'nabbra/whisper-medium-egyptian-arabic-ct2')
@@ -89,6 +119,10 @@ def main():
         text = ' '.join(segment.text for segment in segments).strip()
         heard = norm(text)
         edits = distance(original, heard)
+        subs, dels, ins = split(original, heard)
+        if subs + dels + ins != edits:
+            print(f'{label}: the split does not add up to the edit count: '
+                  f'{subs}+{dels}+{ins} vs {edits}', flush=True)
         row = {
             'label': label,
             'kwargs': kwargs,
@@ -96,12 +130,16 @@ def main():
             'referenceWords': len(original),
             'heardWords': len(heard),
             'wordEdits': edits,
+            'substitutions': subs,
+            'deletions': dels,
+            'insertions': ins,
             'wordErrorRate': round(edits / len(original), 4),
             'hypothesis': text,
         }
         rows.append(row)
         print(f'{label}: {row["wordErrorRate"] * 100:.1f}% '
               f'({edits} edits / {len(original)} words, {len(heard)} heard, '
+              f'{subs} sub / {dels} del / {ins} ins, '
               f'{row["seconds"]} s)', flush=True)
 
     out = Path('work/accuracy.json')
