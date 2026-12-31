@@ -106,7 +106,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           disable-animations: true
           script: |
-            set -euo pipefail
+            # The action runs this under /usr/bin/sh, which has no pipefail.
+            set -eu
             apk=android-native/app/build/outputs/apk/debug/app-debug.apk
             adb install -r -g "$apk"
             adb logcat -c
