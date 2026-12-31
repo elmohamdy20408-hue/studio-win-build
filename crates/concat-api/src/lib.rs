@@ -1762,7 +1762,7 @@ mod tests {
         };
         let transcriber = concat_speech::Transcriber::new();
         let request = concat_speech::transcribe::TranscribeRequest {
-            path: std::path::PathBuf::from(path),
+            path,
             audio_stream: None,
             source_start: 0.0,
             window: 3600.0,
@@ -1990,10 +1990,9 @@ mod tests {
                 rate_num: 60,
                 rate_den: 1,
                 color_space: Default::default(),
-            
-            language: None,
-        }),
+            }),
             media: None,
+            language: None,
         })));
         assert_eq!(created.settings.width, 1080);
         assert_eq!(created.settings.height, 1920);
