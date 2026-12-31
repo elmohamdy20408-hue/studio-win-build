@@ -46,7 +46,13 @@ jobs:
           # Gradle fails on a missing pinned NDK, so it is installed.
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            --install "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" > /dev/null
+            --install "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          # The app pins an NDK. Stage 1 compiles no native code, so a missing
+          # one is a warning rather than a red build; stage 2 needs it and will
+          # say so itself.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            --install "ndk;28.2.13676358" > /dev/null \
+            || echo "::warning::NDK 28.2.13676358 not installed; stage 1 compiles no native code"
 
       - name: Gradle's downloads (cached)
         uses: actions/cache@v4
