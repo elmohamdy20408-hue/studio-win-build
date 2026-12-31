@@ -1,0 +1,76 @@
+# Check one branch's tests without touching the release path.
+#
+# A lane that cannot compile its own work needs somewhere to run a test
+# target, and the release workflows build the app rather than the tests.
+# This does one thing: on the branch you name, run the filler cut's tests
+# and build the host crate they live in. Nothing here produces an artifact
+# that ships.
+name: fillers-check
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch or commit to check
+        required: true
+        default: filler-cut
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: The pinned toolchain
+        id: toolchain
+        shell: bash
+        run: echo "channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+      - name: LLVM for bindgen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o llvm.exe "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.0/LLVM-21.1.0-win64.exe"
+          Start-Process -Wait -FilePath .\llvm.exe -ArgumentList "/S", "/D=C:\llvm"
+          if (-not (Test-Path C:\llvm\bin\libclang.dll)) { throw "LLVM did not install" }
+          "C:\llvm\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=C:\llvm\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: fillers-check
+      - name: The filler cut's tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo test -p concat-host fillers 2>&1 | Tee-Object -FilePath fillers-test.log
+          if ($LASTEXITCODE -ne 0) { throw "the filler tests failed" }
+      - name: The host crate builds
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo build -p concat-host 2>&1 | Tee-Object -FilePath build-host.log
+          if ($LASTEXITCODE -ne 0) { throw "concat-host does not build" }
+      - name: What it said
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($f in @('fillers-test.log', 'build-host.log')) {
+            if (Test-Path $f) {
+              "### $f" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              Get-Content $f -Tail 200 | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fillers-check
+          path: |
+            fillers-test.log
+            build-host.log
+          if-no-files-found: warn
