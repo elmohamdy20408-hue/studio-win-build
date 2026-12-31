@@ -137,10 +137,14 @@ jobs:
           $ErrorActionPreference = "Stop"
           cmake -S wcpp -B wcpp/build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
           if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
-          cmake --build wcpp/build --config Release --target quantize
-          if ($LASTEXITCODE -ne 0) { throw "quantize did not build" }
-          $q = Get-ChildItem wcpp/build -Recurse -Filter quantize.exe | Select-Object -First 1
-          if (-not $q) { throw "quantize was not built" }
+          # The example target is whisper-quantize, not quantize: whisper.cpp's
+          # examples/quantize/CMakeLists.txt sets TARGET whisper-quantize. A
+          # --target quantize matches nothing and the step dies before an exe
+          # exists, which is what the seventh attempt did.
+          cmake --build wcpp/build --config Release --target whisper-quantize
+          if ($LASTEXITCODE -ne 0) { throw "whisper-quantize did not build" }
+          $q = Get-ChildItem wcpp/build -Recurse -Filter whisper-quantize.exe | Select-Object -First 1
+          if (-not $q) { throw "whisper-quantize.exe was not found after the build" }
           & $q.FullName ggml-model.bin "${{ inputs.out_name }}.bin" q5_0
           if (-not (Test-Path "${{ inputs.out_name }}.bin")) { throw "quantisation produced nothing" }
           "q5_0: $((Get-Item '${{ inputs.out_name }}.bin').Length) bytes"
@@ -148,5 +152,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.out_name }}
-          path: ${{ inputs.out_name }}.bin
-          if-no-files-found: error
+          # The f16 file goes up as well: if quantisation fails, the conversion
+          # that took the time is still in hand rather than thrown away.
+          path: |
+            ${{ inputs.out_name }}.bin
+            ggml-model.bin
+          if-no-files-found: warn
