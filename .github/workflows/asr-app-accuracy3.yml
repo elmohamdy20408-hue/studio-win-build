@@ -117,6 +117,10 @@ jobs:
               # The same recipe twice, once with the decoder's prompt past on
               # and once off. The pair is what credits a change to ctx alone:
               # everything else, the made-up-line filter included, is fixed.
+              # A label beginning with cues- runs only the cue step: the word
+              # error row is a second full transcription and on a slow module
+              # it is what pushes a job into its timeout.
+              {"label": "cues-turbo-cs", "model": "turbo-egyptian-cs-q5_0", "recipe": "beam=1,speech=1,detect=1,prune=1"},
               {"label": "cs-context", "model": "turbo-egyptian-cs-q5_0", "recipe": "beam=1,speech=1,detect=1,prune=1,ctx=1"},
               {"label": "cs-nocontext", "model": "turbo-egyptian-cs-q5_0", "recipe": "beam=1,speech=1,detect=1,prune=1,ctx=0"},
           ]
@@ -228,7 +232,36 @@ jobs:
           & cargo test --profile quick -p concat-speech --lib arabic_is_folded 2>&1 | Tee-Object -FilePath ruler-test.log
           if ($LASTEXITCODE -ne 0) { throw "the word splitter's test failed" }
 
+      - name: Build, and stage the CPU modules beside the test binary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The module shape links no CPU backend: the executable asks ggml to
+          # load a ggml-cpu-*.dll from target\<profile>\deps\lib. If the DLLs
+          # are not staged there the loader prints "search path ... does not
+          # exist" for every attempt and the run quietly proceeds at static
+          # speed - 1,204 s against 109 s on the same take. Build first, stage
+          # the modules beside the test executable, then measure. This runs for
+          # every row, including a cues- row that skips the measurement.
+          cargo test --profile quick -p concat-speech --no-run 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { throw "the build failed" }
+          $deps = Join-Path $env:GITHUB_WORKSPACE "target\quick\deps\lib"
+          New-Item -ItemType Directory -Force $deps | Out-Null
+          $dlls = @(Get-ChildItem -Path (Join-Path $env:GITHUB_WORKSPACE "target\quick") -Recurse -Filter "ggml-cpu-*.dll" -ErrorAction SilentlyContinue)
+          if ($dlls.Count -eq 0) { throw "no ggml-cpu module was built, so this run is not the module shape" }
+          foreach ($d in $dlls) { Copy-Item $d.FullName -Destination $deps -Force }
+          "staged $($dlls.Count) ggml-cpu module(s) into $deps"
+          Get-ChildItem $deps -Filter "ggml*.dll" | Select-Object Name, Length | Format-Table -AutoSize | Out-String
+          # One module and no others, so the loader has nothing to score.
+          $pin = "${{ inputs.cpu_module }}"
+          if ($pin) {
+            Get-ChildItem $deps -Filter "ggml-cpu-*.dll" | Where-Object { $_.Name -ne "ggml-cpu-$pin.dll" } | Remove-Item -Force
+            if (-not (Test-Path (Join-Path $deps "ggml-cpu-$pin.dll"))) { throw "ggml-cpu-$pin.dll was not built" }
+            "pinned to ggml-cpu-$pin.dll: $(Get-ChildItem $deps -Filter 'ggml-cpu-*.dll' | Measure-Object | Select-Object -ExpandProperty Count) module(s) staged"
+          }
+
       - name: The app's own recipe, on the CPU
+        if: ${{ !startsWith(matrix.label, 'cues-') }}
         shell: pwsh
         env:
           CONCAT_WER_AUDIO: ${{ github.workspace }}\work\take.wav
@@ -247,33 +280,11 @@ jobs:
           CONCAT_WER_RECIPE: ${{ matrix.recipe }}
         run: |
           $ErrorActionPreference = "Stop"
-          # The module shape links no CPU backend: the executable asks ggml to
-          # load a ggml-cpu-*.dll from target\<profile>\deps\lib. If the DLLs
-          # are not staged there the loader prints "search path ... does not
-          # exist" for every attempt and the run quietly proceeds at static
-          # speed - 1,204 s against 109 s on the same take. Build first, stage
-          # the modules beside the test executable, then measure.
-          cargo test --profile quick -p concat-speech --no-run 2>&1 | Tee-Object -FilePath build.log
-          if ($LASTEXITCODE -ne 0) { throw "the build failed" }
-          $deps = Join-Path $env:GITHUB_WORKSPACE "target\quick\deps\lib"
-          New-Item -ItemType Directory -Force $deps | Out-Null
-          $dlls = @(Get-ChildItem -Path (Join-Path $env:GITHUB_WORKSPACE "target\quick") -Recurse -Filter "ggml-cpu-*.dll" -ErrorAction SilentlyContinue)
-          if ($dlls.Count -eq 0) { throw "no ggml-cpu module was built, so this run is not the module shape" }
-          foreach ($d in $dlls) { Copy-Item $d.FullName -Destination $deps -Force }
-          "staged $($dlls.Count) ggml-cpu module(s) into $deps"
-          Get-ChildItem $deps -Filter "ggml*.dll" | Select-Object Name, Length | Format-Table -AutoSize | Out-String
-          # One module and no others, so the loader has nothing to score.
-          $pin = "${{ inputs.cpu_module }}"
-          if ($pin) {
-            Get-ChildItem $deps -Filter "ggml-cpu-*.dll" | Where-Object { $_.Name -ne "ggml-cpu-$pin.dll" } | Remove-Item -Force
-            if (-not (Test-Path (Join-Path $deps "ggml-cpu-$pin.dll"))) { throw "ggml-cpu-$pin.dll was not built" }
-            "pinned to ggml-cpu-$pin.dll: $(Get-ChildItem $deps -Filter 'ggml-cpu-*.dll' | Measure-Object | Select-Object -ExpandProperty Count) module(s) staged"
-          }
           cargo test --profile quick -p concat-speech -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
           if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
 
       - name: The cues the app would show
-        if: inputs.cues == '1'
+        if: ${{ startsWith(matrix.label, 'cues-') || inputs.cues == '1' }}
         shell: pwsh
         env:
           CONCAT_CUES_FILE: ${{ github.workspace }}\work\take.wav
