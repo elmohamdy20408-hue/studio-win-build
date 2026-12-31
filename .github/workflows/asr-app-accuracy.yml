@@ -1,3 +1,20 @@
+# BEFORE ANY EDIT TO THIS FILE, READ THIS.
+#
+# Two changes have already been lost here by building a new version from a
+# stale copy: the diff looked like one deleted line and it was a whole feature
+# reverting. So after every edit, grep the COMMITTED file - not the edit, not
+# the diff - for all four of these, and expect one hit each:
+#
+#   rows:                       the dispatch input that picks which rows run
+#   --no-run                    build before measuring (module staging needs it)
+#   staged $($dlls.Count)       the module staging line itself
+#   CONCAT_WER_CPU: "1"         must be ABSENT; present doubles every row
+#
+# A row that runs without staging prints "ggml_backend_load_best: search path
+# ... does not exist" and measures the static build at 11x slower, silently,
+# with a perfectly good WER. Every number from this workflow carries the run
+# id and either "module shape" or "static shape"; a static second is never
+# quoted as what a user will feel.
 name: asr-app-accuracy
 # The app's own transcriber, measured on a known take: whisper.cpp with
 # the recipe the app ships, beside the same recipe with beam 5 and
