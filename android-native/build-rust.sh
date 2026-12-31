@@ -24,12 +24,12 @@ case $target in
 esac
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
-workspace=$repo/src
+workspace=$repo
 vendor_from=$workspace
 if [ ! -d "$workspace/vendor/ffmpeg/$target" ]; then
   # A worktree: the main checkout is the one whose .git is a directory.
   main=$(git -C "$repo" worktree list --porcelain | sed -n '1s/^worktree //p')
-  vendor_from=$main/src
+  vendor_from=$main
 fi
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$vendor_from/target}
 
