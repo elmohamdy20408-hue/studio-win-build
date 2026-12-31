@@ -1,0 +1,247 @@
+# WHY THIS FILE EXISTS UNDER A NEW NAME
+#
+# asr-app-accuracy.yml stopped being re-read by GitHub: the workflow's
+# registered updated_at stayed at 30 Dec through four pushes, dispatches ran
+# the definition from an older commit than the one they were dispatched at,
+# and the dispatch API rejected an input the committed file declared. A new
+# path gets a fresh registration. If a run ever again executes something other
+# than what was committed, look here first - a workflow GitHub has stopped
+# re-reading is not a thing anyone would guess.
+#
+# BEFORE ANY EDIT TO THIS FILE, READ THIS.
+#
+# Two changes have already been lost here by building a new version from a
+# stale copy: the diff looked like one deleted line and it was a whole feature
+# reverting. So after every edit, grep the COMMITTED file - not the edit, not
+# the diff - for all four of these, and expect one hit each:
+#
+#   rows:                       the dispatch input that picks which rows run
+#   --no-run                    build before measuring (module staging needs it)
+#   staged $($dlls.Count)       the module staging line itself
+#   CONCAT_WER_CPU             must be ABSENT entirely; set, it doubles every row
+#
+# (The comment above deliberately does not spell the setting out: a grep for it
+# must only ever match the real line.)
+#
+# A row that runs without staging prints "ggml_backend_load_best: search path
+# ... does not exist" and measures the static build at 11x slower, silently,
+# with a perfectly good WER. Every number from this workflow carries the run
+# id and either "module shape" or "static shape"; a static second is never
+# quoted as what a user will feel.
+name: asr-app-accuracy2
+# The app's own transcriber, measured on a known take: whisper.cpp with
+# the recipe the app ships, beside the same recipe with beam 5 and
+# beside the recipe the app used before all of it, plus the shipped
+# recipe on the Egyptian model.
+#
+# One recipe per job, in parallel. The first version ran all three
+# recipes of one model in one job and was killed at 150 minutes without
+# finishing: medium on a CPU-only runner is minutes of compute per
+# minute of audio, and the recipes add up. The small model answers the
+# recipe question quickly; medium answers what the app hears.
+on:
+  workflow_dispatch:
+    inputs:
+      take_url:
+        description: Where the 16 kHz mono wav is
+        required: true
+        default: https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1/speech.wav
+      reference_url:
+        description: Where the reference transcript (plain text) is
+        required: true
+        default: https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1/reference.txt
+      rows:
+        description: Which rows to measure, comma separated labels, or all
+        required: false
+        default: all
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Which rows
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        shell: bash
+        env:
+          ONLY: ${{ inputs.rows }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os
+          rows = [
+              {"label": "small-shipped", "model": "small", "recipe": "beam=1,speech=1,detect=1,prune=1"},
+              {"label": "turbo-shipped", "model": "large-v3-turbo-q5_0", "recipe": "beam=1,speech=1,detect=1,prune=1"},
+              {"label": "turbo-beam5", "model": "large-v3-turbo-q5_0", "recipe": "beam=5,speech=1,detect=1,prune=1"},
+              {"label": "egyptian-refold", "model": "medium-egyptian", "recipe": "beam=1,speech=1,detect=1,prune=1"},
+              {"label": "codeswitching-turbo-beam1", "model": "turbo-egyptian-cs-q5_0", "recipe": "beam=1,speech=1,detect=1,prune=1"},
+              {"label": "codeswitching-turbo-beam5", "model": "turbo-egyptian-cs-q5_0", "recipe": "beam=5,speech=1,detect=1,prune=1"},
+          ]
+          only = (os.environ.get("ONLY") or "all").strip()
+          if only and only.lower() != "all":
+              want = [w.strip() for w in only.split(",") if w.strip()]
+              unknown = [w for w in want if w not in [r["label"] for r in rows]]
+              if unknown:
+                  raise SystemExit("no such row: " + ", ".join(unknown))
+              rows = [r for r in rows if r["label"] in want]
+          print("matrix=" + json.dumps({"include": rows}))
+          PY
+
+  measure:
+    name: measure
+    needs: plan
+    runs-on: windows-2022
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      CARGO_TERM_COLOR: always
+      # Measured on the shape that ships: whisper and ggml as shared
+      # libraries with one CPU kernel module per x86_64 generation, which is
+      # what rc19 carries and what makes a row ten times faster than the old
+      # single-kernel build (Egyptian: 109 s against 1,847 s on the same
+      # audio). Word error is identical across the two shapes, so the rows
+      # stay comparable with the ones already in the record.
+      GGML_BACKEND_DL: "ON"
+      GGML_CPU_ALL_VARIANTS: "ON"
+      # A module build links no CPU backend, and whisper-rs' codegen unit
+      # references ggml_cpu_has_avx from a function nothing calls: thin LTO
+      # is what drops it, and the quick profile has none of its own.
+      CARGO_PROFILE_QUICK_LTO: thin
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: windows-cpu-threads
+
+      - name: The pinned toolchain
+        id: toolchain
+        shell: bash
+        run: echo "channel=$(sed -n 's/^channel = \"\(.*\)\"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+
+      - name: LLVM for bindgen
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o llvm.exe "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.0/LLVM-21.1.0-win64.exe"
+          Start-Process -Wait -FilePath .\llvm.exe -ArgumentList "/S", "/D=C:\llvm"
+          if (-not (Test-Path C:\llvm\bin\libclang.dll)) { throw "LLVM did not install" }
+          "C:\llvm\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "LIBCLANG_PATH=C:\llvm\bin" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: FFmpeg and ONNX Runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          curl.exe -sSL -o ffmpeg.zip "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n8.1.3-9-g29e619e767-win64-lgpl-shared-8.1.zip"
+          Expand-Archive ffmpeg.zip -DestinationPath ffdl
+          $dir = (Get-ChildItem ffdl -Directory | Select-Object -First 1).FullName
+          "FFMPEG_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$dir\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          curl.exe -sSL -o ort.zip "https://github.com/microsoft/onnxruntime/releases/download/v1.28.0/onnxruntime-win-x64-1.28.0.zip"
+          Expand-Archive ort.zip -DestinationPath .
+          "ORT_DIR=$env:GITHUB_WORKSPACE\onnxruntime-win-x64-1.28.0\lib" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: asr-app-accuracy
+
+      - name: The take, the reference and the model
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force work | Out-Null
+          curl.exe -sSL -o work/take.wav "${{ inputs.take_url }}"
+          curl.exe -sSL -o work/reference.txt "${{ inputs.reference_url }}"
+          if (-not (Test-Path work/take.wav)) { throw "the take did not download" }
+          if (-not (Test-Path work/reference.txt)) { throw "the reference did not download" }
+          $data = Join-Path $env:GITHUB_WORKSPACE "data"
+          New-Item -ItemType Directory -Force (Join-Path $data "whisper-models") | Out-Null
+          $model = "${{ matrix.model }}"
+          $modelUrl = if ($model -eq "medium-egyptian") {
+            "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-egyptian-medium-v1/ggml-medium-egyptian.bin"
+          } elseif ($model -eq "turbo-egyptian-cs-q5_0") {
+            "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-turbo-egyptian-cs-v1/ggml-turbo-egyptian-cs-q5_0.bin"
+          } else {
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-$model.bin"
+          }
+          $file = Join-Path $data "whisper-models\ggml-$model.bin"
+          curl.exe -sSL -o $file $modelUrl
+          $bytes = (Get-Item $file).Length
+          "model $model : $bytes bytes, take $((Get-Item work/take.wav).Length) bytes"
+          if ($bytes -lt 50000000) { throw "the model did not download" }
+
+      - name: The ruler, tested
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The word splitter now folds Arabic the way the Python ruler does,
+          # so the two harnesses quote one number. Its cases are pinned by a
+          # test; if that test fails, no number below it means anything.
+          & cargo test --profile quick -p concat-speech --lib arabic_is_folded 2>&1 | Tee-Object -FilePath ruler-test.log
+          if ($LASTEXITCODE -ne 0) { throw "the word splitter's test failed" }
+
+      - name: The app's own recipe, on the CPU
+        shell: pwsh
+        env:
+          CONCAT_WER_AUDIO: ${{ github.workspace }}\work\take.wav
+          CONCAT_WER_REFERENCE: ${{ github.workspace }}\work\reference.txt
+          CONCAT_WER_DATA: ${{ github.workspace }}\data
+          CONCAT_WER_MODELS: ${{ matrix.model }}
+          CONCAT_WER_LANGUAGE: ar
+          # CONCAT_WER_CPU=1 adds a second device to every recipe, which on a
+          # CPU-only runner produces a row identical to the first: the GPU rows
+          # and the CPU rows have matched to the decimal every time they were
+          # measured. Leaving it unset halves each row's wall clock - an hour
+          # becomes half of one - and loses no number anyone uses. The two runs
+          # that remain are the ones that matter: the shipped recipe as asked,
+          # and the same recipe with the language picked.
+          CONCAT_WER_ONLY: "1"
+          CONCAT_WER_RECIPE: ${{ matrix.recipe }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The module shape links no CPU backend: the executable asks ggml to
+          # load a ggml-cpu-*.dll from target\<profile>\deps\lib. If the DLLs
+          # are not staged there the loader prints "search path ... does not
+          # exist" for every attempt and the run quietly proceeds at static
+          # speed - 1,204 s against 109 s on the same take. Build first, stage
+          # the modules beside the test executable, then measure.
+          cargo test --profile quick -p concat-speech --no-run 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { throw "the build failed" }
+          $deps = Join-Path $env:GITHUB_WORKSPACE "target\quick\deps\lib"
+          New-Item -ItemType Directory -Force $deps | Out-Null
+          $dlls = @(Get-ChildItem -Path (Join-Path $env:GITHUB_WORKSPACE "target\quick") -Recurse -Filter "ggml-cpu-*.dll" -ErrorAction SilentlyContinue)
+          if ($dlls.Count -eq 0) { throw "no ggml-cpu module was built, so this run is not the module shape" }
+          foreach ($d in $dlls) { Copy-Item $d.FullName -Destination $deps -Force }
+          "staged $($dlls.Count) ggml-cpu module(s) into $deps"
+          Get-ChildItem $deps -Filter "ggml*.dll" | Select-Object Name, Length | Format-Table -AutoSize | Out-String
+          cargo test --profile quick -p concat-speech -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
+          if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
+
+      - name: The numbers on the run page
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($f in @('ruler-test.log', "wer-${{ matrix.label }}.log")) {
+            if (Test-Path $f) {
+              "### $f" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              Get-Content $f | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            }
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asr-app-${{ matrix.label }}
+          path: |
+            wer-${{ matrix.label }}.log
+            ruler-test.log
+          if-no-files-found: warn
