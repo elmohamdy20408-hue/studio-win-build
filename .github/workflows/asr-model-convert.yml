@@ -49,9 +49,15 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force hf | Out-Null
           $base = "https://huggingface.co/${{ inputs.hf_repo }}/resolve/main"
-          foreach ($f in @('config.json','model.safetensors','vocab.json','tokenizer_config.json','preprocessor_config.json','generation_config.json')) {
+          foreach ($f in @('config.json','model.safetensors','tokenizer.json','tokenizer_config.json','preprocessor_config.json','generation_config.json')) {
             curl.exe -sSL -o "hf/$f" "$base/$f"
             if (-not (Test-Path "hf/$f")) { throw "$f did not download" }
+          }
+          curl.exe -sSL -o hf/vocab.json "$base/vocab.json" 2>$null
+          if ((-not (Test-Path hf/vocab.json)) -or ((Get-Item hf/vocab.json).Length -lt 1000)) {
+            # Newer HF repos ship tokenizer.json and no vocab.json; the converter
+            # wants the plain token->id map, which is inside tokenizer.json.
+            python -c "import json;t=json.load(open('hf/tokenizer.json',encoding='utf-8'));v=t['model']['vocab'];json.dump(v,open('hf/vocab.json','w',encoding='utf-8'),ensure_ascii=False);print('vocab rebuilt from tokenizer.json:',len(v))"
           }
           "safetensors: $((Get-Item hf/model.safetensors).Length) bytes"
 
