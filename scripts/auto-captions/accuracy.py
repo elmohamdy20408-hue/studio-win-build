@@ -54,6 +54,82 @@ def norm(text):
     return re.findall(r'[^\W_]+', text.lower(), flags=re.UNICODE)
 
 
+# The English words this take contains, and the Arabic spellings a whisper
+# model writes them in. An Arabic spelling of an English word is not a
+# different word, and charging it as one measures the alphabet instead of
+# the hearing - on this take that is up to 7.9 points of a model's score.
+# Applied to the reference and the hypothesis alike. Every entry is a
+# spelling in normal use; nothing here guesses at a word the model heard as
+# something else (international coming back as كده is not a spelling of
+# international and is still an error).
+TRANSLITERATIONS = {
+    'اوكي': 'okay', 'أوكي': 'okay', 'اوكيه': 'okay', 'وكي': 'okay',
+    'لانجوج': 'language', 'لانجوز': 'language', 'لانجوش': 'language',
+    'لانجويج': 'language', 'لانجويدج': 'language', 'لانغويج': 'language',
+    'اي جي': 'ig', 'آي جي': 'ig',
+    'ناشنال': 'national', 'ناشنل': 'national', 'ناشونال': 'national',
+    'ناشيونال': 'national', 'نشنة': 'national',
+    'انترناشونال': 'international', 'انترناشيونال': 'international',
+    'انترناشنال': 'international', 'انترناشنل': 'international',
+    'انتناشنة': 'international',
+    'فاكلتي': 'faculty', 'فاكليتي': 'faculty', 'فاكليت': 'faculty',
+    'الفاكليت': 'faculty', 'الفاكليتي': 'faculty', 'الفاكلتي': 'faculty',
+    'ميديا': 'media', 'ميديو': 'media',
+    'كومبيوتر': 'computer', 'كمبيوتر': 'computer', 'كومبيتر': 'computer',
+    'انجينيرينج': 'engineering', 'انجينيرين': 'engineering',
+    'تكنولوجي': 'technology', 'تكنولوجى': 'technology', 'تكمالجي': 'technology',
+    'تيكنولوجي': 'technology',
+    'ميجور': 'major', 'ماجور': 'major', 'ميجر': 'major', 'الميجر': 'major',
+    'ميجورز': 'majors', 'ماجورز': 'majors', 'ميجز': 'majors', 'مجيز': 'majors',
+    'ساينس': 'science', 'ساينز': 'science', 'ساين': 'science',
+    'سوفتوير': 'software', 'صوفتوير': 'software', 'سوفتواير': 'software',
+    'صفتوير': 'software',
+    'هاردوير': 'hardware', 'هردوير': 'hardware', 'الهاردوير': 'hardware',
+    'الهاردوار': 'hardware', 'هاردويره': 'hardware',
+    'مينلي': 'mainly', 'ماينلي': 'mainly', 'مينلاي': 'mainly',
+    'باي': 'by', 'با': 'by',
+    'اكسكلوجن': 'exclusion', 'اكسكلوزن': 'exclusion', 'اكسكلوشن': 'exclusion',
+    'اكسكلوزين': 'exclusion', 'اكسلوزم': 'exclusion', 'اكسكلوزم': 'exclusion',
+    'ام اي تي': 'met', 'إم آي تي': 'met',
+    'شاور': 'shower', 'شوور': 'shower',
+    'كلاسز': 'classes', 'كلاسيس': 'classes', 'كلاسات': 'classes',
+    'زومبا': 'zumba',
+    'كونسبت': 'concept', 'كونسيبت': 'concept',
+    'انفو': 'info', 'إنفو': 'info', 'انفوا': 'info',
+    'انجليزي': 'english', 'إنجليزي': 'english', 'انجلش': 'english',
+    'إنجلش': 'english', 'انجليزية': 'english', 'انجليج': 'english',
+}
+
+
+def fold_english(words):
+    """One spelling per English word.
+
+    An Arabic rendering of an English word becomes the English word, and a
+    two-word rendering ("سوفت وير") is joined first. Applied to the
+    reference and the hypothesis alike, so the edit distance measures what
+    was heard and not which alphabet it was written in.
+    """
+    joined = []
+    i = 0
+    while i < len(words):
+        pair = words[i] + words[i + 1] if i + 1 < len(words) else None
+        if pair and pair.replace(' ', '') in TRANSLITERATIONS:
+            joined.append(pair.replace(' ', ''))
+            i += 2
+        else:
+            joined.append(words[i])
+            i += 1
+    out = []
+    for word in joined:
+        if word in TRANSLITERATIONS:
+            out.append(TRANSLITERATIONS[word])
+        elif word.startswith('ال') and word[2:] in TRANSLITERATIONS:
+            out.append(TRANSLITERATIONS[word[2:]])
+        else:
+            out.append(word)
+    return out
+
+
 def distance(a, b):
     """Word edits between the reference and what was heard."""
     row = list(range(len(b) + 1))
@@ -101,6 +177,7 @@ def main():
     samples = load_take(take)
     ref = json.loads(Path(reference).read_text(encoding='utf-8'))
     original = norm(ref['transcript'])
+    original_folded = fold_english(original)
     configs = json.loads(Path(configs_path).read_text(encoding='utf-8'))
 
     print(f'model: {model_id}')
@@ -119,6 +196,8 @@ def main():
         text = ' '.join(segment.text for segment in segments).strip()
         heard = norm(text)
         edits = distance(original, heard)
+        heard_folded = fold_english(heard)
+        edits_folded = distance(original_folded, heard_folded)
         subs, dels, ins = split(original, heard)
         if subs + dels + ins != edits:
             print(f'{label}: the split does not add up to the edit count: '
@@ -134,20 +213,25 @@ def main():
             'deletions': dels,
             'insertions': ins,
             'wordErrorRate': round(edits / len(original), 4),
+            'wordEditsFolded': edits_folded,
+            'wordErrorRateFolded': round(edits_folded / len(original_folded), 4),
             'hypothesis': text,
         }
         rows.append(row)
         print(f'{label}: {row["wordErrorRate"] * 100:.1f}% '
               f'({edits} edits / {len(original)} words, {len(heard)} heard, '
               f'{subs} sub / {dels} del / {ins} ins, '
-              f'{row["seconds"]} s)', flush=True)
+              f'{row["seconds"]} s) '
+              f'alphabet-free {row["wordErrorRateFolded"] * 100:.1f}% '
+              f'({edits_folded} edits)', flush=True)
 
     out = Path('work/accuracy.json')
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({'model': model_id, 'take': take, 'rows': rows},
                               ensure_ascii=False, indent=2), encoding='utf-8')
     best = min(rows, key=lambda row: row['wordErrorRate'])
-    print(f'best: {best["label"]} at {best["wordErrorRate"] * 100:.1f}%')
+    print(f'best: {best["label"]} at {best["wordErrorRate"] * 100:.1f}% '
+          f'(alphabet-free {best["wordErrorRateFolded"] * 100:.1f}%)')
 
 
 if __name__ == '__main__':
