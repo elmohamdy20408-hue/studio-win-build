@@ -104,6 +104,19 @@ jobs:
           cargo build --release -p concat -p concat-cli --target x86_64-pc-windows-msvc $features \
             --config 'profile.release.lto="thin"' --config profile.release.codegen-units=16 2>&1 | tee build.log
 
+      - name: Every test target compiles
+        shell: bash
+        timeout-minutes: 60
+        run: |
+          set -o pipefail
+          # A test target nobody builds is not a test. On 31 Dec concat-api's
+          # tests had not compiled since a field was added to the wrong struct
+          # in that file, and the product shipped for a day without anyone
+          # noticing, because only the test target builds them. This compiles
+          # every test target and stops the build if one does not; it runs
+          # none of them.
+          cargo test --no-run --workspace --target x86_64-pc-windows-msvc 2>&1 | tee test-compile.log
+
       - name: The export's CPU fallback, tested
         shell: bash
         timeout-minutes: 40
