@@ -7,17 +7,24 @@ name: asr-model-convert
 #
 # Nothing here is measured. It exists so the measurement can happen on the
 # runtime he actually runs.
+#
+# Two paths are easy to get wrong and both were wrong in the first three
+# attempts, so they are stated here rather than left to the script:
+#   - convert-h5-to-ggml.py's second argument is an openai/whisper checkout,
+#     not whisper.cpp. It reads whisper/assets/mel_filters.npz from it.
+#   - the converter opens vocab.json, added_tokens.json and the safetensors
+#     unconditionally; repos differ in which of those they ship.
 on:
   workflow_dispatch:
     inputs:
       hf_repo:
         description: Hugging Face repo with transformers weights
         required: true
-        default: MohamedRashad/Arabic-Whisper-CodeSwitching-Edition
+        default: mohammedaly22/whisper-large-v3-turbo-egyptian-code-switching
       out_name:
         description: Name for the converted file, without .bin
         required: true
-        default: ggml-codeswitching-q5_0
+        default: ggml-turbo-egyptian-cs-q5_0
 permissions:
   contents: read
 
@@ -26,7 +33,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
-      - name: Python and torch
+      - name: Python, torch and transformers
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -35,15 +42,29 @@ jobs:
           # convert-h5-to-ggml.py imports WhisperForConditionalGeneration from
           # transformers, which is not part of torch and is not installed by it.
           python -m pip install --quiet numpy transformers safetensors
-          python -c "import torch; print('torch', torch.__version__)"
+          python -c "import torch, transformers; print('torch', torch.__version__, 'transformers', transformers.__version__)"
 
-      - name: whisper.cpp at the pinned commit
+      - name: whisper.cpp, master, said out loud
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          # Master, not a pin: the sha this workflow used to check out is a
+          # revision of the ggerganov/whisper.cpp repository on Hugging Face,
+          # not a commit in the GitHub repository, so the checkout could not
+          # succeed - and PowerShell does not fail a step on a native exit
+          # code, so it reported success and converted with master anyway.
+          # The resolved commit is printed so the run records what it used.
           git clone --quiet https://github.com/ggerganov/whisper.cpp.git wcpp
-          git -C wcpp checkout --quiet 5359861c739e955e79d9a303bcbc70fb988958b1
           git -C wcpp log --oneline -1
+
+      - name: openai/whisper, for the mel filters
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git clone --quiet --depth 1 https://github.com/openai/whisper.git wopenai
+          $mel = "wopenai\whisper\assets\mel_filters.npz"
+          if (-not (Test-Path $mel)) { throw "mel_filters.npz is not where the converter looks for it" }
+          "mel filters: $((Get-Item $mel).Length) bytes at $mel"
 
       - name: The weights
         shell: pwsh
@@ -51,30 +72,35 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force hf | Out-Null
           $base = "https://huggingface.co/${{ inputs.hf_repo }}/resolve/main"
-          foreach ($f in @('config.json','model.safetensors','tokenizer.json','tokenizer_config.json','preprocessor_config.json','generation_config.json')) {
-            curl.exe -sSL -o "hf/$f" "$base/$f"
-            if (-not (Test-Path "hf/$f")) { throw "$f did not download" }
+          # -f, so a 404 is a failure instead of a 200-byte file full of
+          # "Entry not found" that passes a Test-Path and fails much later.
+          foreach ($f in @('config.json','model.safetensors','tokenizer.json','tokenizer_config.json','generation_config.json')) {
+            curl.exe -fsSL -o "hf/$f" "$base/$f"
+            if ($LASTEXITCODE -ne 0) { throw "$f did not download (HTTP error)" }
           }
-          curl.exe -sSL -o hf/vocab.json "$base/vocab.json" 2>$null
-          if ((-not (Test-Path hf/vocab.json)) -or ((Get-Item hf/vocab.json).Length -lt 1000)) {
-            # Newer HF repos ship tokenizer.json and no vocab.json; the converter
-            # wants the plain token->id map, which is inside tokenizer.json.
+          foreach ($f in @('vocab.json','added_tokens.json','processor_config.json','preprocessor_config.json','special_tokens_map.json')) {
+            curl.exe -fsSL -o "hf/$f" "$base/$f"
+            if ($LASTEXITCODE -ne 0) { Remove-Item "hf/$f" -ErrorAction SilentlyContinue }
+          }
+          if (-not (Test-Path hf/vocab.json)) {
+            # Newer HF repos ship tokenizer.json and no vocab.json; the
+            # converter wants the plain token->id map, which is inside it.
             python -c "import json;t=json.load(open('hf/tokenizer.json',encoding='utf-8'));v=t['model']['vocab'];json.dump(v,open('hf/vocab.json','w',encoding='utf-8'),ensure_ascii=False);print('vocab rebuilt from tokenizer.json:',len(v))"
           }
-          curl.exe -sSL -o hf/added_tokens.json "$base/added_tokens.json" 2>$null
-          if ((-not (Test-Path hf/added_tokens.json)) -or ((Get-Item hf/added_tokens.json).Length -lt 3)) {
-            # convert-h5-to-ggml.py opens added_tokens.json unconditionally and
-            # the turbo code-switching repo does not ship one. Empty is correct:
-            # its tokenizer adds nothing beyond the vocabulary.
+          if (-not (Test-Path hf/added_tokens.json)) {
+            # Opened unconditionally by the converter. Empty is correct for a
+            # tokenizer that adds nothing beyond its vocabulary.
             Set-Content -Path hf/added_tokens.json -Value '[]' -Encoding utf8NoBOM
           }
           "safetensors: $((Get-Item hf/model.safetensors).Length) bytes"
+          Get-ChildItem hf | Select-Object Name, Length | Format-Table -AutoSize | Out-String
 
       - name: Convert to f16 ggml
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          python wcpp/models/convert-h5-to-ggml.py hf wcpp .
+          # Argument two is the openai/whisper checkout, not whisper.cpp.
+          python wcpp/models/convert-h5-to-ggml.py hf wopenai .
           if (-not (Test-Path ggml-model.bin)) { throw "the conversion produced nothing" }
           "f16: $((Get-Item ggml-model.bin).Length) bytes"
 
@@ -83,7 +109,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           cmake -S wcpp -B wcpp/build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
+          if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
           cmake --build wcpp/build --config Release --target quantize
+          if ($LASTEXITCODE -ne 0) { throw "quantize did not build" }
           $q = Get-ChildItem wcpp/build -Recurse -Filter quantize.exe | Select-Object -First 1
           if (-not $q) { throw "quantize was not built" }
           & $q.FullName ggml-model.bin "${{ inputs.out_name }}.bin" q5_0
