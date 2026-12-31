@@ -29,6 +29,7 @@ pub mod dirs;
 pub mod edit_log;
 pub mod enhance;
 pub mod export;
+pub mod fillers;
 pub mod jobs;
 pub mod lock;
 pub mod logs;
