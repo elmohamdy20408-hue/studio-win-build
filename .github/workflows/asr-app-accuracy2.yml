@@ -13,15 +13,23 @@
 # Two changes have already been lost here by building a new version from a
 # stale copy: the diff looked like one deleted line and it was a whole feature
 # reverting. So after every edit, grep the COMMITTED file - not the edit, not
-# the diff - for all four of these, and expect one hit each:
+# the diff - for all five of these, and expect one hit each:
 #
 #   rows:                       the dispatch input that picks which rows run
 #   --no-run                    build before measuring (module staging needs it)
 #   staged $($dlls.Count)       the module staging line itself
 #   CONCAT_WER_CPU             must be ABSENT entirely; set, it doubles every row
+#   ggml-cpu-$pin.dll was not built   the pin block, and only it
 #
 # (The comment above deliberately does not spell the setting out: a grep for it
 # must only ever match the real line.)
+#
+# The loader picks a CPU module by instruction-set score, not by measurement,
+# and on a Xeon it picks the AVX512 one, which measured seven times slower
+# than the AVX2 one on the same take in the same shape: 777.9 s against
+# 109.3 s. So the module can be pinned with the cpu_module input, which
+# stages that one and deletes the rest; with one module there is nothing to
+# score and module is measured against module on the same runner.
 #
 # A row that runs without staging prints "ggml_backend_load_best: search path
 # ... does not exist" and measures the static build at 11x slower, silently,
@@ -54,6 +62,10 @@ on:
         description: Which rows to measure, comma separated labels, or all
         required: false
         default: all
+      cpu_module:
+        description: Stage only this ggml-cpu module (haswell is the AVX2 one); empty stages them all
+        required: false
+        default: 
 permissions:
   contents: read
 
@@ -221,6 +233,13 @@ jobs:
           foreach ($d in $dlls) { Copy-Item $d.FullName -Destination $deps -Force }
           "staged $($dlls.Count) ggml-cpu module(s) into $deps"
           Get-ChildItem $deps -Filter "ggml*.dll" | Select-Object Name, Length | Format-Table -AutoSize | Out-String
+          # One module and no others, so the loader has nothing to score.
+          $pin = "${{ inputs.cpu_module }}"
+          if ($pin) {
+            Get-ChildItem $deps -Filter "ggml-cpu-*.dll" | Where-Object { $_.Name -ne "ggml-cpu-$pin.dll" } | Remove-Item -Force
+            if (-not (Test-Path (Join-Path $deps "ggml-cpu-$pin.dll"))) { throw "ggml-cpu-$pin.dll was not built" }
+            "pinned to ggml-cpu-$pin.dll: $(Get-ChildItem $deps -Filter 'ggml-cpu-*.dll' | Measure-Object | Select-Object -ExpandProperty Count) module(s) staged"
+          }
           cargo test --profile quick -p concat-speech -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
           if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
 
