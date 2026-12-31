@@ -20,6 +20,14 @@ on:
         description: faster-whisper model id
         required: true
         default: nabbra/whisper-medium-egyptian-arabic-ct2
+      take_url:
+        description: 16 kHz mono 16-bit wav to score against; the default is the fixed benchmark take
+        required: false
+        default: https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1/speech.wav
+      reference_url:
+        description: 'Reference JSON for that take, {"transcript": "..."}; the default is the benchmark reference'
+        required: false
+        default: https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1/reference.json
 permissions:
   contents: read
 
@@ -48,9 +56,12 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force work | Out-Null
-          $base = "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1"
-          curl.exe -sSL -o work/speech.wav "$base/speech.wav"
-          curl.exe -sSL -o work/reference.json "$base/reference.json"
+          # The take and its reference are inputs, so a row can be measured
+          # on any clip with a hand-corrected transcript, not only on the
+          # benchmark corpus: the numbers stay comparable because the
+          # normalisation, the distance and the model are the same code.
+          curl.exe -sSL -o work/speech.wav "${{ inputs.take_url }}"
+          curl.exe -sSL -o work/reference.json "${{ inputs.reference_url }}"
           if (-not (Test-Path work/speech.wav)) { throw "the take did not download" }
           if (-not (Test-Path work/reference.json)) { throw "the reference did not download" }
           "take: $((Get-Item work/speech.wav).Length) bytes"
