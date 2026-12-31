@@ -74,7 +74,11 @@ on:
       cpu_module:
         description: Stage only this ggml-cpu module (haswell is the AVX2 one); empty stages them all
         required: false
-        default: 
+        default: ""
+      cues:
+        description: 1 also prints the cues the app would put on screen, as caption_lines lays them out
+        required: false
+        default: ""
 permissions:
   contents: read
 
