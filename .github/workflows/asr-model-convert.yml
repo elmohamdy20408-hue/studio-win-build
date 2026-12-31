@@ -61,6 +61,13 @@ jobs:
             # wants the plain token->id map, which is inside tokenizer.json.
             python -c "import json;t=json.load(open('hf/tokenizer.json',encoding='utf-8'));v=t['model']['vocab'];json.dump(v,open('hf/vocab.json','w',encoding='utf-8'),ensure_ascii=False);print('vocab rebuilt from tokenizer.json:',len(v))"
           }
+          curl.exe -sSL -o hf/added_tokens.json "$base/added_tokens.json" 2>$null
+          if ((-not (Test-Path hf/added_tokens.json)) -or ((Get-Item hf/added_tokens.json).Length -lt 3)) {
+            # convert-h5-to-ggml.py opens added_tokens.json unconditionally and
+            # the turbo code-switching repo does not ship one. Empty is correct:
+            # its tokenizer adds nothing beyond the vocabulary.
+            Set-Content -Path hf/added_tokens.json -Value '[]' -Encoding utf8NoBOM
+          }
           "safetensors: $((Get-Item hf/model.safetensors).Length) bytes"
 
       - name: Convert to f16 ggml
