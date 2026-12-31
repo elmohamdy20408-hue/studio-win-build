@@ -259,6 +259,13 @@ jobs:
             if (-not (Test-Path (Join-Path $deps "ggml-cpu-$pin.dll"))) { throw "ggml-cpu-$pin.dll was not built" }
             "pinned to ggml-cpu-$pin.dll: $(Get-ChildItem $deps -Filter 'ggml-cpu-*.dll' | Measure-Object | Select-Object -ExpandProperty Count) module(s) staged"
           }
+          # Beside the binaries as well as in deps\lib. The concat-api test
+          # binary builds its own loader and looks beside itself, not in
+          # deps\lib, and with no CPU backend found the VAD asserts
+          # GGML_ASSERT(device) and the process dies with 0xc0000409.
+          $bin = Join-Path $env:GITHUB_WORKSPACE "target\quick\deps"
+          Get-ChildItem $deps -Filter "ggml*.dll" | Copy-Item -Destination $bin -Force
+          "staged $(Get-ChildItem $bin -Filter 'ggml*.dll' | Measure-Object | Select-Object -ExpandProperty Count) module file(s) beside the test binaries"
 
       - name: The app's own recipe, on the CPU
         if: ${{ !startsWith(matrix.label, 'cues-') }}
