@@ -106,6 +106,19 @@ jobs:
           # nothing that survives quantisation anyway.
           python -c "from safetensors.torch import load_file, save_file; import torch; sd=load_file('hf/model.safetensors'); bad=[k for k,v in sd.items() if v.dtype==torch.bfloat16]; sd={k:(v.to(torch.float16) if v.dtype==torch.bfloat16 else v) for k,v in sd.items()}; save_file(sd,'hf/model.safetensors'); print('cast',len(bad),'bfloat16 tensors to fp16 of',len(sd))"
 
+      - name: Teach the converter to read bfloat16 weights
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # Casting the file on disk is not enough: the script reloads the
+          # checkpoint through WhisperForConditionalGeneration.from_pretrained,
+          # which rebuilds the tensors in the dtype config.json declares, and
+          # this checkpoint declares bfloat16. numpy has no bf16, so every
+          # tensor dies at .numpy() with "Got unsupported ScalarType BFloat16".
+          # The cast is therefore done at the tensor, immediately before numpy
+          # reads it, which is dtype-safe whatever the checkpoint says.
+          python -c "p='wcpp/models/convert-h5-to-ggml.py'; s=open(p,encoding='utf-8').read(); a=s.count('.numpy()'); s=s.replace('.squeeze().numpy()', '.squeeze().float().numpy()'); s=s.replace('list_vars[src].numpy()', 'list_vars[src].float().numpy()'); open(p,'w',encoding='utf-8').write(s); print('patched; .numpy() sites in the script:', a)"
+
       - name: Convert to f16 ggml
         shell: pwsh
         run: |
