@@ -552,6 +552,18 @@ impl Api {
     }
 
     
+    /// The longest a caption stays on screen. Past this the reader has lost
+    /// the line it belongs to: on the shipped Egyptian model eight of nine
+    /// captions ran longer than this, one of them 13.2 seconds.
+    const CAPTION_SECONDS: f64 = 6.0;
+    /// A comma closes a cue that has already run this long. A comma is where
+    /// a reader breathes, and it is the only punctuation Arabic whisper
+    /// reliably gives - the 13.9-second line that put a clause on screen four
+    /// seconds before it was said had commas in it and no full stops.
+    const COMMA_SECONDS: f64 = 3.0;
+    /// The most words one cue carries, whatever its length.
+    const CAPTION_WORDS: usize = 12;
+
     /// Join Whisper segments into spoken sentences before laying out caption cues.
     fn caption_lines(segments: &[concat_speech::transcribe::Segment]) -> Vec<(String, f64, f64)> {
         let mut out = Vec::new();
@@ -571,6 +583,17 @@ impl Api {
                 if pending.as_ref().is_some_and(|(_, _, end)| from - end > 1.0) {
                     out.extend(pending.take());
                 }
+                // A cue that has run past its length closes here, at the word
+                // where it crosses. This is a timing change and nothing else:
+                // every word keeps its place in the order and the cues still
+                // cover the segment end to end, with no gap and no overlap.
+                if pending.as_ref().is_some_and(|(text, start, _)| {
+                    !text.is_empty()
+                        && (to - *start > Self::CAPTION_SECONDS
+                            || text.split_whitespace().count() >= Self::CAPTION_WORDS)
+                }) {
+                    out.extend(pending.take());
+                }
                 let (text, _, end) = pending.get_or_insert_with(|| (String::new(), from, to));
                 if !text.is_empty() {
                     text.push(' ');
@@ -579,6 +602,13 @@ impl Api {
                 *end = to;
                 let ending = word.trim_end_matches(['"', '\u{201d}', '\u{00bb}', '\'', ')', ']']);
                 if ending.ends_with(['.', '!', '?', '؟', '。', '！', '？']) {
+                    out.extend(pending.take());
+                } else if ending.ends_with(['،', ','])
+                    && pending.as_ref().is_some_and(|(_, start, end)| end - *start >= Self::COMMA_SECONDS)
+                {
+                    // A comma is a place to breathe, so a cue that has already
+                    // run a few seconds closes there rather than running on to
+                    // the cap.
                     out.extend(pending.take());
                 }
             }
@@ -1711,6 +1741,55 @@ mod tests {
         assert_eq!(Api::caption_ranges(1.0, 6.0, &pieces), [(1.0, 3.0)]);
         let separate = [(0.0, 0.0, 2.0, 1.0), (4.0, 5.0, 2.0, 1.0)];
         assert_eq!(Api::caption_ranges(1.0, 6.0, &separate), [(1.0, 2.0), (4.0, 5.0)]);
+    }
+
+    /// A fourteen-second line with no punctuation at all - what Arabic
+    /// whisper gives - comes back as cues that cover it end to end, none
+    /// longer than the cap, none carrying more than a dozen words, and with
+    /// every word still there in its order. A split that moves a word is a
+    /// bug and not a style choice.
+    #[test]
+    fn a_long_unpunctuated_line_is_cut_into_cues() {
+        use concat_speech::transcribe::Segment;
+        let words: Vec<String> = (0..20).map(|i| format!("w{i}")).collect();
+        let said = words.join(" ");
+        let cues = Api::caption_lines(&[Segment {
+            start: 0.0,
+            end: 14.0,
+            text: said.clone(),
+            language: None,
+        }]);
+        assert!(cues.len() > 1, "one cue for fourteen seconds: {cues:?}");
+        assert_eq!(cues[0].1, 0.0);
+        assert_eq!(cues.last().expect("a last cue").2, 14.0);
+        for (text, from, to) in &cues {
+            assert!(to - from <= Api::CAPTION_SECONDS + 1e-9, "a cue runs {from} to {to}");
+            assert!(text.split_whitespace().count() <= Api::CAPTION_WORDS);
+        }
+        for pair in cues.windows(2) {
+            assert_eq!(pair[0].2, pair[1].1, "a gap or an overlap between two cues");
+        }
+        let rejoined = cues.iter().map(|(text, _, _)| text.as_str()).collect::<Vec<_>>().join(" ");
+        assert_eq!(rejoined, said);
+    }
+
+    /// A comma closes a cue that has already run a few seconds: a comma is
+    /// where a reader breathes and the only punctuation Arabic whisper
+    /// reliably gives, and a cue that runs on past it is the wall of text
+    /// that kept a clause on screen long after it was said.
+    #[test]
+    fn a_comma_closes_a_cue_that_has_run_a_few_seconds() {
+        use concat_speech::transcribe::Segment;
+        let cues = Api::caption_lines(&[Segment {
+            start: 0.0,
+            end: 12.0,
+            text: "one two three, four five six, seven eight nine, ten eleven twelve".to_owned(),
+            language: None,
+        }]);
+        assert_eq!(
+            cues.iter().map(|(text, _, _)| text.as_str()).collect::<Vec<_>>(),
+            ["one two three, four five six,", "seven eight nine,", "ten eleven twelve"]
+        );
     }
 
     #[test]
