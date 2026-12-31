@@ -95,6 +95,17 @@ jobs:
           "safetensors: $((Get-Item hf/model.safetensors).Length) bytes"
           Get-ChildItem hf | Select-Object Name, Length | Format-Table -AutoSize | Out-String
 
+      - name: Weights in a dtype the converter can read
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The turbo fine-tune is stored as bfloat16 and numpy has no bf16, so
+          # the converter dies with "Got unsupported ScalarType BFloat16" part
+          # way through and leaves a 600 KB stub of a file behind. Cast to fp16
+          # in place first; every tensor keeps its shape and the values lose
+          # nothing that survives quantisation anyway.
+          python -c "from safetensors.torch import load_file, save_file; import torch; sd=load_file('hf/model.safetensors'); bad=[k for k,v in sd.items() if v.dtype==torch.bfloat16]; sd={k:(v.to(torch.float16) if v.dtype==torch.bfloat16 else v) for k,v in sd.items()}; save_file(sd,'hf/model.safetensors'); print('cast',len(bad),'bfloat16 tensors to fp16 of',len(sd))"
+
       - name: Convert to f16 ggml
         shell: pwsh
         run: |
@@ -102,6 +113,9 @@ jobs:
           # Argument two is the openai/whisper checkout, not whisper.cpp.
           python wcpp/models/convert-h5-to-ggml.py hf wopenai .
           if (-not (Test-Path ggml-model.bin)) { throw "the conversion produced nothing" }
+          # A failed conversion can leave a stub behind, so check the size and
+          # not just the name: the f16 file is about twice the 1.6 GB checkpoint.
+          if ((Get-Item ggml-model.bin).Length -lt 100MB) { throw "the conversion produced a $((Get-Item ggml-model.bin).Length) byte stub, not a model" }
           "f16: $((Get-Item ggml-model.bin).Length) bytes"
 
       - name: Quantise to q5_0
