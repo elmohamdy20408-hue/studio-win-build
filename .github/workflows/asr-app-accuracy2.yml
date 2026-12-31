@@ -248,11 +248,28 @@ jobs:
           cargo test --profile quick -p concat-speech -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
           if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
 
+      - name: The cues the app would show
+        if: inputs.cues == '1'
+        shell: pwsh
+        env:
+          CONCAT_CUES_FILE: ${{ github.workspace }}\work\take.wav
+          CONCAT_CUES_DATA: ${{ github.workspace }}\data
+          CONCAT_CUES_MODEL: ${{ matrix.model }}
+          CONCAT_CUES_LANGUAGE: ar
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The list the app puts on screen, which is not the list the
+          # transcriber heard: caption_lines decides where a cue ends. This
+          # prints it from the app's own code, so a checker reads the log
+          # rather than a port of the rule.
+          cargo test --profile quick -p concat-api --lib -- --ignored --nocapture cues_of_a_file 2>&1 | Tee-Object -FilePath "cues-${{ matrix.label }}.log"
+          if ($LASTEXITCODE -ne 0) { throw "the cue run failed" }
+
       - name: The numbers on the run page
         if: always()
         shell: pwsh
         run: |
-          foreach ($f in @('ruler-test.log', "wer-${{ matrix.label }}.log")) {
+          foreach ($f in @('ruler-test.log', "wer-${{ matrix.label }}.log", "cues-${{ matrix.label }}.log")) {
             if (Test-Path $f) {
               "### $f" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
               '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
@@ -267,5 +284,6 @@ jobs:
           name: asr-app-${{ matrix.label }}
           path: |
             wer-${{ matrix.label }}.log
+            cues-${{ matrix.label }}.log
             ruler-test.log
           if-no-files-found: warn
