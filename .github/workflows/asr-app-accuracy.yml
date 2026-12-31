@@ -176,6 +176,21 @@ jobs:
           CONCAT_WER_RECIPE: ${{ matrix.recipe }}
         run: |
           $ErrorActionPreference = "Stop"
+          # The module shape links no CPU backend: the executable asks ggml to
+          # load a ggml-cpu-*.dll from target\<profile>\deps\lib. If the DLLs
+          # are not staged there the loader prints "search path ... does not
+          # exist" for every attempt and the run quietly proceeds at static
+          # speed - 1,204 s against 109 s on the same take. Build first, stage
+          # the modules beside the test executable, then measure.
+          cargo test --profile quick -p concat-speech --no-run 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { throw "the build failed" }
+          $deps = Join-Path $env:GITHUB_WORKSPACE "target\quick\deps\lib"
+          New-Item -ItemType Directory -Force $deps | Out-Null
+          $dlls = @(Get-ChildItem -Path (Join-Path $env:GITHUB_WORKSPACE "target\quick") -Recurse -Filter "ggml-cpu-*.dll" -ErrorAction SilentlyContinue)
+          if ($dlls.Count -eq 0) { throw "no ggml-cpu module was built, so this run is not the module shape" }
+          foreach ($d in $dlls) { Copy-Item $d.FullName -Destination $deps -Force }
+          "staged $($dlls.Count) ggml-cpu module(s) into $deps"
+          Get-ChildItem $deps -Filter "ggml*.dll" | Select-Object Name, Length | Format-Table -AutoSize | Out-String
           cargo test --profile quick -p concat-speech -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
           if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
 
