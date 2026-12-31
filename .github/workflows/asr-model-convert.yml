@@ -1,0 +1,82 @@
+name: asr-model-convert
+# Turns a Hugging Face whisper checkpoint into a ggml file the app can load.
+# The app runs whisper.cpp, so a faster-whisper number is a ranking and not a
+# shipping decision: this is the step between the two. It converts to f16,
+# quantises to q5_0, prints both sizes, and uploads the result as an artifact
+# to be published as a release asset the app harness can download.
+#
+# Nothing here is measured. It exists so the measurement can happen on the
+# runtime he actually runs.
+on:
+  workflow_dispatch:
+    inputs:
+      hf_repo:
+        description: Hugging Face repo with transformers weights
+        required: true
+        default: MohamedRashad/Arabic-Whisper-CodeSwitching-Edition
+      out_name:
+        description: Name for the converted file, without .bin
+        required: true
+        default: ggml-codeswitching-q5_0
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - name: Python and torch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --quiet --upgrade pip
+          python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet numpy
+          python -c "import torch; print('torch', torch.__version__)"
+
+      - name: whisper.cpp at the pinned commit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git clone --quiet https://github.com/ggerganov/whisper.cpp.git wcpp
+          git -C wcpp checkout --quiet 5359861c739e955e79d9a303bcbc70fb988958b1
+          git -C wcpp log --oneline -1
+
+      - name: The weights
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force hf | Out-Null
+          $base = "https://huggingface.co/${{ inputs.hf_repo }}/resolve/main"
+          foreach ($f in @('config.json','model.safetensors','vocab.json','tokenizer_config.json','preprocessor_config.json','generation_config.json')) {
+            curl.exe -sSL -o "hf/$f" "$base/$f"
+            if (-not (Test-Path "hf/$f")) { throw "$f did not download" }
+          }
+          "safetensors: $((Get-Item hf/model.safetensors).Length) bytes"
+
+      - name: Convert to f16 ggml
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python wcpp/models/convert-h5-to-ggml.py hf wcpp .
+          if (-not (Test-Path ggml-model.bin)) { throw "the conversion produced nothing" }
+          "f16: $((Get-Item ggml-model.bin).Length) bytes"
+
+      - name: Quantise to q5_0
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cmake -S wcpp -B wcpp/build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
+          cmake --build wcpp/build --config Release --target quantize
+          $q = Get-ChildItem wcpp/build -Recurse -Filter quantize.exe | Select-Object -First 1
+          if (-not $q) { throw "quantize was not built" }
+          & $q.FullName ggml-model.bin "${{ inputs.out_name }}.bin" q5_0
+          if (-not (Test-Path "${{ inputs.out_name }}.bin")) { throw "quantisation produced nothing" }
+          "q5_0: $((Get-Item '${{ inputs.out_name }}.bin').Length) bytes"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.out_name }}
+          path: ${{ inputs.out_name }}.bin
+          if-no-files-found: error
