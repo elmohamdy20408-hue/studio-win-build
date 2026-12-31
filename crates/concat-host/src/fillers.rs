@@ -372,6 +372,14 @@ mod tests {
     }
 
     #[test]
+    fn a_word_the_take_opens_on_is_not_a_filler() {
+        // A flat stretch at the very start has nothing before it, and the
+        // edge of a file is not a gap: the take opens on a word and it stays.
+        let samples = join(vec![tone(120.0, 0.6, 0.3), tone(0.0, 0.12, 0.0), tone(180.0, 0.4, 0.3)]);
+        assert!(spans_of(&samples, WINDOW, RATE, settings()).is_empty());
+    }
+
+    #[test]
     fn a_consonant_inside_the_stretch_keeps_it() {
         // A flat level with a consonant in the middle is a word, however flat
         // its level looks: the crossing rate is the thing that says so.
