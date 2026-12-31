@@ -8,7 +8,10 @@
 #   rows:                       the dispatch input that picks which rows run
 #   --no-run                    build before measuring (module staging needs it)
 #   staged $($dlls.Count)       the module staging line itself
-#   CONCAT_WER_CPU: "1"         must be ABSENT; present doubles every row
+#   CONCAT_WER_CPU             must be ABSENT entirely; set, it doubles every row
+#
+# (The comment above deliberately does not spell the setting out: a grep for it
+# must only ever match the real line.)
 #
 # A row that runs without staging prints "ggml_backend_load_best: search path
 # ... does not exist" and measures the static build at 11x slower, silently,
