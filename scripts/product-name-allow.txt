@@ -1,0 +1,3 @@
+# Exceptions for scripts/check-product-name.py: key<TAB>reason.
+# Nothing is allowed today, and an exception is a decision someone has to write
+# down here, not a silent pass.

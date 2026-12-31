@@ -106,3 +106,52 @@ The shape that follows: import, silence cut, colour and export on the phone's
 own silicon (MediaCodec); captions to the machine over the JSON API that
 already exists when it is reachable, and on-device transcription when it is
 not, so the phone works alone and badly rather than not at all.
+
+## The product's name, after stage 1 shipped another company's
+
+Stage 1's first screen said "Concat". Two separate causes, and the fix for
+each:
+
+**The header was a literal.** `ProjectsScreen.kt:289` drew `Text("Concat")`
+rather than reading the table. Seven literals in all carried the name -
+that one, the About line and the clipboard label in `SettingsScreen.kt`, the
+projects folder in `ConcatApplication.kt`, the export folder and fallback
+name in `ExportManager.kt`, the fallback name in `EditorViewModel.kt`. All
+seven are gone: the screen reads `app.name`, the rest are the product's name
+as a plain string, and the phone's project folder and its `Movies/` export
+folder are now "Elmohamdy Studio" so the folder a person opens matches the
+app they made it with.
+
+**The table had upstream's name in 650 values.** The merge added keys whose
+values came from upstream verbatim, and the earlier zero-brand-loss check
+could not see them: it compared values of keys that already existed, and
+these were new keys. What was done, per key and not by find and replace:
+
+- a new key, `app.name`, in all 26 locales, the same proper noun in every
+  language (added to `SAME_KEYS` in `locales.py` so it is not counted as an
+  untranslated English line);
+- 25 keys whose value named the product: the name replaced, 650 values;
+- six keys dropped outright - `account.asking`, `account.denied`,
+  `account.failed`, `account.signInTitle`, `account.signOutTitle`,
+  `start.onTheWeb`. They describe Concat Hub, an account and sync service we
+  do not run, and no code in this tree reads them, so shipping them would
+  have promised him a service that does not exist;
+- `phoneEngineFailed.body` rewritten in English and Arabic to drop upstream's
+  issue URL, and removed from the other 24 locales so Android falls back to
+  English there rather than showing a sentence broken mid-clause. That is a
+  gap a translator closes, and it is listed rather than hidden.
+
+**The check that stops it coming back** is `scripts/check-product-name.py`,
+run in the workflow after the words are generated. It fails on the upstream
+name in any locale value and on any Kotlin string literal that starts with
+it, and it fails when a locale has lost `app.name`. Exceptions live in
+`scripts/product-name-allow.txt`, one key and a reason per line; nothing is
+allowed today. It was tested against both failures on purpose - a value
+injected into `en.json` and the literal put back in `ProjectsScreen.kt` - and
+returned 1 for each before the revert returned it to 0.
+
+**One thing to know about running `locales.py`:** it rewrites the locale
+files to exactly the keys the code uses, so the first run in this tree drops
+342 keys per locale that upstream's table carries and our code does not. That
+is the tool's own behaviour, not damage, and the phone's 291 keys survive it
+because the Kotlin references them.

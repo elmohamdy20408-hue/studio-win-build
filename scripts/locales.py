@@ -73,6 +73,8 @@ BUILT_IN_ENTRY = re.compile(r'\(\s*"([^"]+)",\s*include_str!\("\.\./locales/([^"
 # someone forgot: the app's name, units, and the names of formats and
 # things.
 SAME_KEYS = {
+    # The product's name is a proper noun: the same in every language.
+    "app.name",
     "settings.concat",
     "controls.hertz",
     "controls.kelvin",

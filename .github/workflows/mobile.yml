@@ -71,6 +71,12 @@ jobs:
       - name: The phone's words, from our language table
         run: python3 scripts/locales.py
 
+      # Fails when the upstream product's name is back in a value or a Kotlin
+      # literal. The table is merged from upstream's, so this is the check that
+      # stops another company's name reaching the first screen.
+      - name: No upstream product name in our words
+        run: python3 scripts/check-product-name.py
+
       - name: Build the APK
         run: |
           set -o pipefail
