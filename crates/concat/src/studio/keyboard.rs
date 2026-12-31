@@ -49,6 +49,18 @@ impl Studio {
                     None => self.notify(&t("studio.selectOneClip"), true),
                 }
             }
+            // The same door for the fillers: the take that is selected, or
+            // the one clip there is, and its own pass.
+            "cut-fillers" => {
+                let target = self.sole_selection().or_else(|| {
+                    let clips = self.project().active().clips.clone();
+                    (clips.len() == 1).then(|| clips[0].id.clone())
+                });
+                match target {
+                    Some(id) => self.cut_fillers(&id),
+                    None => self.notify(&t("studio.selectOneClip"), true),
+                }
+            }
             "delete-left" => self.delete_to_playhead(PlayheadSide::Left),
             "delete-right" => self.delete_to_playhead(PlayheadSide::Right),
             "select-all" => self.select_all(),
@@ -215,6 +227,11 @@ impl Studio {
                 self.flush_commit();
                 self.selection = vec![id.to_owned()];
                 self.cut_silences(id);
+            }
+            "cut-fillers" => {
+                self.flush_commit();
+                self.selection = vec![id.to_owned()];
+                self.cut_fillers(id);
             }
             "export-audio" => self.export_clip_audio(id),
             "detach" => self.detach_audio(&clip),
