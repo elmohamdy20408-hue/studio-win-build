@@ -32,7 +32,9 @@ jobs:
           $ErrorActionPreference = "Stop"
           python -m pip install --quiet --upgrade pip
           python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install --quiet numpy
+          # convert-h5-to-ggml.py imports WhisperForConditionalGeneration from
+          # transformers, which is not part of torch and is not installed by it.
+          python -m pip install --quiet numpy transformers safetensors
           python -c "import torch; print('torch', torch.__version__)"
 
       - name: whisper.cpp at the pinned commit
