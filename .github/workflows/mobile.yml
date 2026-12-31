@@ -105,11 +105,13 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
           disable-animations: true
+          # Each line below is run by the action as its own `/usr/bin/sh -c`,
+          # so shell variables and `set` do not carry from one line to the
+          # next: the first attempt failed with an empty $apk for that reason.
+          # Every line here is therefore self-contained.
           script: |
-            # The action runs this under /usr/bin/sh, which has no pipefail.
-            set -eu
-            apk=android-native/app/build/outputs/apk/debug/app-debug.apk
-            adb install -r -g "$apk"
+            test -f android-native/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r -g android-native/app/build/outputs/apk/debug/app-debug.apk
             adb logcat -c
             adb shell am start -W -n app.concat.editor/.MainActivity
             sleep 20
