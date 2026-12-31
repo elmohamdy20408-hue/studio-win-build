@@ -322,18 +322,11 @@ mod tests {
             .collect()
     }
 
-    /// A consonant: `seconds` of white noise, which turns sign far more often
-    /// than a vowel does.
-    fn hiss(seconds: f64, amp: f32) -> Vec<f32> {
-        let count = (RATE * seconds) as usize;
-        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
-        (0..count)
-            .map(|_| {
-                state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                let unit = ((state >> 33) as f64 / (1u64 << 31) as f64) - 1.0;
-                (f64::from(amp) * unit) as f32
-            })
-            .collect()
+    /// A consonant: `seconds` of a 3 kHz tone, which turns sign far more
+    /// often than a held vowel does - a fricative in the crossing rate's
+    /// terms, and the thing the consonant test has to see.
+    fn fricative(seconds: f64, amp: f32) -> Vec<f32> {
+        tone(3_000.0, seconds, amp)
     }
 
     fn join(parts: Vec<Vec<f32>>) -> Vec<f32> {
@@ -387,7 +380,7 @@ mod tests {
             tone(180.0, 0.4, 0.3),
             tone(0.0, 0.12, 0.0),
             tone(120.0, 0.25, 0.3),
-            hiss(0.06, 0.3),
+            fricative(0.06, 0.3),
             tone(120.0, 0.25, 0.3),
             tone(0.0, 0.12, 0.0),
             tone(180.0, 0.4, 0.3),
