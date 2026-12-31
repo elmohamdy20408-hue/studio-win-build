@@ -1,0 +1,123 @@
+name: Android phone app
+
+# Stage 1 of the phone build, and it ships nothing. This builds the Kotlin +
+# Jetpack Compose app (android-native/) that upstream Concat uses on phones,
+# with the in-memory stand-in engine, and starts it on an emulator. What it
+# proves: the phone UI compiles against our tree, the strings generated from
+# our language table are complete enough to build, the APK signs and installs,
+# and the activity comes up and stays up.
+#
+# What it is not: the app. The engine (src/crates/concat-mobile) needs a
+# 16GB runner and about 90 minutes to link, so it is stage 2 and a different
+# job (see docs/ANDROID-PORT.md). Until then this APK opens, shows the editor
+# with a placeholder preview, and edits nothing.
+#
+# Dispatched by hand only. It never runs on a push and never on a tag, so it
+# cannot touch the Windows release path or queue behind it.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch or commit to build
+        type: string
+        default: ""
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell:
+    name: Build the phone shell and start it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Java 17
+        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+
+      - name: The Android SDK pieces the app names
+        run: |
+          set -euo pipefail
+          # The app pins an NDK; nothing here compiles native code yet, but
+          # Gradle fails on a missing pinned NDK, so it is installed.
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            --install "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" > /dev/null
+
+      - name: Gradle's downloads (cached)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android-native/**/*.gradle.kts', 'android-native/gradle/**') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      # The phone's words are not written by hand: locales.py reads every
+      # R.string key out of the Kotlin and writes the resources from our
+      # language table. A key the table lacks stops this step, and that is
+      # the point - it is the measurement of how far our words lag the
+      # phone app's.
+      - name: The phone's words, from our language table
+        run: python3 scripts/locales.py
+
+      - name: Build the APK
+        run: |
+          set -o pipefail
+          cd android-native
+          ./gradlew --no-daemon assembleDebug -Pabis=x86_64 2>&1 | tee ../build.log
+          ls -l app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-shell-debug
+          path: android-native/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # No native code in this APK, so no ABI check and no ARM translation:
+      # an x86_64 image runs it as it is.
+      - name: Start it on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 2048M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            apk=android-native/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r -g "$apk"
+            adb logcat -c
+            adb shell am start -W -n app.concat.editor/.MainActivity
+            sleep 20
+            adb shell pidof app.concat.editor
+            adb shell dumpsys activity activities | grep -i ResumedActivity
+            adb exec-out screencap -p > shell.png
+            adb logcat -d | grep -E 'FATAL EXCEPTION|Fatal signal|ANR in ' && exit 1 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-shell-emulator
+          path: shell.png
+          if-no-files-found: warn
+
+      - name: The build log on failure
+        if: failure()
+        run: tail -n 120 build.log || true
