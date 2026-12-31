@@ -20,31 +20,68 @@ on:
         description: Where the reference transcript (plain text) is
         required: true
         default: https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-bench-v1/reference.txt
+      rows:
+        description: Which rows to measure, comma separated labels, or all
+        required: false
+        default: all
 permissions:
   contents: read
 
 jobs:
+  plan:
+    name: Which rows
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        shell: bash
+        env:
+          ONLY: ${{ inputs.rows }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os
+          rows = [
+              {"label": "small-shipped", "model": "small", "recipe": "beam=1,speech=1,detect=1,prune=1"},
+              {"label": "turbo-shipped", "model": "large-v3-turbo-q5_0", "recipe": "beam=1,speech=1,detect=1,prune=1"},
+              {"label": "turbo-beam5", "model": "large-v3-turbo-q5_0", "recipe": "beam=5,speech=1,detect=1,prune=1"},
+              {"label": "egyptian-refold", "model": "medium-egyptian", "recipe": "beam=1,speech=1,detect=1,prune=1"},
+              {"label": "codeswitching-turbo-beam1", "model": "turbo-egyptian-cs-q5_0", "recipe": "beam=1,speech=1,detect=1,prune=1"},
+              {"label": "codeswitching-turbo-beam5", "model": "turbo-egyptian-cs-q5_0", "recipe": "beam=5,speech=1,detect=1,prune=1"},
+          ]
+          only = (os.environ.get("ONLY") or "all").strip()
+          if only and only.lower() != "all":
+              want = [w.strip() for w in only.split(",") if w.strip()]
+              unknown = [w for w in want if w not in [r["label"] for r in rows]]
+              if unknown:
+                  raise SystemExit("no such row: " + ", ".join(unknown))
+              rows = [r for r in rows if r["label"] in want]
+          print("matrix=" + json.dumps({"include": rows}))
+          PY
+
   measure:
+    name: measure
+    needs: plan
     runs-on: windows-2022
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - label: small-before
-            model: small
-            recipe: beam=1,speech=0,detect=0,prune=0
-          - label: small-shipped
-            model: small
-            recipe: beam=1,speech=1,detect=1,prune=1
-          - label: small-beam5
-            model: small
-            recipe: beam=5,speech=1,detect=1,prune=1
-          - label: egyptian-shipped
-            model: medium-egyptian
-            recipe: beam=1,speech=1,detect=1,prune=1
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       CARGO_TERM_COLOR: always
+      # Measured on the shape that ships: whisper and ggml as shared
+      # libraries with one CPU kernel module per x86_64 generation, which is
+      # what rc19 carries and what makes a row ten times faster than the old
+      # single-kernel build (Egyptian: 109 s against 1,847 s on the same
+      # audio). Word error is identical across the two shapes, so the rows
+      # stay comparable with the ones already in the record.
+      GGML_BACKEND_DL: "ON"
+      GGML_CPU_ALL_VARIANTS: "ON"
+      # A module build links no CPU backend, and whisper-rs' codegen unit
+      # references ggml_cpu_has_avx from a function nothing calls: thin LTO
+      # is what drops it, and the quick profile has none of its own.
+      CARGO_PROFILE_QUICK_LTO: thin
+      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -99,6 +136,8 @@ jobs:
           $model = "${{ matrix.model }}"
           $modelUrl = if ($model -eq "medium-egyptian") {
             "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-egyptian-medium-v1/ggml-medium-egyptian.bin"
+          } elseif ($model -eq "turbo-egyptian-cs-q5_0") {
+            "https://github.com/elmohamdy20408-hue/studio-win-build/releases/download/asr-turbo-egyptian-cs-v1/ggml-turbo-egyptian-cs-q5_0.bin"
           } else {
             "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-$model.bin"
           }
@@ -107,6 +146,16 @@ jobs:
           $bytes = (Get-Item $file).Length
           "model $model : $bytes bytes, take $((Get-Item work/take.wav).Length) bytes"
           if ($bytes -lt 50000000) { throw "the model did not download" }
+
+      - name: The ruler, tested
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The word splitter now folds Arabic the way the Python ruler does,
+          # so the two harnesses quote one number. Its cases are pinned by a
+          # test; if that test fails, no number below it means anything.
+          & cargo test --profile quick -p concat-speech --lib arabic_is_folded 2>&1 | Tee-Object -FilePath ruler-test.log
+          if ($LASTEXITCODE -ne 0) { throw "the word splitter's test failed" }
 
       - name: The app's own recipe, on the CPU
         shell: pwsh
@@ -124,9 +173,24 @@ jobs:
           cargo test --profile quick -p concat-speech -- --ignored --nocapture word_error_rate 2>&1 | Tee-Object -FilePath "wer-${{ matrix.label }}.log"
           if ($LASTEXITCODE -ne 0) { throw "the measurement failed" }
 
+      - name: The numbers on the run page
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($f in @('ruler-test.log', "wer-${{ matrix.label }}.log")) {
+            if (Test-Path $f) {
+              "### $f" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              Get-Content $f | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            }
+          }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: asr-app-${{ matrix.label }}
-          path: wer-${{ matrix.label }}.log
+          path: |
+            wer-${{ matrix.label }}.log
+            ruler-test.log
           if-no-files-found: warn
