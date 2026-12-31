@@ -1713,10 +1713,47 @@ mod accuracy {
     use super::*;
     use std::time::Instant;
 
+    /// A mark that rides on a letter rather than standing for one:
+    /// vocalisation, the shadda, the sukun, the dagger alef, the Quranic
+    /// marks, and the tatweel that only stretches a word. Whisper's Arabic
+    /// models put these on some words and not others, and they are
+    /// spelling, not words.
+    fn is_arabic_mark(c: char) -> bool {
+        matches!(c,
+            '\u{0640}'
+            | '\u{0610}'..='\u{061A}'
+            | '\u{064B}'..='\u{065F}'
+            | '\u{0670}'
+            | '\u{06D6}'..='\u{06ED}')
+    }
+
+    /// The alef spelled four ways and the alef maqsura, to the bare letter.
+    /// `None` drops the character.
+    fn fold_arabic(c: char) -> Option<char> {
+        if is_arabic_mark(c) {
+            return None;
+        }
+        Some(match c {
+            '\u{0622}' | '\u{0623}' | '\u{0625}' | '\u{0671}' => '\u{0627}',
+            '\u{0649}' => '\u{064A}',
+            other => other,
+        })
+    }
+
     /// The words of a text as they are counted: lower case, letters and
-    /// digits, everything else a space.
+    /// digits, everything else a space, with Arabic folded to one spelling
+    /// first ([`fold_arabic`]). This is `scripts/auto-captions/accuracy.py`'s
+    /// `norm` word for word, so the app's harness and the Python harness
+    /// quote one number instead of two. Without the fold, a word the model
+    /// vocalises is charged as an edit against the same word the reference
+    /// wrote plainly, and a mark that is neither alphabetic nor a digit
+    /// splits its word into pieces, each one an edit of its own. Ta marbuta
+    /// is deliberately left alone - Egyptian speech writes it as a heh as
+    /// often as not, and folding it is a separate choice that belongs to
+    /// whoever quotes the number, not to the ruler.
     fn words(text: &str) -> Vec<String> {
         text.chars()
+            .filter_map(fold_arabic)
             .map(|c| if c.is_alphanumeric() { c } else { ' ' })
             .flat_map(char::to_lowercase)
             .collect::<String>()
@@ -1739,6 +1776,19 @@ mod accuracy {
             }
         }
         row[hypothesis.len()] as f64 / reference.len().max(1) as f64
+    }
+
+    #[test]
+    fn arabic_is_folded_the_way_accuracy_py_folds_it() {
+        assert_eq!(words("أنا إنسان آسف"), words("انا انسان اسف"));
+        assert_eq!(words("على"), words("علي"));
+        // A mark is not a space: the word stays one word.
+        assert_eq!(words("كَتَبَ"), vec!["كتب".to_owned()]);
+        assert_eq!(words("محـمد"), vec!["محمد".to_owned()]);
+        // Ta marbuta is not folded here.
+        assert_ne!(words("مدرسة"), words("مدرسه"));
+        // And the English a speaker switches into is left alone.
+        assert_eq!(words("Software"), vec!["software".to_owned()]);
     }
 
     #[test]
