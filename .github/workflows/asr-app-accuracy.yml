@@ -23,7 +23,7 @@ on:
       rows:
         description: Which rows to measure, comma separated labels, or all
         required: false
-        default: all
+        default: codeswitching-turbo-beam1,codeswitching-turbo-beam5
 permissions:
   contents: read
 
