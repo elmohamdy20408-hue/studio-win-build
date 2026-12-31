@@ -40,6 +40,16 @@
 # stages that one and deletes the rest; with one module there is nothing to
 # score and module is measured against module on the same runner.
 #
+# THE MODULES ARE STAGED IN TWO PLACES, AND THAT IS A WORKAROUND.
+#
+# target\quick\deps\lib is where the concat-speech test binary finds them;
+# target\quick\deps is where the concat-api test binary looks, because it
+# builds its own copy of the loader and searches beside itself. Staging both
+# works and will break again the next time a binary is added. The real fix,
+# not done on 31 Dec because it is not a race: make the loader's search path
+# include deps\lib for every binary in the workspace, so the modules are
+# written to one place that all of them look in.
+#
 # ONE VARIABLE, OR IT IS NOT A RESULT.
 #
 # Twice on 31 Dec a number looked like a finding and was an artefact of a
