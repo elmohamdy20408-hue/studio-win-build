@@ -694,6 +694,10 @@ struct Recipe {
     detect_over_speech: bool,
     /// Lines whisper made up of silence, and its loops, left out.
     prune: bool,
+    /// Each window is decoded on its own. Whisper otherwise hands the
+    /// text it has already written to the next window as a prompt, and on
+    /// a long take it carries a sentence on past the sound.
+    context: bool,
     /// The model on the GPU, where the build has one.
     gpu: bool,
 }
@@ -705,6 +709,7 @@ impl Recipe {
         speech_only: true,
         detect_over_speech: true,
         prune: true,
+        context: false,
         gpu: true,
     };
 
@@ -715,6 +720,7 @@ impl Recipe {
         speech_only: false,
         detect_over_speech: false,
         prune: false,
+        context: false,
         gpu: true,
     };
 }
@@ -1038,6 +1044,14 @@ impl Transcriber {
         params.set_print_realtime(false);
         params.set_print_timestamps(false);
         params.set_suppress_blank(true);
+        // Each window is decoded fresh. Left on, whisper hands the text it
+        // has already written to the next window as its prompt, and on a
+        // long take it keeps a sentence going past the sound it covers:
+        // the code-switching Turbo wrote a line about "by exclusion" into
+        // a window thirty seconds before it was said, and the last window
+        // drifted the same way. Words nobody said are worse than words
+        // missed, so the prompt past is off.
+        params.set_no_context(!recipe.context);
         if let Some(prompt) = request.initial_prompt.as_deref() {
             if !prompt.trim().is_empty() {
                 params.set_initial_prompt(prompt);
@@ -1116,7 +1130,9 @@ impl Transcriber {
         let eot = context.token_eot();
         let logprob_bar = logprob_bar(language);
         let lines = state.as_iter().filter_map(|segment| {
-            if recipe.prune && made_up(&segment, eot, logprob_bar) {
+            if recipe.prune
+                && (made_up(&segment, eot, logprob_bar) || guessed(&segment, eot, logprob_bar))
+            {
                 log::debug!(
                     "transcribe: dropped as made up of silence: {:?}",
                     segment.to_str_lossy().unwrap_or_default()
@@ -1327,6 +1343,20 @@ fn whisper_lang_max_id() -> i32 {
 /// Whisper drops such a window whole when the window's reading as a whole
 /// is unsure; this takes the same test to each line of a window it kept,
 /// where a sure sentence can be followed by an invented one.
+/// A line whisper is not sure of, whatever it makes of the silence. The
+/// mean token log probability under the bar, after the temperature
+/// fallback has read the window again, is a window it guessed at; emitted,
+/// it is words nobody said, and words nobody said are worse than words
+/// missed.
+fn guessed(segment: &WhisperSegment, eot: whisper_rs::WhisperTokenId, logprob_bar: f32) -> bool {
+    let (sum, count) = (0..segment.n_tokens())
+        .filter_map(|index| segment.get_token(index))
+        .map(|token| token.token_data())
+        .filter(|data| data.id < eot)
+        .fold((0.0, 0), |(sum, count), data| (sum + data.plog, count + 1));
+    count > 0 && sum / (count as f32) < logprob_bar
+}
+
 fn made_up(segment: &WhisperSegment, eot: whisper_rs::WhisperTokenId, logprob_bar: f32) -> bool {
     if segment.no_speech_probability() <= NO_SPEECH_THOLD {
         return false;
@@ -1880,6 +1910,7 @@ mod accuracy {
                     "speech" => recipe.speech_only = on,
                     "detect" => recipe.detect_over_speech = on,
                     "prune" => recipe.prune = on,
+                    "ctx" => recipe.context = on,
                     other => panic!("no part of a recipe is called {other}"),
                 }
             }
