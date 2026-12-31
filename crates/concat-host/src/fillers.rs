@@ -187,7 +187,7 @@ pub fn spans_of(samples: &[f32], window: usize, rate: f64, settings: FillerSetti
     let min_frames = ((settings.min_flat / frame_seconds).round() as usize).max(1);
     let mut spans = Vec::new();
     let mut first = 0;
-    while first + min_frames <= frames.len() {
+    while first + min_frames <= measured.len() {
         // The longest flat run that starts here. A run is flat while the
         // spread of its levels stays under the bar, so one vowel that swells
         // and settles is still one stretch and a word's rise and fall is not.
