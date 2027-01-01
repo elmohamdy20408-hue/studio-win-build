@@ -65,7 +65,10 @@ jobs:
           }
           $script = Join-Path $app.DirectoryName "resources\studio\tools\scenes\render.py"
           "renderer: $script exists=$(Test-Path $script)" | Tee-Object -FilePath out\run.txt -Append
-          $env:CONCAT_SCENE_RENDER = $request
+          # The hook is armed for the real launch below, not for the warm one:
+          # a warm launch that renders leaves a clip in the folder, and then the
+          # wait loop below can pick up a file nobody asked for and the child's
+          # own output never reaches the log.
           # The window has to be on a project, not on the launch screen: the
           # render callback reaches the studio's own state, and a window with
           # no project open has none to reach. The first attempt ran the app
@@ -85,16 +88,23 @@ jobs:
           $warm.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
           if (-not $warm.HasExited) { $warm.Kill() }
+          # Whatever is in the folder now belongs to a launch we are not measuring.
+          Get-ChildItem $folder -Filter *.mov -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item $_.FullName -Force }
+          "clips in the folder before the real launch: $((Get-ChildItem $folder -Filter *.mov -ErrorAction SilentlyContinue | Measure-Object).Count)" | Tee-Object -FilePath out\run.txt -Append
           $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
           if (-not (Test-Path $project)) { throw "the fixture project was not created at $project" }
           "project: $project" | Tee-Object -FilePath out\run.txt -Append
+          $env:CONCAT_SCENE_RENDER = $request
+          $launch = Get-Date
+          "invoked at: $($launch.ToString('o'))" | Tee-Object -FilePath out\run.txt -Append
           $proc = Start-Process -FilePath $app.FullName -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\app-stdout.txt -RedirectStandardError out\app-stderr.txt
           $sw = [Diagnostics.Stopwatch]::StartNew()
           $file = $null
           while ($sw.Elapsed.TotalSeconds -lt 600) {
             Start-Sleep -Seconds 3
             $proc.Refresh()
-            $file = Get-ChildItem $folder -Filter *.mov -ErrorAction SilentlyContinue | Select-Object -First 1
+            # Only a file written after the invoke is an answer to the invoke.
+            $file = Get-ChildItem $folder -Filter *.mov -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $launch } | Select-Object -First 1
             if ($file) { break }
             if ($proc.HasExited) { break }
           }
@@ -105,7 +115,8 @@ jobs:
             if (-not $proc.HasExited) { $proc.Kill() }
             throw "the program produced no scene file in ten minutes"
           }
-          "clip: $($file.FullName) $($file.Length) bytes" | Tee-Object -FilePath out\run.txt -Append
+          if ($file.LastWriteTime -le $launch) { throw "the clip I measured was written before the invoke ($($file.LastWriteTime.ToString('o')) against $($launch.ToString('o')))" }
+          "clip: $($file.FullName) $($file.Length) bytes, written $($file.LastWriteTime.ToString('o'))" | Tee-Object -FilePath out\run.txt -Append
           Copy-Item $file.FullName out\ -Force
           Start-Sleep -Seconds 3
           $logs = Get-ChildItem -Path $env:LOCALAPPDATA -Recurse -Filter 'concat-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
