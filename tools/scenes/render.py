@@ -101,6 +101,12 @@ def main():
     import scene_tool
     work = tempfile.mkdtemp(prefix="scene-render-")
     try:
+        # What this side read, and what the scene is handed, on stdout: the
+        # application captures it and logs it, so a scene that draws its own
+        # fallback words instead of the panel's can be told apart from one that
+        # was never given any.
+        print("render: data file said " + json.dumps(doc, ensure_ascii=False)[:800], flush=True)
+        print("render: scene " + a.scene + " gets " + json.dumps(scene_api.to_scene_data(a.scene, doc), ensure_ascii=False)[:800], flush=True)
         result = scene_tool.render(a.scene, os.path.join(work, "clip"), scene_api.to_scene_data(a.scene, doc),
                                    "none" if alpha else BACKGROUND, DURATION, FPS, a.aspect, image=src, ffmpeg=a.ffmpeg)
         produced = result["outputs"][0]
