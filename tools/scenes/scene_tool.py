@@ -94,6 +94,26 @@ def build_html(scene, cfg, tmp):
     return "file://" + html
 
 
+def h264_encoder(encoder):
+    """The H.264 encoder this ffmpeg actually has.
+
+    The shipped build is the BtbN lgpl-shared one, which is LGPL and therefore
+    carries no libx264; libopenh264 is the one that is there. A GPL build has
+    both, and x264 is preferred where it exists because -crf is a better knob
+    than a bitrate. Asking the binary rather than assuming is what keeps this
+    from being a silent failure on a machine with a different ffmpeg.
+    """
+    try:
+        listed = subprocess.run([encoder, "-hide_banner", "-encoders"],
+                                capture_output=True, text=True).stdout
+    except OSError:
+        return None
+    for name in ("libx264", "libopenh264", "h264_mf"):
+        if f" {name} " in listed:
+            return name
+    return None
+
+
 def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None):
     alpha = bg == "none"
     encoder = find_encoder(ffmpeg)
@@ -127,12 +147,26 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None
                 enc += ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le",
                         "-vendor", "apl0", "-bits_per_mb", "6000", out]
             else:
-                enc += ["-vf", "format=yuv420p", "-c:v", "libx264", "-crf", "20", out]
+                chosen = h264_encoder(encoder)
+                if not chosen:
+                    raise SystemExit(
+                        "this ffmpeg has no H.264 encoder - looked for libx264, libopenh264 "
+                        "and h264_mf in " + encoder)
+                print(f"scene encode: H.264 with {chosen}", flush=True)
+                enc += ["-vf", "format=yuv420p", "-c:v", chosen]
+                enc += ["-crf", "20"] if chosen == "libx264" else ["-b:v", "12M"]
+                enc += [out]
             try:
                 subprocess.run(enc, check=True, capture_output=True)
             except (OSError, subprocess.CalledProcessError) as error:
-                # The arguments are what tell a wrong path from a missing one.
-                raise SystemExit(f"ffmpeg failed ({error}): " + " ".join(enc))
+                # The arguments are what tell a wrong path from a missing one,
+                # and ffmpeg's own last words are what say why it refused.
+                said = getattr(error, "stderr", b"") or b""
+                if isinstance(said, bytes):
+                    said = said.decode("utf-8", "replace")
+                said = said.strip()
+                raise SystemExit(f"ffmpeg failed ({error}): " + " ".join(enc)
+                                 + (f"\nffmpeg said: {said}" if said else ""))
             real = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration",
                                    "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip()
             pix = subprocess.run([probe, "-v", "error", "-select_streams", "v:0", "-show_entries",
