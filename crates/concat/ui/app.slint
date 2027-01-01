@@ -255,7 +255,9 @@ export component App inherits Window {
     callback open-content-composer();
     property <bool> transcript-open;
     callback transcript-render(source: string, destination: string);
-    property <bool> scenes-open;
+    // in-out, not private: the interpreter only reaches public properties by
+    // name, and the shim sets this one to open the panel for the photographs.
+    in-out property <bool> scenes-open;
     /// The scenes the registry offers, in its order, and what each needs.
     in property <[string]> scene-names;
     in property <[string]> scene-needs;
@@ -284,7 +286,9 @@ export component App inherits Window {
     callback templates-render(id: string);
     property <bool> html-motion-open;
     callback html-motion-render(source: string, destination: string, seconds: string);
-    property <bool> motion-open;
+    // in-out for the same reason: the content composer and the character
+    // board report a missing tool by opening this panel from Rust.
+    in-out property <bool> motion-open;
     in property <bool> motion-busy;
     in property <string> motion-status: I18n.t("app.motionStatus");
     callback open-character-board();
