@@ -20,7 +20,7 @@ window.FONT_READY = (async () => {
     return document.fonts.check('900 100px "SceneDisplay"');
   } catch (e) { return false; }
 })();
-window.FONT_REPORT = (function () {
+window.FONT_REPORT = function () {
   const probe = 'أول عنصر';
   const widthOf = (family) => {
     const span = document.createElement('span');
@@ -40,7 +40,7 @@ window.FONT_REPORT = (function () {
     asked_available: Math.abs(widthOf('"' + asked + '"') - bogus) > 0.5,
     weight: 900
   };
-})();
+};
 </script>
 <script>
 window.IMG_READY = Promise.resolve(true);
@@ -100,11 +100,21 @@ function fitLine(g,str,weight,fillPx,maxHpx){
     descent=Math.max(descent,m.actualBoundingBoxDescent||size*0.25);});
   const height=ascent+descent;
   if(height>maxHpx&&height>0) size=size*(maxHpx/height);
-  return {words:words,weight:weight,size:size};
+  /* the ink box again at the size that will be drawn, so the line can be
+     centred on what the eye sees rather than on the em box */
+  g.font=`${weight} ${size}px ${AR}`;
+  ascent=0;descent=0;
+  words.forEach(word=>{const m=g.measureText(word);
+    ascent=Math.max(ascent,m.actualBoundingBoxAscent||size*0.75);
+    descent=Math.max(descent,m.actualBoundingBoxDescent||size*0.25);});
+  return {words:words,weight:weight,size:size,ascent:ascent,descent:descent};
 }
 
 function drawLine(g,layout,cx,cy,color){
   const m=measureLine(g,layout.words,layout.weight,layout.size);
+  /* middle-baseline puts the em box's middle on cy; the ink sits above it by
+     (ascent - descent)/2, so shift down by that and the line is centred */
+  cy=cy+(layout.ascent-layout.descent)/2;
   let x=cx+m.total/2;                       /* right-hand end: Arabic reads right to left */
   layout.words.forEach((word,index)=>{
     x-=m.widths[index]/2;
