@@ -82,6 +82,7 @@ jobs:
             [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
             [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
             [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint attach, uint attachTo, bool join);
+            [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
           }
           "@
           function Shot([string]$name) {
@@ -202,6 +203,7 @@ jobs:
             [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
             [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
             [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint attach, uint attachTo, bool join);
+            [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
           }
           "@
           function Shot([string]$name) {
@@ -389,10 +391,13 @@ jobs:
           } catch {
             "resolution: refused ($($_.Exception.Message))" | Tee-Object -FilePath out\run.txt -Append
           }
-          Start-Sleep -Seconds 3
-          $b2 = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          "screen: $($b2.Width)x$($b2.Height)" | Tee-Object -FilePath out\run.txt -Append
-          if ($b2.Width -ge 1400) {
+          Start-Sleep -Seconds 4
+          # The Forms Screen object caches the bounds it was first asked for,
+          # so it reported 1024 after the change had already happened. The
+          # system metric is the live number.
+          $w2 = [W]::GetSystemMetrics(0); $h2 = [W]::GetSystemMetrics(1)
+          "screen: ${w2}x${h2}" | Tee-Object -FilePath out\run.txt -Append
+          if ($w2 -ge 1400) {
             [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
             Start-Sleep -Milliseconds 500
             [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
