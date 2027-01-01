@@ -428,6 +428,64 @@ jobs:
           if (Test-Path $logs) { Copy-Item "$logs\*" out\ -Force -ErrorAction SilentlyContinue }
           Get-ChildItem out | Select-Object Name, Length | Format-Table -AutoSize | Out-String | Tee-Object -FilePath out\run.txt -Append
 
+      - name: The corner at 1400, printed from the window itself
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class P {
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+            [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern IntPtr FindWindow(string cls, string title);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint attach, uint attachTo, bool join);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+            public struct RECT { public int Left, Top, Right, Bottom; }
+          }
+          "@
+          # A window wider than the runner's 1024-wide desktop has its corner off
+          # the glass, and the desktop will not change size. PrintWindow draws
+          # the window's own surface into a bitmap of the window's own size, so
+          # the corner of a 1400-wide window can be read even when the screen
+          # cannot show it. If the surface comes back empty the frame says so.
+          $proc = Get-Process concat -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $proc) {
+            $proc = Start-Process -FilePath "$env:STUDIO_STAGED\concat.exe" -PassThru -RedirectStandardOutput out\print-stdout.txt -RedirectStandardError out\print-stderr.txt
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            while ($sw.Elapsed.TotalSeconds -lt 120) {
+              Start-Sleep -Milliseconds 700
+              $proc.Refresh()
+              if ($proc.HasExited) { throw "the app exited $($proc.ExitCode)" }
+              if ($proc.MainWindowHandle -ne 0) { break }
+            }
+            Start-Sleep -Seconds 8
+          }
+          $h = $proc.MainWindowHandle
+          [P]::ShowWindow($h, 9) | Out-Null
+          Start-Sleep -Milliseconds 500
+          [P]::MoveWindow($h, 0, 0, 1400, 900, $true) | Out-Null
+          [P]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1400, 900, 0x0040) | Out-Null
+          Start-Sleep -Seconds 3
+          $r = New-Object P+RECT
+          [P]::GetWindowRect($h, [ref]$r) | Out-Null
+          "window rect: $($r.Left),$($r.Top) to $($r.Right),$($r.Bottom)" | Tee-Object -FilePath out\run.txt -Append
+          $w = $r.Right - $r.Left; $ht = $r.Bottom - $r.Top
+          $bmp = New-Object System.Drawing.Bitmap $w, $ht
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $hdc = $g.GetHdc()
+          $ok = [P]::PrintWindow($h, $hdc, 2)
+          $g.ReleaseHdc($hdc); $g.Dispose()
+          $bmp.Save("$env:GITHUB_WORKSPACE\out\07-corner-1400.png")
+          $bmp.Dispose()
+          "printwindow: $ok at $($w)x$($ht)" | Tee-Object -FilePath out\run.txt -Append
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
