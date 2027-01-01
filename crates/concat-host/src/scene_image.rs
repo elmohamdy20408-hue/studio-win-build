@@ -428,6 +428,24 @@ pub fn command(python: &Path, script: &Path, request: &Request) -> Result<Comman
         command.arg("--aspect").arg(aspect.name());
     }
     command.env("CHROME", &request.browser);
+    // The renderer encodes with `ffmpeg` and measures with `ffprobe`, named
+    // plainly, and both ship beside the application - not on the system's
+    // PATH, which is what a freshly installed copy has. Without this the
+    // child starts, draws every frame, and dies at the encode with
+    // FileNotFoundError: [WinError 2] - a failure that reads like a missing
+    // encoder rather than a missing PATH entry. The application's own folder
+    // goes first, so the ffmpeg it shipped with is the one it uses.
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(folder) = exe.parent() {
+            let current = std::env::var_os("PATH").unwrap_or_default();
+            let joined = std::env::join_paths(
+                std::iter::once(folder.to_path_buf()).chain(std::env::split_paths(&current)),
+            );
+            if let Ok(path) = joined {
+                command.env("PATH", path);
+            }
+        }
+    }
     Ok(command)
 }
 
