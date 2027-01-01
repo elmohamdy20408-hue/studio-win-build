@@ -322,6 +322,15 @@ jobs:
           if (CutRan) { "the pass ran" | Tee-Object -FilePath out\run.txt -Append } else { "no pass ran" | Tee-Object -FilePath out\run.txt -Append }
           Start-Sleep -Seconds 2
           Shot "04-after-the-cut"
+          # The runner's screen is 1024 wide, and at that width the strip is
+          # full: the project's name has nothing left to be drawn in and ends
+          # as three dots. His window opens at 1400, so this frame is the same
+          # window at that width, laid past the edge of the screen on purpose -
+          # the strip's own left end is what the photograph is of.
+          [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1400, 820, $true) | Out-Null
+          [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1400, 820, 0x0040) | Out-Null
+          Start-Sleep -Seconds 2
+          Shot "05-strip-at-1400"
           $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
           if (-not $proc.HasExited) { $proc.Kill() }
