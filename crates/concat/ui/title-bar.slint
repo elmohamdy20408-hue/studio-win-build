@@ -215,7 +215,9 @@ export component TitleBar inherits Rectangle {
         padding-left: root.macos ? 80px : 8px;
         // No right padding when the strip ends in its own buttons: the close
         // button belongs in the corner, not eight pixels shy of it.
-        padding-right: root.own-buttons ? 0px : 8px;
+        // Room for the buttons anchored below, so nothing the row carries runs
+        // under them.
+        padding-right: root.own-buttons ? 144px : 8px;
         spacing: 2px;
 
         // No mark and no wordmark: the strip opens on the menus. A window
@@ -486,26 +488,35 @@ export component TitleBar inherits Rectangle {
                 }
             }
         }
+    }
 
-        // The window's own buttons, last so they sit flush against the right
-        // edge. Full height of the strip, no vertical centring: a caption
-        // button's target is the whole strip height, corner included.
-        if root.own-buttons: Rectangle { width: 6px; }
-        if root.own-buttons: HorizontalLayout {
-            spacing: 0px;
-            WindowButton {
-                glyph: Glyph.minus;
-                clicked => { root.minimize(); }
-            }
-            WindowButton {
-                glyph: root.maximized ? Glyph.copy : Glyph.maximize;
-                clicked => { root.toggle-maximize(); }
-            }
-            WindowButton {
-                glyph: Glyph.close;
-                danger: true;
-                clicked => { root.close(); }
-            }
+    // The window's own buttons, anchored to the corner rather than carried by
+    // the row above. A row that runs out of width pushes its last item out of
+    // the window, and the last item was Close: at 1024 wide on a laptop the
+    // close button was drawn past the right edge and could not be pressed at
+    // all, while minimise and restore stayed put. Fixed to the edge, the
+    // corner holds all three however little room the rest of the strip has,
+    // and the row's right padding keeps its own contents out from under them.
+    // Full height of the strip, no vertical centring: a caption button's
+    // target is the whole strip height, corner included.
+    if root.own-buttons: HorizontalLayout {
+        x: parent.width - 138px;
+        y: 0;
+        width: 138px;
+        height: parent.height;
+        spacing: 0px;
+        WindowButton {
+            glyph: Glyph.minus;
+            clicked => { root.minimize(); }
+        }
+        WindowButton {
+            glyph: root.maximized ? Glyph.copy : Glyph.maximize;
+            clicked => { root.toggle-maximize(); }
+        }
+        WindowButton {
+            glyph: Glyph.close;
+            danger: true;
+            clicked => { root.close(); }
         }
     }
 }
