@@ -101,7 +101,9 @@ export component SoftwareRoadmap inherits Modal {
     note: I18n.t("roadmap.note");
     glyph: Glyph.settings;
     surface-width: 1000px;
-    surface-height: 720px;
+    // 720 logical is 828 physical at the display's scale, past the 744 a
+    // 768-tall screen leaves a sheet; the list inside scrolls, so it gives.
+    surface-height: 620px;
     FocusScope {
         VerticalLayout {
             padding: 18px;
