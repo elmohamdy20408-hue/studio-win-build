@@ -72,6 +72,8 @@ jobs:
           public class W {
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
           }
           "@
           function Shot([string]$name) {
@@ -93,7 +95,12 @@ jobs:
             if ($proc.MainWindowHandle -ne 0) { break }
           }
           if ($proc.MainWindowHandle -eq 0) { throw "the app opened no window" }
+          # The runner's own console window sits over everything, and the
+          # first attempt at this photographed that console instead of the
+          # panel. Restore, then topmost, then foreground.
+          [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
           [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1200, 820, $true) | Out-Null
+          [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1200, 820, 0x0040) | Out-Null
           [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
           Start-Sleep -Seconds 10
           Shot "01-scenes-panel"
@@ -113,6 +120,8 @@ jobs:
           public class W {
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
           }
           "@
           function Shot([string]$name) {
@@ -134,13 +143,37 @@ jobs:
             if ($proc.MainWindowHandle -ne 0) { break }
           }
           if ($proc.MainWindowHandle -eq 0) { throw "the app opened no window" }
+          # The runner's own console window sits over everything, and the
+          # first attempt at this photographed that console instead of the
+          # panel. Restore, then topmost, then foreground.
+          [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
           [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1200, 820, $true) | Out-Null
+          [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1200, 820, 0x0040) | Out-Null
           [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
           Start-Sleep -Seconds 8
           $clip = Join-Path $env:USERPROFILE "clip.mp4"
           python .github\gui_export_project.py import $clip
           if ($LASTEXITCODE -ne 0) { throw "could not seed the fixture project" }
+          Start-Sleep -Seconds 2
+          # The API creates and saves the project; the window still shows the
+          # start screen. Close it and open the project the way a person would.
+          $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
+          if (-not $proc.HasExited) { $proc.Kill() }
+          $proc = Start-Process -FilePath "$env:STUDIO_STAGED\concat.exe" -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\app-stdout.txt -RedirectStandardError out\app-stderr.txt
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          while ($sw.Elapsed.TotalSeconds -lt 120) {
+            Start-Sleep -Milliseconds 700
+            $proc.Refresh()
+            if ($proc.HasExited) { throw "the app exited $($proc.ExitCode) opening the project" }
+            if ($proc.MainWindowHandle -ne 0) { break }
+          }
+          if ($proc.MainWindowHandle -eq 0) { throw "the app opened no window on the project" }
+          [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
+          [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1200, 820, $true) | Out-Null
+          [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1200, 820, 0x0040) | Out-Null
+          [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 10
           Shot "02-before-the-cut"
           [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
           Start-Sleep -Milliseconds 500
