@@ -23,7 +23,11 @@ import { Glyph } from "../icons.slint";
 component Field inherits Rectangle {
     in-out property <string> value;
     in property <bool> multiline: false;
-    height: multiline ? 96px : 36px;
+    // The one field that gives when the sheet runs short: it is the only
+    // input here that can scroll its own text, so the rows below it - the
+    // folder, the status and the button that makes the scene - always keep
+    // their place on a 768-tall screen.
+    height: multiline ? 80px : 36px;
     background: Theme.well;
     border-width: 1px;
     border-color: Theme.line;
@@ -62,38 +66,44 @@ export component ScenesDialog inherits Modal {
     note: I18n.t("scenes.note");
     glyph: Glyph.settings;
     surface-width: 880px;
-    surface-height: 700px;
+    // Height from the content, not a number picked on a big screen: the
+    // sheet is capped at the window's own height less 24, and a content that
+    // does not fit inside that cap is clipped rather than scrolled - which is
+    // how the button that makes the scene came to sit below the edge of a
+    // 768-tall laptop screen. Everything below is sized to fit 668 logical
+    // pixels with room to spare.
+    surface-height: 0px;
     VerticalLayout {
-        padding: 18px;
-        spacing: 10px;
-        Text { text: I18n.t("scenes.intro"); color: Theme.fg; font-size: 23px; font-weight: 700; height: 32px; }
+        padding: 12px;
+        spacing: 5px;
+        Text { text: I18n.t("scenes.intro"); color: Theme.fg; font-size: 21px; font-weight: 700; height: 26px; }
         Select {
             options: root.scenes;
             current <=> root.chosen;
         }
-        Text { text: root.chosen < root.needs.length ? root.needs[root.chosen] : ""; color: Theme.fg-muted; wrap: word-wrap; height: 40px; }
-        Text { text: I18n.t("scenes.titleField"); color: Theme.fg; height: 18px; }
+        Text { text: root.chosen < root.needs.length ? root.needs[root.chosen] : ""; color: Theme.fg-muted; wrap: word-wrap; height: 32px; }
+        Text { text: I18n.t("scenes.titleField"); color: Theme.fg; height: 16px; }
         Field { value <=> root.heading; }
-        Text { text: I18n.t("scenes.subtitleField"); color: Theme.fg; height: 18px; }
+        Text { text: I18n.t("scenes.subtitleField"); color: Theme.fg; height: 16px; }
         Field { value <=> root.subtitle; }
-        Text { text: I18n.t("scenes.itemsField"); color: Theme.fg; height: 18px; }
+        Text { text: I18n.t("scenes.itemsField"); color: Theme.fg; height: 16px; }
         Field { value <=> root.items; multiline: true; }
-        Text { text: I18n.t("scenes.itemsNote"); color: Theme.fg-muted; wrap: word-wrap; height: 42px; }
+        Text { text: I18n.t("scenes.itemsNote"); color: Theme.fg-muted; wrap: word-wrap; height: 30px; }
         HorizontalLayout {
             spacing: 8px;
             Button { label: I18n.t("scenes.wide"); clicked => { root.portrait = false; } }
             Button { label: I18n.t("scenes.tall"); clicked => { root.portrait = true; } }
             Text { text: root.portrait ? I18n.t("scenes.tallChosen") : I18n.t("scenes.wideChosen"); color: Theme.fg-muted; vertical-alignment: center; }
         }
-        Text { text: I18n.t("scenes.imageField"); color: Theme.fg; height: 18px; }
+        Text { text: I18n.t("scenes.imageField"); color: Theme.fg; height: 16px; }
         HorizontalLayout {
             spacing: 8px;
             Field { value <=> root.image; }
             Button { label: I18n.t("scenes.choose"); clicked => { root.pick-image(); } }
         }
-        Text { text: I18n.t("scenes.outputFolder"); color: Theme.fg; height: 18px; }
+        Text { text: I18n.t("scenes.outputFolder"); color: Theme.fg; height: 16px; }
         Field { value <=> root.destination; }
-        Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 56px; }
+        Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 28px; }
         Button {
             label: root.busy ? I18n.t("scenes.working") : I18n.t("scenes.render");
             enabled: !root.busy && root.destination != "";
