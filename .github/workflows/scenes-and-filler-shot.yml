@@ -80,6 +80,8 @@ jobs:
             [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
             [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
             [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint attach, uint attachTo, bool join);
           }
           "@
           function Shot([string]$name) {
@@ -100,12 +102,26 @@ jobs:
             ForEach-Object { [W]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }
           $tray = [W]::FindWindow("Shell_TrayWnd", $null)
           if ($tray -ne [IntPtr]::Zero) { [W]::ShowWindow($tray, 0) | Out-Null; "taskbar hidden" | Tee-Object -FilePath out\run.txt -Append }
+          # Windows refuses SetForegroundWindow to a process that is not already
+          # in front, which is why a relaunched window came back without the
+          # keyboard. Joining the foreground thread's input queue is the way
+          # round that: while the queues are joined, the call is allowed.
           function Raise([IntPtr]$h, [int]$process) {
             [W]::ShowWindow($h, 9) | Out-Null
             [W]::MoveWindow($h, 0, 0, 1020, 760, $true) | Out-Null
             [W]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1020, 760, 0x0040) | Out-Null
             for ($i = 0; $i -lt 6; $i++) {
-              [W]::SetForegroundWindow($h) | Out-Null
+              $fg = [W]::GetForegroundWindow()
+              $unused = 0
+              $theirs = [W]::GetWindowThreadProcessId($fg, [ref]$unused)
+              $ours = [W]::GetWindowThreadProcessId($h, [ref]$unused)
+              if ($theirs -ne 0 -and $theirs -ne $ours) {
+                [W]::AttachThreadInput($theirs, $ours, $true) | Out-Null
+                [W]::SetForegroundWindow($h) | Out-Null
+                [W]::AttachThreadInput($theirs, $ours, $false) | Out-Null
+              } else {
+                [W]::SetForegroundWindow($h) | Out-Null
+              }
               try { [Microsoft.VisualBasic.Interaction]::AppActivate($process) | Out-Null } catch {}
               Start-Sleep -Milliseconds 400
               if ([W]::GetForegroundWindow() -eq $h) { "foreground: the app" | Tee-Object -FilePath out\run.txt -Append; return }
@@ -165,6 +181,8 @@ jobs:
             [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
             [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
             [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint attach, uint attachTo, bool join);
           }
           "@
           function Shot([string]$name) {
@@ -185,12 +203,26 @@ jobs:
             ForEach-Object { [W]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }
           $tray = [W]::FindWindow("Shell_TrayWnd", $null)
           if ($tray -ne [IntPtr]::Zero) { [W]::ShowWindow($tray, 0) | Out-Null; "taskbar hidden" | Tee-Object -FilePath out\run.txt -Append }
+          # Windows refuses SetForegroundWindow to a process that is not already
+          # in front, which is why a relaunched window came back without the
+          # keyboard. Joining the foreground thread's input queue is the way
+          # round that: while the queues are joined, the call is allowed.
           function Raise([IntPtr]$h, [int]$process) {
             [W]::ShowWindow($h, 9) | Out-Null
             [W]::MoveWindow($h, 0, 0, 1020, 760, $true) | Out-Null
             [W]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1020, 760, 0x0040) | Out-Null
             for ($i = 0; $i -lt 6; $i++) {
-              [W]::SetForegroundWindow($h) | Out-Null
+              $fg = [W]::GetForegroundWindow()
+              $unused = 0
+              $theirs = [W]::GetWindowThreadProcessId($fg, [ref]$unused)
+              $ours = [W]::GetWindowThreadProcessId($h, [ref]$unused)
+              if ($theirs -ne 0 -and $theirs -ne $ours) {
+                [W]::AttachThreadInput($theirs, $ours, $true) | Out-Null
+                [W]::SetForegroundWindow($h) | Out-Null
+                [W]::AttachThreadInput($theirs, $ours, $false) | Out-Null
+              } else {
+                [W]::SetForegroundWindow($h) | Out-Null
+              }
               try { [Microsoft.VisualBasic.Interaction]::AppActivate($process) | Out-Null } catch {}
               Start-Sleep -Milliseconds 400
               if ([W]::GetForegroundWindow() -eq $h) { "foreground: the app" | Tee-Object -FilePath out\run.txt -Append; return }
