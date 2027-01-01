@@ -136,14 +136,20 @@ function inkShifts(words,weight,size){
   return {x:advanceCentreX-inkCentreX, y:emCentreY-inkCentreY};
 }
 
-function fitLine(g,str,weight,fillPx,maxHpx){
+function fitLine(g,str,weight,fillPx,maxHpx,capOnly,baseSize){
   weight=weight||(C.font_weight||900);
   const words=lineWords(str);
   if(!words.length) return null;
-  const key=words.join('\u0001')+'|'+weight+'|'+Math.round(fillPx)+'|'+Math.round(maxHpx);
+  const key=words.join('\u0001')+'|'+weight+'|'+Math.round(fillPx)+'|'+Math.round(maxHpx)
+           +'|'+(capOnly?1:0)+'|'+Math.round(baseSize||0);
   if(FIT_CACHE[key]) return FIT_CACHE[key];
   const at100=measureLine(g,words,weight,100);
-  let size=100*(fillPx/Math.max(1,at100.total));
+  /* A caption keeps the size its scene gave it and only shrinks if it would
+     run past the target: fitting a caption up to the width turns it into a
+     headline and it starts fighting the drawing it explains. */
+  let size=capOnly?(baseSize||100):100*(fillPx/Math.max(1,at100.total));
+  if(capOnly&&baseSize){const at=measureLine(g,words,weight,size);
+    if(at.total>fillPx) size=size*(fillPx/Math.max(1,at.total));}
   g.font=`${weight} ${size}px ${AR}`;
   let ascent=0,descent=0;
   words.forEach(word=>{const m=g.measureText(word);
@@ -157,17 +163,31 @@ function fitLine(g,str,weight,fillPx,maxHpx){
   return layout;
 }
 
-function fitTxt(g,str,cx,cy,w,h,color,shape){
-  const spec=FIT[shape||'title'];
+/* The role comes from the registry, so a scene declares what its text is for
+   and nothing here has to infer it:
+     subject  the text is the thing - fitted to the target, ink centred both ways
+     caption  the text labels a drawing - capped at the target, never enlarged,
+              centred horizontally, and left where the scene put it vertically
+     none     the scene draws no text of its own */
+function fitTxt(g,str,cx,cy,w,h,color,shape,size){
+  const role=C.text_role||'subject';
+  const spec=FIT[shape||(role==='caption'?'caption':'title')];
+  if(role==='caption'){
+    const layout=fitLine(g,str,undefined,w*spec.fill,h*spec.maxH,true,size||Math.min(w,h)*0.05);
+    if(!layout) return null;
+    drawLine(g,layout,cx,cy,color||'#fff',true);
+    return layout;
+  }
   const layout=fitLine(g,str,undefined,w*spec.fill,h*spec.maxH);
   if(!layout) return null;
   drawLine(g,layout,cx,cy,color||'#fff');
   return layout;
 }
 
-function drawLine(g,layout,cx,cy,color){
+function drawLine(g,layout,cx,cy,color,keepHeight){
   const m=measureLine(g,layout.words,layout.weight,layout.size);
-  cx=cx+layout.shiftX;cy=cy+layout.shiftY;
+  cx=cx+layout.shiftX;
+  if(!keepHeight) cy=cy+layout.shiftY;
   let x=cx+m.total/2;                       /* right-hand end: Arabic reads right to left */
   layout.words.forEach((word,index)=>{
     x-=m.widths[index]/2;
@@ -210,7 +230,7 @@ function iso(g,t,w,h,s){
     g.fillStyle='#2E3A59';g.beginPath();g.moveTo(cx,cy-hgt);g.lineTo(cx+wd,cy-hgt+hh);g.lineTo(cx,cy-hgt+2*hh);g.lineTo(cx-wd,cy-hgt+hh);g.closePath();g.fill();
     g.fillStyle='#1B2338';g.beginPath();g.moveTo(cx-wd,cy-hgt+hh);g.lineTo(cx,cy-hgt+2*hh);g.lineTo(cx,cy+2*hh);g.lineTo(cx-wd,cy+hh);g.closePath();g.fill();
     g.fillStyle='#3E4F7A';g.beginPath();g.moveTo(cx+wd,cy-hgt+hh);g.lineTo(cx,cy-hgt+2*hh);g.lineTo(cx,cy+2*hh);g.lineTo(cx+wd,cy+hh);g.closePath();g.fill();});
-  txt(g,DATA.title||'المدينة الأيزومترية',w/2,h*0.90,Math.min(w,h)*0.045,'#1B2338',700);
+  fitTxt(g,DATA.title||'المدينة الأيزومترية',w/2,h*0.90,w,h,'#1B2338','caption',Math.min(w,h)*0.045);
 }
 function lineStory(g,t,w,h,s){
   bg(g,w,h,'#101820');
@@ -258,7 +278,7 @@ function paper(g,t,w,h,s){
   g.moveTo(wx-fs*0.1,wy-fs*2.0);g.lineTo(wx+fs*0.7,wy-fs*1.1);
   g.moveTo(wx-fs*0.1,wy);g.lineTo(wx-fs*0.8,wy+fs*1.5);
   g.moveTo(wx+fs*0.1,wy);g.lineTo(wx+fs*0.8,wy+fs*1.5);g.stroke();g.restore();
-  txt(g,DATA.title||'مسرح الورق',w*0.94,h*0.09,Math.min(w,h)*0.055,'#3A2B1E',800,'right');
+  fitTxt(g,DATA.title||'مسرح الورق',w*0.94,h*0.09,w,h,'#3A2B1E','caption',Math.min(w,h)*0.055);
 }
 function chat(g,t,w,h,s){
   bg(g,w,h,'#ECE5DD');
@@ -292,7 +312,7 @@ function metro(g,t,w,h,s){
   const px=seg[i0][0]+(seg[i0+1][0]-seg[i0][0])*q,py=seg[i0][1]+(seg[i0+1][1]-seg[i0][1])*q;
   g.fillStyle='#111';g.beginPath();g.arc(px,py,lw*1.1,0,7);g.fill();
   g.fillStyle='#FFD400';g.beginPath();g.arc(px,py,lw*0.45,0,7);g.fill();
-  txt(g,DATA.title||'خريطة المترو',w*0.94,h*0.07,Math.min(w,h)*0.05,'#1B2338',800,'right');
+  fitTxt(g,DATA.title||'خريطة المترو',w*0.94,h*0.07,w,h,'#1B2338','caption',Math.min(w,h)*0.05);
 }
 function route(g,t,w,h,s){
   bg(g,w,h,'#EAF2EA');
@@ -508,7 +528,7 @@ function logoReveal(g,t,w,h,s){
     for(let i=0;i<6;i++){const a=-Math.PI/2+i*(Math.PI*2/6);const px=cx+Math.cos(a)*R*0.92,py=cy+Math.sin(a)*R*0.92;i?g.lineTo(px,py):g.moveTo(px,py);}
     g.closePath();g.fill();g.globalAlpha=1;}
   g.globalAlpha=q;
-  txt(g,DATA.name||'المحمدي استوديو',cx,cy+R*1.9,Math.min(w,h)*0.058,'#fff',800);
+  fitTxt(g,DATA.name||'المحمدي استوديو',cx,cy+R*1.9,w,h,'#fff','title');
   txt(g,DATA.tagline||'',cx,cy+R*2.5,Math.min(w,h)*0.03,'#7E8FA3',600);
   g.globalAlpha=1;
 }
@@ -543,7 +563,7 @@ function inkCalligraphy(g,t,w,h,s){
   const left=cx-fs*word.length*0.36, right=left+fs*word.length*0.72*p;
   g.rect(left-fs*0.2,cy-fs,Math.max(1,right-left+fs*0.2),fs*2);
   g.clip();
-  txt(g,word,cx,cy,fs,'#141414',700);
+  fitTxt(g,word,cx,cy,w,h,'#141414','hero');
   g.restore();
   if(p>0.15){
     g.strokeStyle='rgba(20,20,20,0.5)';g.lineWidth=Math.max(1,2*s);
@@ -654,8 +674,8 @@ function neonSign(g,t,w,h,s){
   const flicker=0.75+0.25*Math.sin(t*17)+ (Math.random()<0.04?-0.3:0);
   g.save();g.shadowColor='#FF3D8B';g.shadowBlur=fs*0.5;
   g.globalAlpha=clamp(flicker);
-  txt(g,word,w/2,h*0.46,fs,'#FFD7E8',900);
-  g.shadowBlur=fs*0.18;txt(g,word,w/2,h*0.46,fs,'#FFF3F8',900);
+  fitTxt(g,word,w/2,h*0.46,w,h,'#FFD7E8','hero');
+  g.shadowBlur=fs*0.18;fitTxt(g,word,w/2,h*0.46,w,h,'#FFF3F8','hero');
   g.restore();
   g.save();g.shadowColor='#3DC8FF';g.shadowBlur=fs*0.35;g.globalAlpha=0.9;
   txt(g,DATA.sub||'استوديو',w/2,h*0.66,fs*0.34,'#CFF3FF',700,'center');g.restore();
@@ -691,7 +711,7 @@ function glitchTitle(g,t,w,h,s){
     const off=burst?(i-1)*fs*0.012*Math.sin(t*40+i):0;
     g.globalAlpha=burst?0.85:1;
     g.fillStyle=['#FF2D55','#00E5FF','#FFFFFF'][i];
-    txt(g,word,w/2+off,h*0.48,fs*0.17,['#FF2D55','#00E5FF','#FFFFFF'][i],900);
+    fitTxt(g,word,w/2+off,h*0.48,w,h,['#FF2D55','#00E5FF','#FFFFFF'][i],'hero');
   }
   g.restore();
   if(burst){for(let i=0;i<7;i++){const y=(Math.sin(i*13+t*20)*0.5+0.5)*h;
@@ -715,7 +735,7 @@ function risoPrint(g,t,w,h,s){
   g.fillStyle='rgba(20,20,20,0.55)';
   for(let y=0;y<h;y+=Math.max(4,h*0.008))for(let x=(y%8?0:2);x<w;x+=Math.max(4,w*0.006)){
     g.fillRect(x,y,1.4,1.4);}
-  g.globalAlpha=p;txt(g,DATA.title||'بوستر',w/2,h*0.86,fs*0.075,'#141414',900);g.globalAlpha=1;
+  g.globalAlpha=p;fitTxt(g,DATA.title||'بوستر',w/2,h*0.86,w,h,'#141414','hero');g.globalAlpha=1;
 }
 
 function codeTyping(g,t,w,h,s){
@@ -938,7 +958,7 @@ function embroideryStitch(g,t,w,h,s){
   g.strokeStyle='#6B7280';g.lineWidth=Math.max(2,3*s);
   g.beginPath();g.moveTo(a,b);g.lineTo(a+fs*0.10,b-fs*0.10);g.stroke();
   g.fillStyle='#6B7280';g.beginPath();g.arc(a+fs*0.10,b-fs*0.10,fs*0.008,0,7);g.fill();
-  txt(g,DATA.word||'المحمدي',cx,h*0.84,fs*0.055,'#B23A48',800);
+  fitTxt(g,DATA.word||'المحمدي',cx,h*0.84,w,h,'#B23A48','title');
 }
 
 /* ---------- product spin: the first scene that needs an image ---------- */
