@@ -1,0 +1,412 @@
+{
+  "schema": 1,
+  "data_shape": {
+    "title": "string (optional)",
+    "subtitle": "string (optional)",
+    "items": "[{label, value, value2, time, correct, colour}] (optional)"
+  },
+  "defaults": {
+    "aspect": "16x9",
+    "duration_s": 3.0,
+    "fps": 12,
+    "container": "mp4 (h264); .mov output gives ProRes 4444 with alpha"
+  },
+  "scene_count": 36,
+  "scenes": [
+    {
+      "id": "kinetic",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene kinetic --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [
+        "items[].label as the words"
+      ],
+      "on_missing_key": "falls back to four built-in Arabic words"
+    },
+    {
+      "id": "liquid",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene liquid --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "title defaults to «أشكال سائلة»"
+    },
+    {
+      "id": "iso",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene iso --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "title defaults to «المدينة الأيزومترية»"
+    },
+    {
+      "id": "lineStory",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene lineStory --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle",
+        "items[].label",
+        "items[].value"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no items it draws nothing and says so in the log"
+    },
+    {
+      "id": "donut",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene donut --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle",
+        "items[].label",
+        "items[].value",
+        "items[].colour"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no items it draws nothing; colours cycle a six-colour palette"
+    },
+    {
+      "id": "paper",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene paper --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "title defaults to «مسرح الورق»"
+    },
+    {
+      "id": "chat",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene chat --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "items[].label"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no items it uses four built-in Arabic lines"
+    },
+    {
+      "id": "metro",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene metro --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "title defaults to «خريطة المترو»"
+    },
+    {
+      "id": "route",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene route --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "subtitle",
+        "items[0].value"
+      ],
+      "data_extra": [],
+      "on_missing_key": "distance defaults to 2,340 كم"
+    },
+    {
+      "id": "flap",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene flap --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "word defaults to «القاهرة»; word-level flaps only, letter flaps break Arabic"
+    },
+    {
+      "id": "history",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene history --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "items[].label",
+        "items[].time"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no items it draws nothing"
+    },
+    {
+      "id": "countdown",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene countdown --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "items[].label"
+      ],
+      "data_extra": [],
+      "on_missing_key": "numbers are generated from position; with no items it draws nothing"
+    },
+    {
+      "id": "quiz",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene quiz --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "items[].label",
+        "items[].correct"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no items it draws nothing; no correct flag means nothing is marked"
+    },
+    {
+      "id": "receipt",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene receipt --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "items[].label",
+        "items[].value"
+      ],
+      "data_extra": [],
+      "on_missing_key": "total is summed from the values"
+    },
+    {
+      "id": "celebration",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene celebration --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle"
+      ],
+      "data_extra": [],
+      "on_missing_key": "word defaults to «مبروك»"
+    },
+    {
+      "id": "matchStats",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene matchStats --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "items[0].label",
+        "items[0].value",
+        "items[1].label",
+        "items[1].value",
+        "items[2+].label",
+        "items[2+].value",
+        "items[2+].value2"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no items it shows two built-in teams and three stat rows"
+    },
+    {
+      "id": "islamicGeometry",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene islamicGeometry --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle"
+      ],
+      "data_extra": [],
+      "on_missing_key": "title defaults to «كل عام وأنتم بخير»"
+    },
+    {
+      "id": "logoReveal",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene logoReveal --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle"
+      ],
+      "data_extra": [],
+      "on_missing_key": "name defaults to «المحمدي استوديو»"
+    },
+    {
+      "id": "inkCalligraphy",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene inkCalligraphy --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle"
+      ],
+      "data_extra": [],
+      "on_missing_key": "word defaults to «المحمدي»"
+    },
+    {
+      "id": "cameraHud",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene cameraHud --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "label defaults to «خلف الكواليس»"
+    },
+    {
+      "id": "chalkboard",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene chalkboard --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "items[].label"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no items it shows three built-in steps"
+    },
+    {
+      "id": "particleWord",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene particleWord --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "word defaults to «المحمدي»"
+    },
+    {
+      "id": "blueprintDraw",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene blueprintDraw --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "items[0].value",
+        "items[1].value"
+      ],
+      "data_extra": [],
+      "on_missing_key": "labels default to عرض and ارتفاع"
+    },
+    {
+      "id": "neonSign",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene neonSign --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle"
+      ],
+      "data_extra": [],
+      "on_missing_key": "word defaults to «المحمدي», subtitle to «استوديو»"
+    },
+    {
+      "id": "spinningPaper",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene spinningPaper --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "items[0].label"
+      ],
+      "data_extra": [],
+      "on_missing_key": "masthead defaults to «الخبر», headline to «عنوان الخبر»"
+    },
+    {
+      "id": "glitchTitle",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene glitchTitle --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle"
+      ],
+      "data_extra": [],
+      "on_missing_key": "word defaults to «المحمدي»"
+    },
+    {
+      "id": "risoPrint",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene risoPrint --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "title defaults to «بوستر»"
+    },
+    {
+      "id": "codeTyping",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene codeTyping --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "subtitle",
+        "items[].label"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no items it shows four built-in lines"
+    },
+    {
+      "id": "dayToNight",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene dayToNight --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [],
+      "data_extra": [],
+      "on_missing_key": "nothing to pass; it runs on time alone"
+    },
+    {
+      "id": "mazeSolver",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene mazeSolver --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [],
+      "data_extra": [],
+      "on_missing_key": "nothing to pass; the maze and its solution are generated"
+    },
+    {
+      "id": "audiogram",
+      "needs": "data",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene audiogram --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle",
+        "items[].value"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no wave it draws a synthetic waveform"
+    },
+    {
+      "id": "embroideryStitch",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene embroideryStitch --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "word defaults to «المحمدي»"
+    },
+    {
+      "id": "productSpin",
+      "needs": "image",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene --image <abs image> productSpin --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle",
+        "items[].label"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no items no callouts are drawn; title defaults to «المنتج»"
+    },
+    {
+      "id": "uiCursor",
+      "needs": "image",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene --image <abs image> uiCursor --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "label defaults to «ديمو الواجهة»"
+    },
+    {
+      "id": "overheadRecipe",
+      "needs": "image",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene --image <abs image> overheadRecipe --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title",
+        "subtitle",
+        "items[].label"
+      ],
+      "data_extra": [],
+      "on_missing_key": "with no items no ingredients drop; title defaults to «الوصفة»"
+    },
+    {
+      "id": "retroTv",
+      "needs": "none",
+      "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene retroTv --output <abs output> --data <abs json> --aspect 16x9|9x16",
+      "data_keys": [
+        "title"
+      ],
+      "data_extra": [],
+      "on_missing_key": "channel defaults to «قناة ١»"
+    }
+  ]
+}
