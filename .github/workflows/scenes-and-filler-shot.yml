@@ -199,11 +199,15 @@ jobs:
           # sit inside the window, and the six rows above that edge must carry
           # no ink, because ink there is content cut off by the clip.
           Add-Type -AssemblyName System.Drawing
+          # The display's own scale, taken as the largest any of this run's
+          # logs reported: a run may set a smaller interface scale for one
+          # frame, and the panels have to fit the biggest the display gives.
           $scale = 1.0
-          $log = Get-ChildItem out\concat-*.log | Select-Object -First 1
-          if ($log) {
-            $line = Select-String -Path $log.FullName -Pattern "is ([0-9.]+)$" | Select-Object -First 1
-            if ($line -and $line.Matches[0].Groups[1].Value) { $scale = [double]$line.Matches[0].Groups[1].Value }
+          foreach ($log in (Get-ChildItem out\concat-*.log -ErrorAction SilentlyContinue)) {
+            foreach ($line in (Select-String -Path $log.FullName -Pattern "interface scale:.* is ([0-9.]+)")) {
+              $found = [double]$line.Matches[0].Groups[1].Value
+              if ($found -gt $scale) { $scale = $found }
+            }
           }
           "scale: $scale" | Tee-Object -FilePath out\run.txt -Append
           $room = 768
