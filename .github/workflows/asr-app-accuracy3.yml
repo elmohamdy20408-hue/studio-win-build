@@ -255,10 +255,25 @@ jobs:
           # every row, including a cues- row that skips the measurement.
           cargo test --profile quick -p concat-speech --no-run 2>&1 | Tee-Object -FilePath build.log
           if ($LASTEXITCODE -ne 0) { throw "the build failed" }
-          $deps = Join-Path $env:GITHUB_WORKSPACE "target\quick\deps\lib"
+          # The profile directory, and not a sweep of the whole target tree.
+          # whisper-rs-sys' build script copies THIS build's whisper, ggml,
+          # ggml-base and CPU modules into target\quick\ as it links them, so
+          # what is at the top of it belongs to the binaries cargo just built.
+          # A recursive sweep finds every module three times - the CMake
+          # install under build\whisper-rs-sys-<hash>\out\bin, another hash's
+          # copy from an earlier build, and the profile - and the last one
+          # copied wins. When the winner is a stale module it does not load
+          # against this build's ggml-base.dll, ggml registers no CPU device,
+          # and the VAD asserts inside C.
+          $profile = Join-Path $env:GITHUB_WORKSPACE "target\quick"
+          $deps = Join-Path $profile "deps\lib"
           New-Item -ItemType Directory -Force $deps | Out-Null
-          $dlls = @(Get-ChildItem -Path (Join-Path $env:GITHUB_WORKSPACE "target\quick") -Recurse -Filter "ggml-cpu-*.dll" -ErrorAction SilentlyContinue)
+          $dlls = @(Get-ChildItem -Path $profile -Filter "ggml-cpu-*.dll" -ErrorAction SilentlyContinue)
+          if ($dlls.Count -eq 0) {
+            $dlls = @(Get-ChildItem -Path $profile -Recurse -Filter "ggml-cpu-*.dll" -ErrorAction SilentlyContinue)
+          }
           if ($dlls.Count -eq 0) { throw "no ggml-cpu module was built, so this run is not the module shape" }
+          $dlls | Select-Object FullName, LastWriteTime | Format-Table -AutoSize | Out-String
           foreach ($d in $dlls) { Copy-Item $d.FullName -Destination $deps -Force }
           "staged $($dlls.Count) ggml-cpu module(s) into $deps"
           Get-ChildItem $deps -Filter "ggml*.dll" | Select-Object Name, Length | Format-Table -AutoSize | Out-String
@@ -273,8 +288,16 @@ jobs:
           # binary builds its own loader and looks beside itself, not in
           # deps\lib, and with no CPU backend found the VAD asserts
           # GGML_ASSERT(device) and the process dies with 0xc0000409.
-          $bin = Join-Path $env:GITHUB_WORKSPACE "target\quick\deps"
+          # Everything this build made, in one directory beside the test
+          # binary: whisper, ggml, ggml-base and the module. ggml-base is the
+          # one that matters as much as the module - a module that resolves a
+          # different copy of ggml-base registers its CPU device in that copy's
+          # registry, and the exe's own ggml_backend_dev_by_type(CPU) still
+          # answers null. One directory, one copy of each.
+          $bin = Join-Path $profile "deps"
           Get-ChildItem $deps -Filter "ggml*.dll" | Copy-Item -Destination $bin -Force
+          Get-ChildItem $profile -Filter "ggml*.dll" | Copy-Item -Destination $bin -Force
+          Get-ChildItem $profile -Filter "whisper*.dll" | Copy-Item -Destination $bin -Force
           "staged $(Get-ChildItem $bin -Filter 'ggml*.dll' | Measure-Object | Select-Object -ExpandProperty Count) module file(s) beside the test binaries"
 
       - name: The app's own recipe, on the CPU
