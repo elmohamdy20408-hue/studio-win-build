@@ -361,6 +361,7 @@ pub fn data_file(
     let text = serde_json::to_string_pretty(&shape)
         .map_err(|error| format!("could not write the words for the frame: {error}"))?;
     std::fs::write(&path, text)
+        .map_err(|error| format!("could not write the words for the frame: {error}"))?;
     // What the scene is handed, in the log: a render that falls back to its
     // own words is indistinguishable from one that never got any, unless the
     // document that was written is on the record.
@@ -368,7 +369,6 @@ pub fn data_file(
         Ok(text) => log::info!("scene data written to {}: {}", path.display(), text.trim()),
         Err(error) => log::warn!("scene data at {} could not be read back: {error}", path.display()),
     }
-        .map_err(|error| format!("could not write the words for the frame: {error}"))?;
     Ok(path)
 }
 
