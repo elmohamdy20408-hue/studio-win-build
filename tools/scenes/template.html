@@ -94,6 +94,11 @@ function measureLine(g,words,weight,size){
   return {space:space,widths:widths,total:widths.reduce((a,b)=>a+b,0)+space*Math.max(0,words.length-1)};
 }
 
+/* The two shapes of headline the set uses: a hero line that fills the frame,
+   and a title line that sits over the scene's own drawing. Both are targets for
+   the ink, not font sizes. */
+const FIT={'hero':{fill:0.80,maxH:0.42},'title':{fill:0.78,maxH:0.30},'caption':{fill:0.60,maxH:0.12}};
+
 const FIT_CACHE={};
 
 /* Where the ink actually is, by rasterising the line once and reading the
@@ -132,6 +137,7 @@ function inkShifts(words,weight,size){
 }
 
 function fitLine(g,str,weight,fillPx,maxHpx){
+  weight=weight||(C.font_weight||900);
   const words=lineWords(str);
   if(!words.length) return null;
   const key=words.join('\u0001')+'|'+weight+'|'+Math.round(fillPx)+'|'+Math.round(maxHpx);
@@ -148,6 +154,14 @@ function fitLine(g,str,weight,fillPx,maxHpx){
   const shifts=inkShifts(words,weight,size);
   const layout={words:words,weight:weight,size:size,shiftX:shifts.x,shiftY:shifts.y};
   FIT_CACHE[key]=layout;
+  return layout;
+}
+
+function fitTxt(g,str,cx,cy,w,h,color,shape){
+  const spec=FIT[shape||'title'];
+  const layout=fitLine(g,str,undefined,w*spec.fill,h*spec.maxH);
+  if(!layout) return null;
+  drawLine(g,layout,cx,cy,color||'#fff');
   return layout;
 }
 
@@ -185,7 +199,7 @@ function liquid(g,t,w,h,s){
     r=Math.min(w,h)*(0.19+0.07*Math.sin(t*1.6+i));
     const gr=g.createRadialGradient(px,py,0,px,py,r*1.6);gr.addColorStop(0,b[2]);gr.addColorStop(0.55,b[2]+'cc');gr.addColorStop(1,b[2]+'00');
     g.fillStyle=gr;g.beginPath();g.arc(px,py,r*1.6,0,7);g.fill();});
-  txt(g,DATA.title||'أشكال سائلة',w/2,h/2,0.11*Math.min(w,h),'#fff',900);
+  fitTxt(g,DATA.title||'أشكال سائلة',w/2,h/2,w,h,'#fff','title');
 }
 function iso(g,t,w,h,s){
   bg(g,w,h,'#F4F1EA');
@@ -421,7 +435,7 @@ function celebration(g,t,w,h,s){
     g.fillRect(-5*s,-3*s,10*s,6*s);g.restore();}
   const p=ease(clamp(t/(C.duration*0.35)));
   g.save();g.translate(w/2,h*0.5);g.scale(0.8+0.2*p,0.8+0.2*p);g.globalAlpha=p;
-  txt(g,DATA.word||'مبروك',0,0,Math.min(w,h)*0.16,'#fff',900);g.restore();
+  fitTxt(g,DATA.word||'مبروك',0,0,w,h,'#fff','hero');g.restore();
   txt(g,DATA.sub||'',w/2,h*0.66,Math.min(w,h)*0.045,'#FFE14A',700);
 }
 
@@ -474,7 +488,7 @@ function islamicGeometry(g,t,w,h,s){
     g.stroke();g.globalAlpha=1;
   }
   g.globalAlpha=clamp((t-C.duration*0.45)/0.6);
-  txt(g,DATA.title||'كل عام وأنتم بخير',w/2,cy,Math.min(w,h)*0.062,'#F4E7C6',800);
+  fitTxt(g,DATA.title||'كل عام وأنتم بخير',w/2,cy,w,h,'#F4E7C6','title');
   txt(g,DATA.sub||'',w/2,h*0.86,Math.min(w,h)*0.036,'#D8B25A',700);
   g.globalAlpha=1;
 }
