@@ -168,9 +168,12 @@ jobs:
           # Whether the missing ع is one cluster or the shaping itself: the
           # awkward cases typed into the panel's own field, in the app's own
           # font, so the frame answers it rather than a guess.
-          Click 500 270
+          # One cluster per line in the tall box, so nothing crowds anything:
+          # the question is whether a letter is missing, and a crowded line is
+          # how that question got asked wrongly in the first place.
+          Click 500 480
           Start-Sleep -Milliseconds 500
-          [System.Windows.Forms.SendKeys]::SendWait("رجّع مع عع أع عا عي بيرجّعهم")
+          [System.Windows.Forms.SendKeys]::SendWait("رجّع{ENTER}مع{ENTER}عع{ENTER}أع{ENTER}عا{ENTER}عي{ENTER}بيرجّعهم")
           Start-Sleep -Seconds 2
           Shot "03-glyph-test"
           $proc.CloseMainWindow() | Out-Null
