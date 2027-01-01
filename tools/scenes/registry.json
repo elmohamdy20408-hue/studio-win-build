@@ -16,6 +16,7 @@
     {
       "id": "kinetic",
       "name_ar": "التايبوجرافي الحركي",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "اكتب الكلمات اللي عايزها، كل عنصر يظهر لوحده",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene kinetic --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -30,6 +31,7 @@
     {
       "id": "liquid",
       "name_ar": "أشكال سائلة",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene liquid --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -42,6 +44,7 @@
     {
       "id": "iso",
       "name_ar": "مدينة مكعبات",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene iso --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -54,6 +57,7 @@
     {
       "id": "lineStory",
       "name_ar": "قصة الأرقام",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج أرقام: اسم ورقم لكل نقطة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene lineStory --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -69,6 +73,7 @@
     {
       "id": "donut",
       "name_ar": "توزيع النسب",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج أرقام: اسم ونسبة لكل قطاع",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene donut --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -85,6 +90,7 @@
     {
       "id": "paper",
       "name_ar": "مسرح الورق",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene paper --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -97,6 +103,7 @@
     {
       "id": "chat",
       "name_ar": "قصة شات",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج الرسايل: نص كل رسالة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene chat --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -109,6 +116,7 @@
     {
       "id": "metro",
       "name_ar": "خريطة مترو",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene metro --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -121,6 +129,7 @@
     {
       "id": "route",
       "name_ar": "خريطة رحلة",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب المسافة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene route --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -134,6 +143,7 @@
     {
       "id": "flap",
       "name_ar": "لوحة المطار",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene flap --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -146,6 +156,7 @@
     {
       "id": "history",
       "name_ar": "الخط الزمني",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج الأحداث: اسم وسنة لكل حدث",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene history --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -160,6 +171,7 @@
     {
       "id": "countdown",
       "name_ar": "قائمة النصايح",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج النصايح: سطر لكل نصيحة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene countdown --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -172,6 +184,7 @@
     {
       "id": "quiz",
       "name_ar": "سؤال وجواب",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج السؤال والأربع إجابات، وعلّم على الصح",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene quiz --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -186,6 +199,7 @@
     {
       "id": "receipt",
       "name_ar": "فاتورة",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج البنود: اسم ومبلغ",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene receipt --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -200,6 +214,7 @@
     {
       "id": "celebration",
       "name_ar": "تهنئة",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب التهنئة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene celebration --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -213,6 +228,7 @@
     {
       "id": "matchStats",
       "name_ar": "لوحة المباراة",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج الفريقين والنتيجة والإحصائيات",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene matchStats --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -231,6 +247,7 @@
     {
       "id": "islamicGeometry",
       "name_ar": "الزخرفة الإسلامية",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب التهنئة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene islamicGeometry --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -244,6 +261,7 @@
     {
       "id": "logoReveal",
       "name_ar": "كشف الشعار",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الاسم والوصف",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene logoReveal --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -257,6 +275,7 @@
     {
       "id": "inkCalligraphy",
       "name_ar": "حبر الخط العربي",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene inkCalligraphy --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -270,6 +289,7 @@
     {
       "id": "cameraHud",
       "name_ar": "شاشة الكاميرا",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene cameraHud --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -282,6 +302,7 @@
     {
       "id": "chalkboard",
       "name_ar": "سبورة الطباشير",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج العنوان والخطوات",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene chalkboard --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -295,6 +316,7 @@
     {
       "id": "particleWord",
       "name_ar": "كلمة من جزيئات",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene particleWord --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -307,6 +329,7 @@
     {
       "id": "blueprintDraw",
       "name_ar": "المخطط الهندسي",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج المقاسين: العرض والارتفاع",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene blueprintDraw --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -321,6 +344,7 @@
     {
       "id": "neonSign",
       "name_ar": "لافتة نيون",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene neonSign --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -334,6 +358,7 @@
     {
       "id": "spinningPaper",
       "name_ar": "الجريدة الدوّارة",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب اسم الجريدة والعنوان",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene spinningPaper --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -347,6 +372,7 @@
     {
       "id": "glitchTitle",
       "name_ar": "عنوان جليتش",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene glitchTitle --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -360,6 +386,7 @@
     {
       "id": "risoPrint",
       "name_ar": "طباعة ريزو",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب العنوان",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene risoPrint --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -372,6 +399,7 @@
     {
       "id": "codeTyping",
       "name_ar": "كود بيتكتب",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج سطور الكود",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene codeTyping --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -385,6 +413,7 @@
     {
       "id": "dayToNight",
       "name_ar": "من الفجر لليل",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene dayToNight --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -395,6 +424,7 @@
     {
       "id": "mazeSolver",
       "name_ar": "متاهة",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene mazeSolver --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -405,6 +435,7 @@
     {
       "id": "audiogram",
       "name_ar": "موجة بودكاست",
+      "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج العنوان والمتحدث، والموجة لو معاك",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene audiogram --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -419,6 +450,7 @@
     {
       "id": "embroideryStitch",
       "name_ar": "تطريز",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene embroideryStitch --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -431,6 +463,7 @@
     {
       "id": "productSpin",
       "name_ar": "بطاقة منتج",
+      "overlay": true,
       "needs": "image",
       "needs_ar": "محتاج صورة المنتج، يفضّل بخلفية شفافة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene --image <abs image> productSpin --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -445,6 +478,7 @@
     {
       "id": "uiCursor",
       "name_ar": "ديمو الواجهة",
+      "overlay": true,
       "needs": "image",
       "needs_ar": "محتاج صورة من شاشة البرنامج",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene --image <abs image> uiCursor --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -457,6 +491,7 @@
     {
       "id": "overheadRecipe",
       "name_ar": "وصفة من فوق",
+      "overlay": true,
       "needs": "image",
       "needs_ar": "محتاج صورة الطبق من فوق",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene --image <abs image> overheadRecipe --output <abs output> --data <abs json> --aspect 16x9|9x16",
@@ -471,6 +506,7 @@
     {
       "id": "retroTv",
       "name_ar": "تلفزيون قديم",
+      "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب اسم القناة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene retroTv --output <abs output> --data <abs json> --aspect 16x9|9x16",
