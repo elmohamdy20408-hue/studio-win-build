@@ -2315,6 +2315,17 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     },
                     move |_, app, _, result| {
                         app.set_motion_busy(false);
+                        // Whatever the render answered, it goes in the log as
+                        // well as on the panel: a run that ends in silence is
+                        // the one thing this path has already cost us twice.
+                        match &result {
+                            Ok(said) if said.is_empty() => log::info!(
+                                "scene render: finished, wrote {}",
+                                output.display()
+                            ),
+                            Ok(said) => log::warn!("scene render: answered: {said}"),
+                            Err(said) => log::warn!("scene render: failed: {said}"),
+                        }
                         let status = match result {
                             Ok(said) if said.is_empty() => {
                                 i18n::t("scenes.done").replace("{path}", &output.display().to_string())
