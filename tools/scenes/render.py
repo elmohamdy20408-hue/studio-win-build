@@ -58,6 +58,7 @@ def check_image(path):
 def main():
     ap = argparse.ArgumentParser(prog="render.py")
     ap.add_argument("--image", help="absolute path to the picture the user picked (scenes that need one)")
+    ap.add_argument("--ffmpeg", help="absolute path of the ffmpeg to encode with; the application passes its own, and without it the search is beside this script and then PATH")
     ap.add_argument("--output", required=True, help="absolute path of the clip to write")
     ap.add_argument("--scene", default=DEFAULT_SCENE, help="scene id from registry.json")
     ap.add_argument("--data", help="optional JSON: {title, subtitle, items[]} for any scene that takes text")
@@ -101,7 +102,7 @@ def main():
     work = tempfile.mkdtemp(prefix="scene-render-")
     try:
         result = scene_tool.render(a.scene, os.path.join(work, "clip"), scene_api.to_scene_data(a.scene, doc),
-                                   "none" if alpha else BACKGROUND, DURATION, FPS, a.aspect, image=src)
+                                   "none" if alpha else BACKGROUND, DURATION, FPS, a.aspect, image=src, ffmpeg=a.ffmpeg)
         produced = result["outputs"][0]
         shutil.move(produced["path"], out)
     finally:
