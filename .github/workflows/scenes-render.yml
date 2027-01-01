@@ -104,7 +104,7 @@ jobs:
             Start-Sleep -Seconds 3
             $proc.Refresh()
             # Only a file written after the invoke is an answer to the invoke.
-            $file = Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mov", ".mp4" -and $_.LastWriteTime -gt $launch } | Select-Object -First 1
+            $file = Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { ($_.Extension -in ".mov", ".mp4") -and ($_.LastWriteTime -gt $launch) } | Select-Object -First 1
             if ($file) { break }
             if ($proc.HasExited) { break }
           }
