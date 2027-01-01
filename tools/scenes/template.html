@@ -169,23 +169,27 @@ function fitLine(g,str,weight,fillPx,maxHpx,capOnly,baseSize){
      caption  the text labels a drawing - capped at the target, never enlarged,
               centred horizontally, and left where the scene put it vertically
      none     the scene draws no text of its own */
-function fitTxt(g,str,cx,cy,w,h,color,shape,size){
+function fitTxt(g,str,cx,cy,w,h,color,shape,size,align){
   const role=C.text_role||'subject';
   const spec=FIT[shape||(role==='caption'?'caption':'title')];
   if(role==='caption'){
     const layout=fitLine(g,str,undefined,w*spec.fill,h*spec.maxH,true,size||Math.min(w,h)*0.05);
     if(!layout) return null;
-    drawLine(g,layout,cx,cy,color||'#fff',true);
+    drawLine(g,layout,cx,cy,color||'#fff',true,align);
     return layout;
   }
   const layout=fitLine(g,str,undefined,w*spec.fill,h*spec.maxH);
   if(!layout) return null;
-  drawLine(g,layout,cx,cy,color||'#fff');
+  drawLine(g,layout,cx,cy,color||'#fff',false,align);
   return layout;
 }
 
-function drawLine(g,layout,cx,cy,color,keepHeight){
+function drawLine(g,layout,cx,cy,color,keepHeight,align){
   const m=measureLine(g,layout.words,layout.weight,layout.size);
+  /* a line anchored at the right of the frame keeps its right edge there: the
+     layout centres on a point, so the point moves by half the line */
+  if(align==='right') cx=cx-m.total/2;
+  else if(align==='left') cx=cx+m.total/2;
   cx=cx+layout.shiftX;
   if(!keepHeight) cy=cy+layout.shiftY;
   let x=cx+m.total/2;                       /* right-hand end: Arabic reads right to left */
@@ -278,7 +282,7 @@ function paper(g,t,w,h,s){
   g.moveTo(wx-fs*0.1,wy-fs*2.0);g.lineTo(wx+fs*0.7,wy-fs*1.1);
   g.moveTo(wx-fs*0.1,wy);g.lineTo(wx-fs*0.8,wy+fs*1.5);
   g.moveTo(wx+fs*0.1,wy);g.lineTo(wx+fs*0.8,wy+fs*1.5);g.stroke();g.restore();
-  fitTxt(g,DATA.title||'مسرح الورق',w*0.94,h*0.09,w,h,'#3A2B1E','caption',Math.min(w,h)*0.055);
+  fitTxt(g,DATA.title||'مسرح الورق',w*0.94,h*0.09,w,h,'#3A2B1E','caption',Math.min(w,h)*0.055,'right');
 }
 function chat(g,t,w,h,s){
   bg(g,w,h,'#ECE5DD');
@@ -312,7 +316,7 @@ function metro(g,t,w,h,s){
   const px=seg[i0][0]+(seg[i0+1][0]-seg[i0][0])*q,py=seg[i0][1]+(seg[i0+1][1]-seg[i0][1])*q;
   g.fillStyle='#111';g.beginPath();g.arc(px,py,lw*1.1,0,7);g.fill();
   g.fillStyle='#FFD400';g.beginPath();g.arc(px,py,lw*0.45,0,7);g.fill();
-  fitTxt(g,DATA.title||'خريطة المترو',w*0.94,h*0.07,w,h,'#1B2338','caption',Math.min(w,h)*0.05);
+  fitTxt(g,DATA.title||'خريطة المترو',w*0.94,h*0.07,w,h,'#1B2338','caption',Math.min(w,h)*0.05,'right');
 }
 function route(g,t,w,h,s){
   bg(g,w,h,'#EAF2EA');
