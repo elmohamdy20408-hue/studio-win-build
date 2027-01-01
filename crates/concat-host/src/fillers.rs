@@ -11,7 +11,10 @@
 //! What a dragged vowel does have is flatness. For a third of a second or
 //! more the level barely moves, where a real word is consonants and vowels
 //! taking turns and its level moves with them. So the detector looks for a
-//! stretch that is flat, then refuses it unless three things hold:
+//! stretch that is flat - the whole of it, and then a window of it on its own,
+//! because a run stops at the first frame that would spread it past the bar
+//! while a window ending a frame earlier can still be flat enough - and
+//! refuses either unless three things hold:
 //!
 //! - no consonant inside it: a frame whose zero-crossing rate jumps is a
 //!   consonant, and a consonant inside the stretch means the stretch is a
@@ -227,6 +230,56 @@ pub fn spans_of(samples: &[f32], window: usize, rate: f64, settings: FillerSetti
             None => first += 1,
         }
     }
+    // A flat window the run rule walked past. The run stops at the first
+    // frame that would spread its levels past the bar, and a window ending a
+    // frame or two earlier can still be flat enough to be a held vowel - the
+    // same three tests, the same gap on both sides, only measured over less.
+    // Never fewer spans than before: nothing the run found is removed here.
+    for span in windows_of(&measured, frame_seconds, settings) {
+        if spans
+            .iter()
+            .any(|kept| span.start < kept.end && kept.start < span.end)
+        {
+            continue;
+        }
+        spans.push(span);
+    }
+    spans.sort_by(|a, b| a.start.total_cmp(&b.start));
+    spans
+}
+
+/// The judged window on its own: `min_flat` seconds that are flat and
+/// vowel-like, standing between two gaps, as a cut. Each window is taken or
+/// left whole, and the scan moves on by a window after taking one.
+fn windows_of(frames: &[Frame], frame_seconds: f64, settings: FillerSettings) -> Vec<Span> {
+    let min_frames = ((settings.min_flat / frame_seconds).round() as usize).max(1);
+    let mut spans = Vec::new();
+    let mut first = 0;
+    while first + min_frames <= frames.len() {
+        let window = &frames[first..first + min_frames];
+        let mean = window.iter().map(|frame| frame.level_db).sum::<f64>() / window.len() as f64;
+        let spread = (window
+            .iter()
+            .map(|frame| (frame.level_db - mean) * (frame.level_db - mean))
+            .sum::<f64>()
+            / window.len() as f64)
+            .sqrt();
+        let held = window.iter().all(|frame| frame.level_db.is_finite())
+            && mean >= settings.min_level_db
+            && spread <= settings.max_flat_db
+            && window.iter().all(|frame| frame.zcr <= settings.zcr_bar)
+            && stands_between_gaps(frames, first, first + min_frames, mean, frame_seconds, settings);
+        if held {
+            let start = first as f64 * frame_seconds + settings.padding;
+            let end = (first + min_frames) as f64 * frame_seconds - settings.padding;
+            if end - start >= 0.1 {
+                spans.push(Span { start, end });
+            }
+            first += min_frames;
+        } else {
+            first += 1;
+        }
+    }
     spans
 }
 
@@ -254,20 +307,7 @@ fn judge(
     // A filler sits between two gaps. A stretch laid straight against a word
     // has no gap on that side, and is left alone with the word it touches -
     // the whole thing stays.
-    // The edge of the file is not a gap: a word the take opens on has
-    // nothing before it, and it is not a filler for that reason.
-    let gap = settings_frames(settings, frame_seconds);
-    if first < gap || end + gap > frames.len() {
-        return None;
-    }
-    let quiet = mean - settings.gap_db;
-    let gap_before = frames[first - gap..first]
-        .iter()
-        .all(|frame| frame.level_db < quiet);
-    let gap_after = frames[end..end + gap]
-        .iter()
-        .all(|frame| frame.level_db < quiet);
-    if !(gap_before && gap_after) {
+    if !stands_between_gaps(frames, first, end, mean, frame_seconds, settings) {
         return None;
     }
     let start = first as f64 * frame_seconds + settings.padding;
@@ -279,6 +319,31 @@ fn judge(
         start,
         end: finish,
     })
+}
+
+/// Whether `frames[first..end]` stands between two gaps: quieter sound on
+/// each side, by `gap_db` for `gap_seconds`, and neither side the edge of the
+/// file. The edge is not a gap - a word the take opens on has nothing before
+/// it, and it is not a filler for that reason.
+fn stands_between_gaps(
+    frames: &[Frame],
+    first: usize,
+    end: usize,
+    mean: f64,
+    frame_seconds: f64,
+    settings: FillerSettings,
+) -> bool {
+    let gap = settings_frames(settings, frame_seconds);
+    if first < gap || end + gap > frames.len() {
+        return false;
+    }
+    let quiet = mean - settings.gap_db;
+    frames[first - gap..first]
+        .iter()
+        .all(|frame| frame.level_db < quiet)
+        && frames[end..end + gap]
+            .iter()
+            .all(|frame| frame.level_db < quiet)
 }
 
 /// How many frames the gap on each side is measured over.
@@ -362,6 +427,58 @@ mod tests {
             tone(180.0, 0.4, 0.3),
         ]);
         assert!(spans_of(&samples, WINDOW, RATE, settings()).is_empty());
+    }
+
+    /// Frames at a level and a crossing rate, as the measurement would have
+    /// them, without a signal behind them.
+    fn frames_of(parts: &[(f64, usize)]) -> Vec<Frame> {
+        let mut out = Vec::new();
+        for (level, count) in parts {
+            out.extend(std::iter::repeat(Frame {
+                level_db: *level,
+                zcr: 0.02,
+            })
+            .take(*count));
+        }
+        out
+    }
+
+    #[test]
+    fn a_flat_window_between_two_gaps_is_taken_whole() {
+        let measured = frames_of(&[(-60.0, 4), (-12.0, 18), (-60.0, 4)]);
+        let spans = windows_of(&measured, 0.02, settings());
+        assert_eq!(spans.len(), 1, "{spans:?}");
+        assert!((spans[0].start - 0.13).abs() < 1e-6, "{spans:?}");
+        assert!((spans[0].end - 0.39).abs() < 1e-6, "{spans:?}");
+    }
+
+    #[test]
+    fn a_window_with_a_consonant_inside_is_not_taken() {
+        let mut measured = frames_of(&[(-60.0, 4), (-12.0, 18), (-60.0, 4)]);
+        measured[12].zcr = 0.4;
+        assert!(windows_of(&measured, 0.02, settings()).is_empty());
+    }
+
+    #[test]
+    fn a_window_laid_straight_against_a_word_is_not_taken() {
+        // The flat stretch runs on at the same level on its right: there is
+        // no gap there, so no window inside it is taken.
+        let measured = frames_of(&[(-60.0, 4), (-12.0, 40), (-60.0, 4)]);
+        assert!(windows_of(&measured, 0.02, settings()).is_empty());
+    }
+
+    #[test]
+    fn a_stretch_the_run_finds_is_not_cut_twice() {
+        // The run rule takes the whole 0.5 s stretch; the window rule must
+        // not add a second, overlapping cut inside it.
+        let samples = join(vec![
+            tone(180.0, 0.4, 0.3),
+            tone(0.0, 0.12, 0.0),
+            tone(120.0, 0.5, 0.3),
+            tone(0.0, 0.12, 0.0),
+            tone(180.0, 0.4, 0.3),
+        ]);
+        assert_eq!(spans_of(&samples, WINDOW, RATE, settings()).len(), 1);
     }
 
     #[test]
