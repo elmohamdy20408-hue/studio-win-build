@@ -397,28 +397,30 @@ jobs:
           # system metric is the live number.
           $w2 = [W]::GetSystemMetrics(0); $h2 = [W]::GetSystemMetrics(1)
           "screen: ${w2}x${h2}" | Tee-Object -FilePath out\run.txt -Append
-          if ($w2 -ge 1400) {
-            [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
-            Start-Sleep -Milliseconds 500
-            [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
-            [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1400, 900, 0x0040) | Out-Null
-            Start-Sleep -Seconds 3
-            Shot "06-corner-1400"
-          } else {
-            # The runner will not give up its 1024x768 desktop: the call above
-            # reports success and the system metric does not move. A 1400-wide
-            # window can still be photographed on a 1024-wide screen by sliding
-            # it left until its right edge, which is the corner this frame is
-            # about, sits on the screen. What the frame shows is the right-hand
-            # 1024 pixels of a 1400-wide window, and run.txt says so.
-            [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
-            Start-Sleep -Milliseconds 500
-            [W]::MoveWindow($proc.MainWindowHandle, ($w2 - 1400), 0, 1400, 900, $true) | Out-Null
-            [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), ($w2 - 1400), 0, 1400, 900, 0x0040) | Out-Null
-            Start-Sleep -Seconds 3
-            "window: 1400x900 slid to x=$($w2 - 1400); this frame is its right-hand $w2 pixels" | Tee-Object -FilePath out\run.txt -Append
-            Shot "06-corner-1400"
+          # A 1400-wide window cannot be photographed on a 1024-wide runner:
+          # the desktop will not change size (the call reports success and the
+          # system metric does not move) and a window wider than the screen has
+          # its corner off it. But what is under test is the strip's layout, not
+          # the glass: with the interface factor set by hand the same 1024
+          # pixels carry 1024 / 0.7314 = 1400 logical pixels, which is the width
+          # the corner has to hold at. That is the frame below.
+          $proc.CloseMainWindow() | Out-Null
+          Start-Sleep -Seconds 4
+          if (-not $proc.HasExited) { $proc.Kill() }
+          $env:SLINT_SCALE_FACTOR = "0.7314"
+          $proc = Start-Process -FilePath "$env:STUDIO_STAGED\concat.exe" -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\wide-stdout.txt -RedirectStandardError out\wide-stderr.txt
+          $sw2 = [Diagnostics.Stopwatch]::StartNew()
+          while ($sw2.Elapsed.TotalSeconds -lt 120) {
+            Start-Sleep -Milliseconds 700
+            $proc.Refresh()
+            if ($proc.HasExited) { throw "the app exited $($proc.ExitCode) at the wide scale" }
+            if ($proc.MainWindowHandle -ne 0) { break }
           }
+          Raise $proc.MainWindowHandle $proc.Id
+          Start-Sleep -Seconds 8
+          "wide: 1024 physical at 0.7314 is 1400 logical pixels of strip" | Tee-Object -FilePath out\run.txt -Append
+          Shot "06-corner-1400"
+          Remove-Item Env:\SLINT_SCALE_FACTOR
           $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
           if (-not $proc.HasExited) { $proc.Kill() }
