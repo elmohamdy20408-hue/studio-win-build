@@ -2344,15 +2344,32 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                             "scene render asked for by name: {wanted} into {}",
                             field("destination")
                         );
-                        app.invoke_scenes_render(
-                            index as i32,
-                            SharedString::from(field("heading")),
-                            SharedString::from(field("subtitle")),
-                            SharedString::from(field("items")),
-                            value.get("portrait").and_then(|said| said.as_bool()).unwrap_or(false),
-                            SharedString::from(field("image")),
-                            SharedString::from(field("destination")),
-                        );
+                        // Deferred into the running event loop: the render is
+                        // spawned on the UI thread's executor, and an invoke
+                        // made before the window is up is queued for a loop
+                        // that has not started - which is a render that never
+                        // runs and never says why.
+                        let weak = app.as_weak();
+                        let heading = SharedString::from(field("heading"));
+                        let subtitle = SharedString::from(field("subtitle"));
+                        let items = SharedString::from(field("items"));
+                        let image = SharedString::from(field("image"));
+                        let destination = SharedString::from(field("destination"));
+                        let portrait = value.get("portrait").and_then(|said| said.as_bool()).unwrap_or(false);
+                        slint::Timer::single_shot(std::time::Duration::from_secs(4), move || {
+                            if let Some(app) = weak.upgrade() {
+                                log::info!("scene render: invoking the panel's own callback");
+                                app.invoke_scenes_render(
+                                    index as i32,
+                                    heading.clone(),
+                                    subtitle.clone(),
+                                    items.clone(),
+                                    portrait,
+                                    image.clone(),
+                                    destination.clone(),
+                                );
+                            }
+                        });
                     }
                     None => log::warn!("CONCAT_SCENE_RENDER names no scene in the registry: {wanted}"),
                 }
