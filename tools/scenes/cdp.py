@@ -174,7 +174,7 @@ def capture(chrome, url, draws, w, h, outdir, alpha=True, report_js=None):
     report = None
     if report_js:
         try:
-            answer = ws.call("Runtime.evaluate", {"expression": report_js, "returnByValue": True})
+            answer = ws.call("Runtime.evaluate", {"expression": report_js, "returnByValue": True, "awaitPromise": True})
             report = (answer.get("result") or {}).get("value")
         except Exception:
             report = None
