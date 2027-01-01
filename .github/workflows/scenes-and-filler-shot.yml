@@ -404,6 +404,20 @@ jobs:
             [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1400, 900, 0x0040) | Out-Null
             Start-Sleep -Seconds 3
             Shot "06-corner-1400"
+          } else {
+            # The runner will not give up its 1024x768 desktop: the call above
+            # reports success and the system metric does not move. A 1400-wide
+            # window can still be photographed on a 1024-wide screen by sliding
+            # it left until its right edge, which is the corner this frame is
+            # about, sits on the screen. What the frame shows is the right-hand
+            # 1024 pixels of a 1400-wide window, and run.txt says so.
+            [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
+            Start-Sleep -Milliseconds 500
+            [W]::MoveWindow($proc.MainWindowHandle, ($w2 - 1400), 0, 1400, 900, $true) | Out-Null
+            [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), ($w2 - 1400), 0, 1400, 900, 0x0040) | Out-Null
+            Start-Sleep -Seconds 3
+            "window: 1400x900 slid to x=$($w2 - 1400); this frame is its right-hand $w2 pixels" | Tee-Object -FilePath out\run.txt -Append
+            Shot "06-corner-1400"
           }
           $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
