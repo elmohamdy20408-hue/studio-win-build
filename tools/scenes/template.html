@@ -45,7 +45,7 @@ function liquid(g,t,w,h,s){
     r=Math.min(w,h)*(0.19+0.07*Math.sin(t*1.6+i));
     const gr=g.createRadialGradient(px,py,0,px,py,r*1.6);gr.addColorStop(0,b[2]);gr.addColorStop(0.55,b[2]+'cc');gr.addColorStop(1,b[2]+'00');
     g.fillStyle=gr;g.beginPath();g.arc(px,py,r*1.6,0,7);g.fill();});
-  txt(g,'أشكال سائلة',w/2,h/2,0.11*Math.min(w,h),'#fff',900);
+  txt(g,DATA.title||'أشكال سائلة',w/2,h/2,0.11*Math.min(w,h),'#fff',900);
 }
 function iso(g,t,w,h,s){
   bg(g,w,h,'#F4F1EA');
@@ -56,7 +56,7 @@ function iso(g,t,w,h,s){
     g.fillStyle='#2E3A59';g.beginPath();g.moveTo(cx,cy-hgt);g.lineTo(cx+wd,cy-hgt+hh);g.lineTo(cx,cy-hgt+2*hh);g.lineTo(cx-wd,cy-hgt+hh);g.closePath();g.fill();
     g.fillStyle='#1B2338';g.beginPath();g.moveTo(cx-wd,cy-hgt+hh);g.lineTo(cx,cy-hgt+2*hh);g.lineTo(cx,cy+2*hh);g.lineTo(cx-wd,cy+hh);g.closePath();g.fill();
     g.fillStyle='#3E4F7A';g.beginPath();g.moveTo(cx+wd,cy-hgt+hh);g.lineTo(cx,cy-hgt+2*hh);g.lineTo(cx,cy+2*hh);g.lineTo(cx+wd,cy+hh);g.closePath();g.fill();});
-  txt(g,'المدينة الأيزومترية',w/2,h*0.90,Math.min(w,h)*0.045,'#1B2338',700);
+  txt(g,DATA.title||'المدينة الأيزومترية',w/2,h*0.90,Math.min(w,h)*0.045,'#1B2338',700);
 }
 function lineStory(g,t,w,h,s){
   bg(g,w,h,'#101820');
@@ -104,7 +104,7 @@ function paper(g,t,w,h,s){
   g.moveTo(wx-fs*0.1,wy-fs*2.0);g.lineTo(wx+fs*0.7,wy-fs*1.1);
   g.moveTo(wx-fs*0.1,wy);g.lineTo(wx-fs*0.8,wy+fs*1.5);
   g.moveTo(wx+fs*0.1,wy);g.lineTo(wx+fs*0.8,wy+fs*1.5);g.stroke();g.restore();
-  txt(g,'مسرح الورق',w*0.94,h*0.09,Math.min(w,h)*0.055,'#3A2B1E',800,'right');
+  txt(g,DATA.title||'مسرح الورق',w*0.94,h*0.09,Math.min(w,h)*0.055,'#3A2B1E',800,'right');
 }
 function chat(g,t,w,h,s){
   bg(g,w,h,'#ECE5DD');
@@ -138,7 +138,7 @@ function metro(g,t,w,h,s){
   const px=seg[i0][0]+(seg[i0+1][0]-seg[i0][0])*q,py=seg[i0][1]+(seg[i0+1][1]-seg[i0][1])*q;
   g.fillStyle='#111';g.beginPath();g.arc(px,py,lw*1.1,0,7);g.fill();
   g.fillStyle='#FFD400';g.beginPath();g.arc(px,py,lw*0.45,0,7);g.fill();
-  txt(g,'خريطة المترو',w*0.94,h*0.07,Math.min(w,h)*0.05,'#1B2338',800,'right');
+  txt(g,DATA.title||'خريطة المترو',w*0.94,h*0.07,Math.min(w,h)*0.05,'#1B2338',800,'right');
 }
 function route(g,t,w,h,s){
   bg(g,w,h,'#EAF2EA');
