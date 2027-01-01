@@ -26,12 +26,17 @@ function bg(g,w,h,top,bottom){if(C.bg==='none')return;
   const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,top);gr.addColorStop(1,bottom);g.fillStyle=gr;g.fillRect(0,0,w,h);}
 
 function kinetic(g,t,w,h,s){
-  const words=[['قولها','#FF4B2B','#fff'],['بصوت','#111','#FFE14A'],['أعلى','#FFE14A','#111'],['من الصورة','#fff','#FF4B2B']];
-  const i=Math.min(3,Math.floor(t/(C.duration/4))),q=t-i*(C.duration/4),p=clamp(q/0.35);
-  bg(g,w,h,words[i][1]);
+  // The panel's words win. DATA.words is [[text, background, ink], ...] from
+  // scene_api.to_scene_data; the four below are only what this scene draws when
+  // it was handed nothing, so a scene never invents content over the user's.
+  const fallback=[['قولها','#FF4B2B','#fff'],['بصوت','#111','#FFE14A'],['أعلى','#FFE14A','#111'],['من الصورة','#fff','#FF4B2B']];
+  const given=(DATA.words||[]).map(wd=>Array.isArray(wd)?wd:[wd,'#FF4B2B','#fff']).filter(wd=>wd&&String(wd[0]).length);
+  const words=given.length?given:fallback, n=words.length, seg=C.duration/n;
+  const i=Math.min(n-1,Math.floor(t/seg)),q=t-i*seg,p=clamp(q/0.35);
+  bg(g,w,h,words[i][1]||'#FF4B2B');
   const k=1+1.4*(1-(p>=1?1:1-Math.pow(1-p,3)));
   g.save();g.translate(w/2,h/2);g.scale(k,k);
-  txt(g,words[i][0],0,0,(i===3?0.20:0.30)*Math.min(w,h),words[i][2],900);g.restore();
+  txt(g,words[i][0],0,0,(i===n-1?0.20:0.30)*Math.min(w,h),words[i][2]||'#fff',900);g.restore();
 }
 function liquid(g,t,w,h,s){
   bg(g,w,h,'#0E1738');
