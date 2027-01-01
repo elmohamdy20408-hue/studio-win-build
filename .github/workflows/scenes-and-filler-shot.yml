@@ -170,7 +170,7 @@ jobs:
           # font, so the frame answers it rather than a guess.
           Click 500 270
           Start-Sleep -Milliseconds 500
-          TypeText $proc.MainWindowHandle "رجّع مع عع أع عا عي بيرجّعهم"
+          [System.Windows.Forms.SendKeys]::SendWait("رجّع مع عع أع عا عي بيرجّعهم")
           Start-Sleep -Seconds 2
           Shot "03-glyph-test"
           $proc.CloseMainWindow() | Out-Null
