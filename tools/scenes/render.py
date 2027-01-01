@@ -34,16 +34,19 @@ def stop(msg, code=2):
 
 
 def font_of(scene):
-    """The family the registry names for this scene, or the display default."""
+    """The family and weight the registry names for this scene."""
+    fallback = ("Tajawal", 900)
     try:
         with open(os.path.join(HERE, "registry.json"), encoding="utf-8") as handle:
             registry = json.load(handle)
     except OSError:
-        return "Noto Kufi Arabic"
+        return fallback
     for entry in registry.get("scenes", []):
-        if entry.get("id") == scene and entry.get("font"):
-            return entry["font"]
-    return (registry.get("fonts") or {}).get("display") or "Noto Kufi Arabic"
+        if entry.get("id") == scene:
+            family = entry.get("font") or (registry.get("fonts") or {}).get("display") or fallback[0]
+            weight = entry.get("weight") or (registry.get("fonts") or {}).get("weight") or fallback[1]
+            return (family, int(weight))
+    return fallback
 
 
 def sha256(path):
@@ -120,10 +123,11 @@ def main():
         # was never given any.
         print("render: data file said " + json.dumps(doc, ensure_ascii=False)[:800], flush=True)
         print("render: scene " + a.scene + " gets " + json.dumps(scene_api.to_scene_data(a.scene, doc), ensure_ascii=False)[:800], flush=True)
-        print("render: face asked for " + font_of(a.scene), flush=True)
+        face_family, face_weight = font_of(a.scene)
+        print(f"render: face asked for {face_family} at {face_weight}", flush=True)
         result = scene_tool.render(a.scene, os.path.join(work, "clip"), scene_api.to_scene_data(a.scene, doc),
                                    "none" if alpha else BACKGROUND, DURATION, FPS, a.aspect, image=src, ffmpeg=a.ffmpeg,
-                                   font_family=font_of(a.scene))
+                                   font_family=face_family, font_weight=face_weight)
         face = result.get("font") or {}
         if face:
             print("render: face drew with embedded=" + str(face.get("embedded"))
