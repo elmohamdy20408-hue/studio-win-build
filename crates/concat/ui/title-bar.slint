@@ -306,6 +306,11 @@ export component TitleBar inherits Rectangle {
         if !root.minimal: centre := HorizontalLayout {
             padding-left: 12px;
             spacing: 6px;
+            // The name and the save state take the strip's spare width. The
+            // bare spacer that used to sit here took all of it, which left
+            // the name nothing to be drawn in and turned it into three dots
+            // however wide the window was.
+            horizontal-stretch: 1;
 
             VerticalLayout {
                 alignment: center;
@@ -330,7 +335,9 @@ export component TitleBar inherits Rectangle {
             }
         }
 
-        Rectangle { horizontal-stretch: 1; }
+        // The launch screen has no name and no save state, so it keeps the
+        // spacer; on the editor the two texts above take the room.
+        if root.minimal: Rectangle { horizontal-stretch: 1; }
 
         // Beside Settings, because it is the same sort of thing: neither one
         // is about the project, both are about the window you are looking at
