@@ -171,7 +171,7 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None
                      f"drawFrame('{scene}',{w},{h},{t});}})()"
                      for t in times]
             _, face_report = cdp.capture(chrome, url, draws, w, h, frame_dir, alpha=alpha,
-                                         report_js="JSON.stringify(window.FONT_REPORT||null)")
+                                         report_js="(window.FONT_READY||Promise.resolve(true)).then(()=>JSON.stringify(window.FONT_REPORT?window.FONT_REPORT():null))")
             ext = "mov" if alpha else "mp4"
             out = f"{base}-{name}.{ext}"
             enc = [encoder, "-y", "-v", "error", "-framerate", f"{poses/duration:.6f}",
