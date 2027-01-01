@@ -1,0 +1,118 @@
+name: scenes-render
+# Does the program actually make a scene?
+#
+# Everything else about the scenes has been photographed: the panel draws, the
+# list names every scene, the needs line is Arabic. None of that is the promise
+# that was made - the promise is that pressing the button produces a clip. This
+# run asks the application itself for one, through the same callback the button
+# invokes, and then reads the file back with the ffmpeg that ships inside the
+# build. If the file is not there, or is not a clip of the stated length, the
+# scenes are a panel and nothing more, and that is what gets reported.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Run holding the templates-stage artifact to test
+        required: true
+      scene:
+        description: Scene id from the registry
+        required: false
+        default: "kinetic"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  render:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: templates-stage
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: stage
+
+      - name: Ask the program for a scene
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $app = Get-ChildItem stage -Recurse -Filter concat.exe | Select-Object -First 1
+          if (-not $app) { throw "no concat.exe in the staged build" }
+          "staged: $($app.FullName)" | Tee-Object -FilePath out\run.txt
+          $folder = Join-Path $env:USERPROFILE "scene-out"
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          $request = @{
+            scene = "${{ inputs.scene }}"
+            heading = "عنوان تجربة"
+            subtitle = "سطر تحت العنوان"
+            items = "أول عنصر`nتاني عنصر`nتالت عنصر"
+            portrait = $false
+            image = ""
+            destination = $folder
+          } | ConvertTo-Json -Compress
+          "request: $request" | Tee-Object -FilePath out\run.txt -Append
+          $env:CONCAT_SCENE_RENDER = $request
+          $proc = Start-Process -FilePath $app.FullName -PassThru -RedirectStandardOutput out\app-stdout.txt -RedirectStandardError out\app-stderr.txt
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $file = $null
+          while ($sw.Elapsed.TotalSeconds -lt 300) {
+            Start-Sleep -Seconds 3
+            $proc.Refresh()
+            $file = Get-ChildItem $folder -Filter *.mov -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($file) { break }
+            if ($proc.HasExited) { break }
+          }
+          if (-not $file) {
+            "no clip was written" | Tee-Object -FilePath out\run.txt -Append
+            $logs = Get-ChildItem -Path $env:LOCALAPPDATA -Recurse -Filter 'concat-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($logs) { Get-Content $logs.FullName -Tail 60 | Tee-Object -FilePath out\run.txt -Append }
+            if (-not $proc.HasExited) { $proc.Kill() }
+            throw "the program produced no scene file in five minutes"
+          }
+          "clip: $($file.FullName) $($file.Length) bytes" | Tee-Object -FilePath out\run.txt -Append
+          Copy-Item $file.FullName out\ -Force
+          Start-Sleep -Seconds 3
+          $logs = Get-ChildItem -Path $env:LOCALAPPDATA -Recurse -Filter 'concat-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if ($logs) {
+            "app log: $($logs.FullName)" | Tee-Object -FilePath out\run.txt -Append
+            Select-String -Path $logs.FullName -Pattern "scene render asked for|scenes" | Select-Object -Last 6 | ForEach-Object { $_.Line } | Tee-Object -FilePath out\run.txt -Append
+            Copy-Item $logs.FullName out\app-log.txt -Force
+          }
+          if (-not $proc.HasExited) { $proc.CloseMainWindow() | Out-Null; Start-Sleep -Seconds 3; if (-not $proc.HasExited) { $proc.Kill() } }
+          Remove-Item Env:\CONCAT_SCENE_RENDER
+
+      - name: Read the clip back
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $clip = Get-ChildItem out -Filter *.mov | Select-Object -First 1
+          if (-not $clip) { throw "no clip in out to read" }
+          $ff = Get-ChildItem stage -Recurse -Filter ffprobe.exe | Select-Object -First 1
+          if (-not $ff) { $ff = Get-ChildItem stage -Recurse -Filter ffmpeg.exe | Select-Object -First 1 }
+          $probe = $ff.FullName
+          if ($probe -like "*ffmpeg.exe") { $probe = Join-Path (Split-Path $probe) "ffprobe.exe" }
+          "probe: $probe" | Tee-Object -FilePath out\run.txt -Append
+          $json = & $probe -v error -show_entries format=duration,size,format_name -show_entries stream=codec_name,codec_type,width,height,r_frame_rate,avg_frame_rate,nb_frames,pix_fmt -of json $clip.FullName
+          $json | Out-File -Append out\run.txt
+          $parsed = $json | ConvertFrom-Json
+          $video = $parsed.streams | Where-Object { $_.codec_type -eq "video" } | Select-Object -First 1
+          if (-not $video) { throw "the file has no video stream: it is not a clip" }
+          $seconds = [double]$parsed.format.duration
+          "read back: $($video.codec_name) $($video.width)x$($video.height) at $($video.r_frame_rate) fps, $($video.nb_frames) frames, $([math]::Round($seconds,2)) s, $($parsed.format.size) bytes, pix_fmt $($video.pix_fmt)" | Tee-Object -FilePath out\run.txt -Append
+          if ($seconds -lt 2) { throw "the clip is $seconds s long: a scene of three seconds did not render" }
+          if ($video.nb_frames -lt 60) { throw "the clip has $($video.nb_frames) frames: the scene did not render at its rate" }
+          "the program made a clip" | Tee-Object -FilePath out\run.txt -Append
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scenes-render-out
+          path: out/*
+          if-no-files-found: warn
