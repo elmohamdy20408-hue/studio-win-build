@@ -17,7 +17,7 @@ A scene renders to a clip that is imported into the timeline like footage:
     transparency; Chrome's --screenshot flag returns an opaque PNG.
 
   python3 scene_tool.py <scene> <out-basename> [--data f.csv|f.json]
-                        [--bg #101820|none] [--duration 3.0] [--fps 12]
+                        [--bg #101820|none] [--duration 3.0] [--fps 30]
                         [--aspect both|16x9|9x16]
 """
 import argparse, csv, json, os, shutil, subprocess, tempfile
@@ -153,7 +153,7 @@ def main():
     p.add_argument("--data"); p.add_argument("--kind", default="")
     p.add_argument("--bg", default="#101820")
     p.add_argument("--duration", type=float, default=3.0)
-    p.add_argument("--fps", type=int, default=12)
+    p.add_argument("--fps", type=int, default=30)
     p.add_argument("--aspect", default="both", choices=["both", "16x9", "9x16"])
     p.add_argument("--image", help="local image file for scenes that need one")
     a = p.parse_args()
