@@ -123,6 +123,97 @@ let FRAME={w:1920,h:1080};
 
 window.MICRO_DROPS=[];
 
+/* A label that sits over a drawing, not beside it.
+
+   Legibility is the requirement; the mechanism is the least intrusive one that
+   meets it. Four steps, in order, first that passes wins:
+     a. the label where the scene put it, if the pixels under its ink box clear
+        the contrast floor for its tier;
+     b. a shift inside the safe area the scene declares, which costs nothing
+        and changes nothing about the look;
+     c. a soft scrim behind the text - the ground's own colour at partial
+        opacity, feathered at the edge and sized to the ink box - so it reads as
+        the drawing going deeper there rather than a rectangle stuck on top;
+     d. failing all three, the render fails and names the scene, the text and
+        the ratio, because a silent pass is how grit ships.
+   Scenes whose type is part of the object pass allowScrim=false and are solved
+   by moving only. */
+window.LABEL_NOTES=[];
+
+function inkBox(g,str,px,py,size,weight,align){
+  g.font=`${weight||700} ${size}px ${AR}`;
+  const m=g.measureText(str);
+  const width=m.width;
+  const ascent=m.actualBoundingBoxAscent||size*0.75, descent=m.actualBoundingBoxDescent||size*0.25;
+  let left=px;
+  if(align==='center') left=px-width/2; else if(align==='right') left=px-width;
+  return {x:left,y:py-ascent,w:width,h:ascent+descent};
+}
+
+function meanLuminance(g,box){
+  const x=Math.max(0,Math.floor(box.x)), y=Math.max(0,Math.floor(box.y));
+  const w=Math.max(1,Math.min(g.canvas.width-x,Math.ceil(box.w)));
+  const h=Math.max(1,Math.min(g.canvas.height-y,Math.ceil(box.h)));
+  let data;
+  try { data=g.getImageData(x,y,w,h).data; } catch(e){ return null; }
+  let sum=0,count=0;
+  for(let i=0;i<data.length;i+=4*7){          /* every seventh pixel is plenty */
+    const r=data[i]/255,gg=data[i+1]/255,b=data[i+2]/255;
+    const lin=v=>v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);
+    sum+=0.2126*lin(r)+0.7152*lin(gg)+0.0722*lin(b); count++;
+  }
+  return count?sum/count:null;
+}
+
+function contrastOn(g,box,color){
+  const under=meanLuminance(g,box);
+  if(under===null) return 99;
+  const la=luminance(color);
+  return (Math.max(la,under)+0.05)/(Math.min(la,under)+0.05);
+}
+
+function labelOver(g,str,px,py,size,color,weight,align,safe,ground,allowScrim){
+  if(!str||!String(str).trim()) return false;
+  const floor=CONTRAST.secondary;      /* a label is small text by definition */
+  const box=inkBox(g,str,px,py,size,weight,align);
+  if(contrastOn(g,box,color)>=floor){ txt(g,str,px,py,size,color,weight,align); return true; }
+
+  /* b. the same label, moved inside the band it already owns */
+  const area=safe||{x:0,y:0,w:FRAME.w,h:FRAME.h};
+  const steps=[[0,size*0.9],[0,-size*0.9],[0,size*1.8],[0,-size*1.8]];
+  for(const [dx,dy] of steps){
+    const nx=px+dx, ny=py+dy;
+    const moved=inkBox(g,str,nx,ny,size,weight,align);
+    if(moved.y<area.y||moved.y+moved.h>area.y+area.h) continue;
+    if(contrastOn(g,moved,color)>=floor){
+      txt(g,str,nx,ny,size,color,weight,align);
+      window.LABEL_NOTES.push(String(str).slice(0,40)+' moved by '+Math.round(dy)+'px');
+      return true;
+    }
+  }
+
+  /* c. the drawing goes deeper behind the text, feathered, in its own colour */
+  if(allowScrim!==false){
+    const cx=box.x+box.w/2, cy=box.y+box.h/2, rx=box.w*0.78, ry=box.h*1.15;
+    const grd=g.createRadialGradient(cx,cy,0,cx,cy,Math.max(rx,ry));
+    const base=ground||'#101014';
+    grd.addColorStop(0,base+'d9'); grd.addColorStop(0.6,base+'99'); grd.addColorStop(1,base+'00');
+    g.save(); g.fillStyle=grd;
+    g.beginPath(); g.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); g.fill(); g.restore();
+    const after=contrastOn(g,box,color);
+    if(after>=floor){
+      txt(g,str,px,py,size,color,weight,align);
+      window.LABEL_NOTES.push(String(str).slice(0,40)+' needed a scrim, '+after.toFixed(2)+':1');
+      return true;
+    }
+    throw new Error('scene text: '+JSON.stringify(String(str).slice(0,40))+' on '+(FRAME.scene||'a scene')
+                    +' is '+after.toFixed(2)+':1 even with a scrim, under the '+floor+':1 floor');
+  }
+
+  throw new Error('scene text: '+JSON.stringify(String(str).slice(0,40))+' on '+(FRAME.scene||'a scene')
+                  +' cannot be placed legibly in its safe area and this scene takes no scrim');
+}
+
 function microTxt(g,str,px,py,size,color,weight,align){
   const floor=FRAME.h*MICRO_FLOOR;
   if(size<floor){
@@ -671,7 +762,7 @@ function cameraHud(g,t,w,h,s){
   g.strokeStyle='rgba(255,255,255,0.12)';g.lineWidth=1;
   for(let i=1;i<3;i++){g.beginPath();g.moveTo(w*i/3,0);g.lineTo(w*i/3,h);g.stroke();
     g.beginPath();g.moveTo(0,h*i/3);g.lineTo(w,h*i/3);g.stroke();}
-  g.globalAlpha=p;txt(g,DATA.label||'خلف الكواليس',w/2,h-pad*1.2,fs*0.034,'#fff',700);g.globalAlpha=1;
+  g.globalAlpha=p;labelOver(g,DATA.label||'خلف الكواليس',w/2,h-pad*1.2,fs*0.034,'#fff',700,'center',{x:0,y:h*0.80,w:w,h:h*0.20},'#0C0F14',true);g.globalAlpha=1;
 }
 
 function chalkboard(g,t,w,h,s){
@@ -680,7 +771,7 @@ function chalkboard(g,t,w,h,s){
   g.strokeStyle='rgba(255,255,255,0.08)';g.lineWidth=1;
   for(let i=0;i<26;i++){g.beginPath();g.moveTo(0,h*i/26);g.lineTo(w,h*i/26);g.stroke();}
   const steps=DATA.steps||['الخطوة الأولى','الخطوة الثانية','الخطوة الثالثة'];
-  txt(g,DATA.title||'السبورة',w/2,h*0.13,fs*0.05,'#F3F0E4',700);
+  labelOver(g,DATA.title||'السبورة',w/2,h*0.13,fs*0.05,'#F3F0E4',700,'center',{x:0,y:0,w:w,h:h*0.22},'#1F3B2F',true);
   const per=C.duration/(steps.length+0.6);
   steps.forEach((st,i)=>{
     const q=clamp((t-(i+1)*per*0.7)/0.5);if(q<=0)return;
@@ -741,7 +832,7 @@ function blueprintDraw(g,t,w,h,s){
     g.beginPath();g.moveTo(cx+bw/2+bw*0.12,cy-bh/2);g.lineTo(cx+bw/2+bw*0.12,cy+bh/2);g.stroke();
     txt(g,DATA.height||'ارتفاع',cx+bw/2+bw*0.20,cy,fs*0.028,'#7FD3FF',700,'left');
     g.globalAlpha=1;}
-  txt(g,DATA.title||'المخطط',w*0.5,h*0.11,fs*0.045,'#EAF4FF',700);
+  labelOver(g,DATA.title||'المخطط',w*0.5,h*0.11,fs*0.045,'#EAF4FF',700,'center',{x:0,y:0,w:w,h:h*0.20},'#0B2E4F',true);
 }
 
 function neonSign(g,t,w,h,s){
@@ -777,7 +868,7 @@ function spinningPaper(g,t,w,h,s){
   for(let i=0;i<9;i++){const y=-ph/2+ph*0.26+i*ph*0.06;g.beginPath();g.moveTo(-pw*0.42,y);g.lineTo(pw*0.42,y);g.stroke();}
   g.restore();
   if(settle>0){g.globalAlpha=settle;
-    txt(g,DATA.headline||'عنوان الخبر',w/2,h*0.90,fs*0.048,'#1B2338',800);
+    labelOver(g,DATA.headline||'عنوان الخبر',w/2,h*0.90,fs*0.048,'#1B2338',800,'center',{x:0,y:h*0.80,w:w,h:h*0.20},'#E8E2D6',false);
     g.strokeStyle='#D22B2B';g.lineWidth=Math.max(2,3*s);g.beginPath();
     g.ellipse(w/2,h*0.90,Math.min(w*0.42,fs*0.34)*settle,fs*0.055,0,0,7);g.stroke();g.globalAlpha=1;}
 }
@@ -1067,7 +1158,7 @@ function productSpin(g,t,w,h,s){
     g.fillStyle='#3DC8FF';g.beginPath();g.arc(x0,y,fs*0.008,0,7);g.fill();
     txt(g,f.l,x1+side*fs*0.015,y,fs*0.036,'#E8F4FF',700,side>0?'left':'right');
     g.globalAlpha=1;});
-  txt(g,DATA.title||'المنتج',cx,h*0.10,fs*0.05,'#FFFFFF',800);
+  labelOver(g,DATA.title||'المنتج',cx,h*0.10,fs*0.05,'#FFFFFF',800,'center',{x:0,y:0,w:w,h:h*0.20},'#0D1017',true);
   txt(g,DATA.sub||'',cx,h*0.90,fs*0.032,'#7E8FA3',600);
 }
 
@@ -1101,7 +1192,7 @@ function uiCursor(g,t,w,h,s){
   if(click>0&&click<1){g.globalAlpha=0.55*(1-click);g.strokeStyle='#3DC8FF';g.lineWidth=fs*0.008;
     g.beginPath();g.arc(target[0],target[1],fs*0.05*(0.4+click),0,7);g.stroke();g.globalAlpha=1;}
   g.restore();
-  txt(g,DATA.label||'ديمو الواجهة',w*0.5,h*0.93,fs*0.038,'#9FB0C6',700);
+  labelOver(g,DATA.label||'ديمو الواجهة',w*0.5,h*0.93,fs*0.038,'#9FB0C6',700,'center',{x:0,y:h*0.86,w:w,h:h*0.14},'#0B0F16',true);
 }
 
 function overheadRecipe(g,t,w,h,s){
@@ -1124,7 +1215,7 @@ function overheadRecipe(g,t,w,h,s){
     g.fillStyle=['#D24B3F','#6FA84B','#E8C25A','#B07A4A'][i%4];
     g.beginPath();g.arc(px,py,fs*0.016*(1+0.2*(1-q)),0,7);g.fill();
     g.globalAlpha=q;txt(g,it.l,px,py-fs*0.035,fs*0.028,'#F4EFE6',600);g.globalAlpha=1;});
-  txt(g,DATA.title||'الوصفة',cx,h*0.09,fs*0.05,'#F4EFE6',800);
+  labelOver(g,DATA.title||'الوصفة',cx,h*0.09,fs*0.05,'#F4EFE6',800,'center',{x:0,y:0,w:w,h:h*0.20},'#2A2118',true);
   txt(g,DATA.step||'',cx,h*0.90,fs*0.034,'#C9B79A',600);
 }
 
@@ -1136,7 +1227,7 @@ const SCENES={kinetic,liquid,iso,lineStory,donut,paper,chat,metro,route,flap,his
   origamiFold,embroideryStitch,productSpin,uiCursor,overheadRecipe};
 window.drawFrame=function(name,w,h,t){
   const W=w,H=h,fn=SCENES[name]||donut,s=Math.min(W,H)/1080;
-  FRAME={w:W,h:H};
+  FRAME={w:W,h:H,scene:name};
   if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
   x.clearRect(0,0,W,H);
   fn(x,t,W,H,s);
