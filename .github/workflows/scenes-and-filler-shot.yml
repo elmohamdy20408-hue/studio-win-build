@@ -303,6 +303,12 @@ jobs:
           Start-Sleep -Seconds 10
           Shot "03-before-the-cut"
           Raise $proc.MainWindowHandle $proc.Id
+          # A window brought forward is not a window with the keyboard: the
+          # OS keeps the input focus where it was until something is clicked.
+          # This click lands on empty timeline, which moves the playhead and
+          # clears the selection and changes nothing in the edit - the filler
+          # verb falls back to the only clip there is.
+          Click 800 620
           Start-Sleep -Milliseconds 600
           CutFillers
           $wait = [Diagnostics.Stopwatch]::StartNew()
