@@ -25,7 +25,7 @@ ALLOWED = {".png", ".webp", ".jpg", ".jpeg"}
 DEFAULT_SCENE = "productSpin"
 BACKGROUND = "#0D1017"
 DURATION = 3.0
-FPS = 12
+FPS = 30  # the product default; the scene side's own harness may still ask for 12
 
 
 def stop(msg, code=2):
