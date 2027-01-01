@@ -2318,6 +2318,49 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         }
     });
 
+    // A scene can be rendered by name for a QA run, for the same reason a
+    // panel can be opened by name: the window exposes no automation tree on
+    // Windows, and the render button starts disabled until a folder is typed
+    // into a field that typing does not reach. This hands the callback the
+    // values the panel would have and invokes the very callback the button
+    // invokes, so a run exercises the application's own path - the registry,
+    // the data file, render.py, the output file - and not a copy of it.
+    if let Ok(request) = std::env::var("CONCAT_SCENE_RENDER") {
+        match serde_json::from_str::<serde_json::Value>(&request) {
+            Ok(value) => {
+                let field = |name: &str| {
+                    value
+                        .get(name)
+                        .and_then(|said| said.as_str())
+                        .unwrap_or_default()
+                        .to_owned()
+                };
+                let wanted = field("scene");
+                match scene_list.iter().position(|scene| scene.id == wanted) {
+                    Some(index) => {
+                        app.set_scenes_open(true);
+                        app.set_scene_destination(SharedString::from(field("destination")));
+                        log::info!(
+                            "scene render asked for by name: {wanted} into {}",
+                            field("destination")
+                        );
+                        app.invoke_scenes_render(
+                            index as i32,
+                            SharedString::from(field("heading")),
+                            SharedString::from(field("subtitle")),
+                            SharedString::from(field("items")),
+                            value.get("portrait").and_then(|said| said.as_bool()).unwrap_or(false),
+                            SharedString::from(field("image")),
+                            SharedString::from(field("destination")),
+                        );
+                    }
+                    None => log::warn!("CONCAT_SCENE_RENDER names no scene in the registry: {wanted}"),
+                }
+            }
+            Err(error) => log::warn!("CONCAT_SCENE_RENDER is not JSON: {error}"),
+        }
+    }
+
     app.on_content_queue_render(move |source, destination| {
         Shell::with(|_, app| {
             if app.get_motion_busy() { return; }
