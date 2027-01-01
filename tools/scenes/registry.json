@@ -5,6 +5,17 @@
     "subtitle": "string (optional)",
     "items": "[{label, value, value2, time, correct, colour}] (optional)"
   },
+  "fonts": {
+    "display": "Noto Kufi Arabic",
+    "shipped": "fonts/NotoKufiArabic.ttf, SIL Open Font License 1.1",
+    "fallback": [
+      "Noto Kufi Arabic (shipped inside the application, inlined into the scene page)",
+      "Segoe UI",
+      "Tahoma",
+      "sans-serif"
+    ],
+    "note": "a scene names its face with \"font\"; the page draws with the shipped file first and reports which face it actually used, so a clip does not depend on what the machine has installed"
+  },
   "defaults": {
     "aspect": "16x9",
     "duration_s": 3.0,
@@ -16,6 +27,7 @@
     {
       "id": "kinetic",
       "name_ar": "التايبوجرافي الحركي",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "اكتب الكلمات اللي عايزها، كل عنصر يظهر لوحده",
@@ -31,6 +43,7 @@
     {
       "id": "liquid",
       "name_ar": "أشكال سائلة",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
@@ -44,6 +57,7 @@
     {
       "id": "iso",
       "name_ar": "مدينة مكعبات",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
@@ -57,6 +71,7 @@
     {
       "id": "lineStory",
       "name_ar": "قصة الأرقام",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج أرقام: اسم ورقم لكل نقطة",
@@ -73,6 +88,7 @@
     {
       "id": "donut",
       "name_ar": "توزيع النسب",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج أرقام: اسم ونسبة لكل قطاع",
@@ -90,6 +106,7 @@
     {
       "id": "paper",
       "name_ar": "مسرح الورق",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
@@ -103,6 +120,7 @@
     {
       "id": "chat",
       "name_ar": "قصة شات",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج الرسايل: نص كل رسالة",
@@ -116,6 +134,7 @@
     {
       "id": "metro",
       "name_ar": "خريطة مترو",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
@@ -129,6 +148,7 @@
     {
       "id": "route",
       "name_ar": "خريطة رحلة",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب المسافة",
@@ -143,6 +163,7 @@
     {
       "id": "flap",
       "name_ar": "لوحة المطار",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
@@ -156,6 +177,7 @@
     {
       "id": "history",
       "name_ar": "الخط الزمني",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج الأحداث: اسم وسنة لكل حدث",
@@ -171,6 +193,7 @@
     {
       "id": "countdown",
       "name_ar": "قائمة النصايح",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج النصايح: سطر لكل نصيحة",
@@ -184,6 +207,7 @@
     {
       "id": "quiz",
       "name_ar": "سؤال وجواب",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج السؤال والأربع إجابات، وعلّم على الصح",
@@ -199,6 +223,7 @@
     {
       "id": "receipt",
       "name_ar": "فاتورة",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج البنود: اسم ومبلغ",
@@ -214,6 +239,7 @@
     {
       "id": "celebration",
       "name_ar": "تهنئة",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب التهنئة",
@@ -228,6 +254,7 @@
     {
       "id": "matchStats",
       "name_ar": "لوحة المباراة",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج الفريقين والنتيجة والإحصائيات",
@@ -247,6 +274,7 @@
     {
       "id": "islamicGeometry",
       "name_ar": "الزخرفة الإسلامية",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب التهنئة",
@@ -261,6 +289,7 @@
     {
       "id": "logoReveal",
       "name_ar": "كشف الشعار",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الاسم والوصف",
@@ -275,6 +304,7 @@
     {
       "id": "inkCalligraphy",
       "name_ar": "حبر الخط العربي",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
@@ -289,6 +319,7 @@
     {
       "id": "cameraHud",
       "name_ar": "شاشة الكاميرا",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
@@ -302,6 +333,7 @@
     {
       "id": "chalkboard",
       "name_ar": "سبورة الطباشير",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج العنوان والخطوات",
@@ -316,6 +348,7 @@
     {
       "id": "particleWord",
       "name_ar": "كلمة من جزيئات",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
@@ -329,6 +362,7 @@
     {
       "id": "blueprintDraw",
       "name_ar": "المخطط الهندسي",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج المقاسين: العرض والارتفاع",
@@ -344,6 +378,7 @@
     {
       "id": "neonSign",
       "name_ar": "لافتة نيون",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
@@ -358,6 +393,7 @@
     {
       "id": "spinningPaper",
       "name_ar": "الجريدة الدوّارة",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب اسم الجريدة والعنوان",
@@ -372,6 +408,7 @@
     {
       "id": "glitchTitle",
       "name_ar": "عنوان جليتش",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
@@ -386,6 +423,7 @@
     {
       "id": "risoPrint",
       "name_ar": "طباعة ريزو",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب العنوان",
@@ -399,6 +437,7 @@
     {
       "id": "codeTyping",
       "name_ar": "كود بيتكتب",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج سطور الكود",
@@ -413,6 +452,7 @@
     {
       "id": "dayToNight",
       "name_ar": "من الفجر لليل",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة",
@@ -424,6 +464,7 @@
     {
       "id": "mazeSolver",
       "name_ar": "متاهة",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة",
@@ -435,6 +476,7 @@
     {
       "id": "audiogram",
       "name_ar": "موجة بودكاست",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "data",
       "needs_ar": "محتاج العنوان والمتحدث، والموجة لو معاك",
@@ -450,6 +492,7 @@
     {
       "id": "embroideryStitch",
       "name_ar": "تطريز",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
@@ -463,6 +506,7 @@
     {
       "id": "productSpin",
       "name_ar": "بطاقة منتج",
+      "font": "Noto Kufi Arabic",
       "overlay": true,
       "needs": "image",
       "needs_ar": "محتاج صورة المنتج، يفضّل بخلفية شفافة",
@@ -478,6 +522,7 @@
     {
       "id": "uiCursor",
       "name_ar": "ديمو الواجهة",
+      "font": "Noto Kufi Arabic",
       "overlay": true,
       "needs": "image",
       "needs_ar": "محتاج صورة من شاشة البرنامج",
@@ -491,6 +536,7 @@
     {
       "id": "overheadRecipe",
       "name_ar": "وصفة من فوق",
+      "font": "Noto Kufi Arabic",
       "overlay": true,
       "needs": "image",
       "needs_ar": "محتاج صورة الطبق من فوق",
@@ -506,6 +552,7 @@
     {
       "id": "retroTv",
       "name_ar": "تلفزيون قديم",
+      "font": "Noto Kufi Arabic",
       "overlay": false,
       "needs": "none",
       "needs_ar": "مش محتاج حاجة، أو اكتب اسم القناة",
