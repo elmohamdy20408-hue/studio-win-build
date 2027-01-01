@@ -12,27 +12,31 @@ export component PaperCutDialog inherits Modal {
     note: I18n.t("paperCut.note");
     glyph: Glyph.settings;
     surface-width: 900px;
-    surface-height: 780px;
+    // Sized to its content: 780 logical is 897 physical at the display's
+    // scale and the modal caps a sheet at the window less 24, so on a 768-tall
+    // laptop the assemble button sat below the edge. The plan box is the one
+    // that gives - it scrolls - and the rest is tightened to fit 668.
+    surface-height: 0px;
     VerticalLayout {
-        padding: 22px; spacing: 10px;
-        Text { text: I18n.t("paperCut.heading"); font-size: 22px; font-weight: 700; color: Theme.fg; height: 32px; }
-        Text { text: I18n.t("paperCut.intro"); wrap: word-wrap; color: Theme.fg-muted; height: 42px; }
-        Text { text: I18n.t("paperCut.sourcesHeading"); color: Theme.fg; height: 22px; }
-        Rectangle { background: Theme.well; border-width: 1px; border-color: Theme.line; height: 95px;
+        padding: 12px; spacing: 5px;
+        Text { text: I18n.t("paperCut.heading"); font-size: 22px; font-weight: 700; color: Theme.fg; height: 26px; }
+        Text { text: I18n.t("paperCut.intro"); wrap: word-wrap; color: Theme.fg-muted; height: 34px; }
+        Text { text: I18n.t("paperCut.sourcesHeading"); color: Theme.fg; height: 18px; }
+        Rectangle { background: Theme.well; border-width: 1px; border-color: Theme.line; height: 80px;
             Flickable { x: 8px; y: 6px; width: parent.width - 16px; height: parent.height - 12px;
                 viewport-width: self.width;
                 viewport-height: source-list.preferred-height;
                 source-list := TextInput { text: root.sources; width: parent.width; height: self.preferred-height; wrap: word-wrap; color: Theme.fg-muted; font-size: 12px; single-line: false; read-only: true; selection-background-color: Theme.accent; selection-foreground-color: Theme.on-accent; }
             }
         }
-        Text { text: I18n.t("paperCut.lineHint"); color: Theme.fg; height: 22px; }
-        Text { text: I18n.t("paperCut.lineRules"); color: Theme.fg-muted; wrap: word-wrap; height: 38px; }
+        Text { text: I18n.t("paperCut.lineHint"); color: Theme.fg; height: 18px; }
+        Text { text: I18n.t("paperCut.lineRules"); color: Theme.fg-muted; wrap: word-wrap; height: 30px; }
         Rectangle { background: Theme.well; border-width: 1px; border-color: Theme.line; vertical-stretch: 1;
             TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.plan; single-line: false; wrap: word-wrap; color: Theme.fg; font-size: 14px; selection-background-color: Theme.accent; selection-foreground-color: Theme.on-accent; }
         }
         Button { label: root.keep-audio ? I18n.t("paperCut.soundKeep") : I18n.t("paperCut.soundMute"); clicked => { root.keep-audio = !root.keep-audio; } }
-        Text { text: I18n.t("paperCut.reasonsNote"); color: Theme.fg-muted; wrap: word-wrap; height: 38px; }
-        Text { text: I18n.t("paperCut.spikeNote"); color: Theme.fg-muted; wrap: word-wrap; height: 40px; }
+        Text { text: I18n.t("paperCut.reasonsNote"); color: Theme.fg-muted; wrap: word-wrap; height: 30px; }
+        Text { text: I18n.t("paperCut.spikeNote"); color: Theme.fg-muted; wrap: word-wrap; height: 32px; }
         Button { label: I18n.t("paperCut.buildSpike"); enabled: root.plan != ""; clicked => { root.crop-flash(root.plan); } }
         Button { label: I18n.t("paperCut.assemble"); enabled: root.plan != ""; clicked => { root.assemble(root.plan, root.keep-audio); } }
     }
