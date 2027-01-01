@@ -2167,9 +2167,17 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         .iter()
         .map(|scene| SharedString::from(scene.id.as_str()))
         .collect();
+    // In an Arabic interface the registry's own Arabic sentence is the line:
+    // it is written by the people who wrote the scene, and translating it here
+    // would put the same sentence in two places to drift apart. The English
+    // sentence below is the fallback for a registry that carries none.
+    let arabic = i18n::current().starts_with("ar");
     let needs: Vec<SharedString> = scene_list
         .iter()
         .map(|scene| {
+            if arabic && !scene.needs_ar.trim().is_empty() {
+                return SharedString::from(scene.needs_ar.as_str());
+            }
             let wants = match scene.needs {
                 concat_host::scene_image::Need::Nothing => "nothing but the output",
                 concat_host::scene_image::Need::Data => "your words",
