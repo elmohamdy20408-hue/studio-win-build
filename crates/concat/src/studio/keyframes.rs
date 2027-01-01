@@ -2446,6 +2446,11 @@ impl Studio {
                     &keymap::label(&self.prefs, "next-edit"),
                     true,
                 ),
+                // The development plan lives here now rather than in the
+                // title bar: it is a document about the program, not a verb
+                // anyone editing a film reaches for.
+                rule(),
+                row("roadmap", t("titleBar.roadmap"), Glyph::None, "", true),
             ],
             _ => Vec::new(),
         }
