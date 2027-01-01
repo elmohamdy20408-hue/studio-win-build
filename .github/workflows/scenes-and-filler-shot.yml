@@ -71,6 +71,7 @@ jobs:
           using System.Runtime.InteropServices;
           public class W {
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
             [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
@@ -85,6 +86,26 @@ jobs:
             $g.Dispose(); $bmp.Dispose()
             "shot $name" | Tee-Object -FilePath out\run.txt -Append
           }
+          # The runner's own console window sits over everything, and the first
+          # two attempts photographed that console instead of the app. Hiding it
+          # changes nothing the run needs: its output still goes to the log.
+          Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*HostedComputeAgent*" } |
+            ForEach-Object { [W]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }
+          # The screen here is 1024x768 with a taskbar: a window asked for at
+          # 1200x820 is clipped by the panel's own screen. Restore, fit, topmost,
+          # then take the keyboard and say whether it was actually taken.
+          function Raise([IntPtr]$h, [int]$process) {
+            [W]::ShowWindow($h, 9) | Out-Null
+            [W]::MoveWindow($h, 0, 0, 1000, 700, $true) | Out-Null
+            [W]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1000, 700, 0x0040) | Out-Null
+            for ($i = 0; $i -lt 6; $i++) {
+              [W]::SetForegroundWindow($h) | Out-Null
+              try { [Microsoft.VisualBasic.Interaction]::AppActivate($process) | Out-Null } catch {}
+              Start-Sleep -Milliseconds 400
+              if ([W]::GetForegroundWindow() -eq $h) { "foreground: the app" | Tee-Object -FilePath out\run.txt -Append; return }
+            }
+            "foreground: another window holds the keyboard" | Tee-Object -FilePath out\run.txt -Append
+          }
           $env:CONCAT_OPEN = "scenes"
           $proc = Start-Process -FilePath "$env:STUDIO_STAGED\concat.exe" -PassThru -RedirectStandardOutput out\scenes-stdout.txt -RedirectStandardError out\scenes-stderr.txt
           $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -95,14 +116,12 @@ jobs:
             if ($proc.MainWindowHandle -ne 0) { break }
           }
           if ($proc.MainWindowHandle -eq 0) { throw "the app opened no window" }
-          # The runner's own console window sits over everything, and the
-          # first attempt at this photographed that console instead of the
-          # panel. Restore, then topmost, then foreground.
-          [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
-          [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1200, 820, $true) | Out-Null
-          [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1200, 820, 0x0040) | Out-Null
-          [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          Raise $proc.MainWindowHandle $proc.Id
           Start-Sleep -Seconds 10
+          $proc.Refresh()
+          # A panel that panics is a red run with the line, never a photograph
+          # of a desktop with nothing on it.
+          if ($proc.HasExited) { throw "the app exited $($proc.ExitCode) after the panel was asked for; see scenes-stderr.txt" }
           Shot "01-scenes-panel"
           $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
@@ -119,6 +138,7 @@ jobs:
           using System.Runtime.InteropServices;
           public class W {
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
             [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
@@ -133,6 +153,46 @@ jobs:
             $g.Dispose(); $bmp.Dispose()
             "shot $name" | Tee-Object -FilePath out\run.txt -Append
           }
+          # The runner's own console window sits over everything, and the first
+          # two attempts photographed that console instead of the app. Hiding it
+          # changes nothing the run needs: its output still goes to the log.
+          Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*HostedComputeAgent*" } |
+            ForEach-Object { [W]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }
+          # The screen here is 1024x768 with a taskbar: a window asked for at
+          # 1200x820 is clipped by the panel's own screen. Restore, fit, topmost,
+          # then take the keyboard and say whether it was actually taken.
+          function Raise([IntPtr]$h, [int]$process) {
+            [W]::ShowWindow($h, 9) | Out-Null
+            [W]::MoveWindow($h, 0, 0, 1000, 700, $true) | Out-Null
+            [W]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1000, 700, 0x0040) | Out-Null
+            for ($i = 0; $i -lt 6; $i++) {
+              [W]::SetForegroundWindow($h) | Out-Null
+              try { [Microsoft.VisualBasic.Interaction]::AppActivate($process) | Out-Null } catch {}
+              Start-Sleep -Milliseconds 400
+              if ([W]::GetForegroundWindow() -eq $h) { "foreground: the app" | Tee-Object -FilePath out\run.txt -Append; return }
+            }
+            "foreground: another window holds the keyboard" | Tee-Object -FilePath out\run.txt -Append
+          }
+          # Ctrl+Shift+F through the OS input queue. SendKeys needs the window
+          # to hold the keyboard and on a runner with nobody at the screen it
+          # often does not; keybd_event carries the modifiers itself.
+          function CutFillers {
+            [W]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero)
+            [W]::keybd_event(0x10, 0, 0, [UIntPtr]::Zero)
+            [W]::keybd_event(0x46, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 80
+            [W]::keybd_event(0x46, 0, 2, [UIntPtr]::Zero)
+            [W]::keybd_event(0x10, 0, 2, [UIntPtr]::Zero)
+            [W]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
+          }
+          # The pass writes one line per span before it cuts anything, so the
+          # log is the honest answer to "did the chord arrive". A second press
+          # is only ever made when no line appeared, which means no cut ran.
+          $logdir = Join-Path $env:LOCALAPPDATA "app.concat.editor\logs"
+          function CutRan {
+            if (-not (Test-Path $logdir)) { return $false }
+            return [bool](Select-String -Path (Join-Path $logdir "*.log") -Pattern "cut fillers" -SimpleMatch -Quiet -ErrorAction SilentlyContinue)
+          }
           $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
           $proc = Start-Process -FilePath "$env:STUDIO_STAGED\concat.exe" -PassThru -RedirectStandardOutput out\app-stdout.txt -RedirectStandardError out\app-stderr.txt
           $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -143,13 +203,7 @@ jobs:
             if ($proc.MainWindowHandle -ne 0) { break }
           }
           if ($proc.MainWindowHandle -eq 0) { throw "the app opened no window" }
-          # The runner's own console window sits over everything, and the
-          # first attempt at this photographed that console instead of the
-          # panel. Restore, then topmost, then foreground.
-          [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
-          [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1200, 820, $true) | Out-Null
-          [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1200, 820, 0x0040) | Out-Null
-          [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          Raise $proc.MainWindowHandle $proc.Id
           Start-Sleep -Seconds 8
           $clip = Join-Path $env:USERPROFILE "clip.mp4"
           python .github\gui_export_project.py import $clip
@@ -169,16 +223,22 @@ jobs:
             if ($proc.MainWindowHandle -ne 0) { break }
           }
           if ($proc.MainWindowHandle -eq 0) { throw "the app opened no window on the project" }
-          [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
-          [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1200, 820, $true) | Out-Null
-          [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1200, 820, 0x0040) | Out-Null
-          [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          Raise $proc.MainWindowHandle $proc.Id
           Start-Sleep -Seconds 10
           Shot "02-before-the-cut"
-          [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          Raise $proc.MainWindowHandle $proc.Id
           Start-Sleep -Milliseconds 500
-          [System.Windows.Forms.SendKeys]::SendWait('^+f')
-          Start-Sleep -Seconds 3
+          CutFillers
+          $wait = [Diagnostics.Stopwatch]::StartNew()
+          while ($wait.Elapsed.TotalSeconds -lt 20 -and -not (CutRan)) { Start-Sleep -Milliseconds 500 }
+          if (-not (CutRan)) {
+            "the chord left no line in the log; pressing once more" | Tee-Object -FilePath out\run.txt -Append
+            Raise $proc.MainWindowHandle $proc.Id
+            CutFillers
+            $wait = [Diagnostics.Stopwatch]::StartNew()
+            while ($wait.Elapsed.TotalSeconds -lt 20 -and -not (CutRan)) { Start-Sleep -Milliseconds 500 }
+          }
+          Start-Sleep -Seconds 2
           Shot "03-after-the-cut"
           $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
