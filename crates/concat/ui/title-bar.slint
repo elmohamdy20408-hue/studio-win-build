@@ -212,13 +212,13 @@ export component TitleBar inherits Rectangle {
         y: 0;
         width: parent.width;
         height: parent.height;
-        padding-left: root.macos ? 80px : 8px;
+        padding-left: root.macos ? 80px : 4px;
         // No right padding when the strip ends in its own buttons: the close
         // button belongs in the corner, not eight pixels shy of it.
         // Room for the buttons anchored below, so nothing the row carries runs
         // under them.
         padding-right: root.own-buttons ? 144px : 8px;
-        spacing: 2px;
+        spacing: 1px;
 
         // No mark and no wordmark: the strip opens on the menus. A window
         // does not need to say whose it is on every frame, and the launch
@@ -328,7 +328,10 @@ export component TitleBar inherits Rectangle {
                     // what was left was nothing: the name drew as three dots
                     // beside a strip with room to spare. A floor of its own is
                     // what makes it draw, and it still elides below that.
-                    min-width: 90px;
+                    // A floor that keeps the name drawn, low enough that on a
+                    // 1024-wide laptop the strip's contents still fit beside
+                    // the window buttons instead of running under them.
+                    min-width: 70px;
                 }
             }
 
@@ -499,24 +502,32 @@ export component TitleBar inherits Rectangle {
     // and the row's right padding keeps its own contents out from under them.
     // Full height of the strip, no vertical centring: a caption button's
     // target is the whole strip height, corner included.
-    if root.own-buttons: HorizontalLayout {
+    if root.own-buttons: Rectangle {
         x: parent.width - 138px;
         y: 0;
         width: 138px;
         height: parent.height;
-        spacing: 0px;
-        WindowButton {
-            glyph: Glyph.minus;
-            clicked => { root.minimize(); }
-        }
-        WindowButton {
-            glyph: root.maximized ? Glyph.copy : Glyph.maximize;
-            clicked => { root.toggle-maximize(); }
-        }
-        WindowButton {
-            glyph: Glyph.close;
-            danger: true;
-            clicked => { root.close(); }
+        // Its own ground, the strip's: if the row ever overflows past its
+        // padding, what runs under the corner is hidden rather than drawn
+        // through the buttons.
+        background: root.deep ? Theme.launch-page : Theme.page;
+        HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            spacing: 0px;
+            WindowButton {
+                glyph: Glyph.minus;
+                clicked => { root.minimize(); }
+            }
+            WindowButton {
+                glyph: root.maximized ? Glyph.copy : Glyph.maximize;
+                clicked => { root.toggle-maximize(); }
+            }
+            WindowButton {
+                glyph: Glyph.close;
+                danger: true;
+                clicked => { root.close(); }
+            }
         }
     }
 }
