@@ -2270,7 +2270,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     .duration_since(std::time::UNIX_EPOCH)
                     .map(|elapsed| elapsed.as_secs())
                     .unwrap_or(0);
-                let output = folder.join(format!("{}-{stamp}.mov", scene.id));
+                let output = folder.join(format!("{}-{stamp}.{}", scene.id, scene.extension()));
                 let items = concat_host::scene_image::items_from_lines(&items);
                 let words = match concat_host::scene_image::data_file(&folder, &title, &subtitle, &items) {
                     Ok(path) => path,
