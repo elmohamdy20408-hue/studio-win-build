@@ -35,6 +35,18 @@ jobs:
         with:
           ref: ${{ inputs.source_ref }}
 
+      # The window is built by the Slint interpreter, which reaches properties
+      # by name, and it only answers for public ones: a plain `property` is
+      # private and setting it panics with NoSuchProperty at the moment it is
+      # pressed. cargo check cannot see it, so this reads the tree instead -
+      # every property the application sets, against how it is declared.
+      - name: Every property the application sets is public
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python scripts/check-shim-properties.py `
+            crates/concat-ui/src/shim_wrappers.rs crates/concat/ui crates/concat/src
+
       - name: The pinned toolchain
         id: toolchain
         shell: bash
