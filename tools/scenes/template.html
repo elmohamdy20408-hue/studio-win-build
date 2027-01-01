@@ -121,11 +121,15 @@ const CONTRAST={'display':3.0,'secondary':4.5};
 const MICRO_FLOOR=0.025;
 let FRAME={w:1920,h:1080};
 
+window.MICRO_DROPS=[];
+
 function microTxt(g,str,px,py,size,color,weight,align){
   const floor=FRAME.h*MICRO_FLOOR;
   if(size<floor){
+    const said=String(str).slice(0,40);
+    window.MICRO_DROPS.push(said + ' at ' + size.toFixed(1) + 'px');
     console.info('scene text: dropped a micro-label at ' + size.toFixed(1) + 'px, under the '
-                 + floor.toFixed(1) + 'px floor: ' + String(str).slice(0,40));
+                 + floor.toFixed(1) + 'px floor: ' + said);
     return false;
   }
   txt(g,str,px,py,size,color,weight,align);
@@ -274,7 +278,10 @@ function kinetic(g,t,w,h,s){
   bg(g,w,h,words[i][1]||'#FF4B2B');
   const fit=TITLE_FIT[w>h?'16x9':'9x16'];
   const line=fitLine(g,words[i][0],C.font_weight||900,w*fit.fill,h*fit.maxH);
-  const k=1+1.4*(1-(p>=1?1:1-Math.pow(1-p,3)));
+  /* The line is fitted to 80% of the width, so a zoom that goes past 1.25x
+     pushes it off the frame - which is what a still at 2 s was showing. The
+     zoom now grows into the fitted size and holds it. */
+  const k=0.55+0.45*ease(p);
   g.save();g.translate(w/2,h/2);g.scale(k,k);
   if(line) drawLine(g,line,0,0,words[i][2]||'#fff');
   g.restore();
