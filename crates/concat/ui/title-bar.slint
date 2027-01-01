@@ -330,7 +330,10 @@ export component TitleBar inherits Rectangle {
                 }
             }
 
-            VerticalLayout {
+            // On a narrow strip the save state is what gives way, not the
+            // project's name: a strip that shows the project and hides its
+            // save state is readable, and one that shows three dots is not.
+            if root.width > 1200px: VerticalLayout {
                 alignment: center;
                 Text {
                     text: root.status;
