@@ -2,9 +2,9 @@
 #
 # A lane that cannot compile its own work needs somewhere to run a test
 # target, and the release workflows build the app rather than the tests.
-# This does one thing: on the branch you name, run the filler cut's tests
-# and build the host crate they live in. Nothing here produces an artifact
-# that ships.
+# This does one thing: on the branch you name, run the scene image hand-off's
+# tests and build the host crate they live in. Nothing here produces an
+# artifact that ships.
 name: scene-image-check
 on:
   workflow_dispatch:
