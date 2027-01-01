@@ -82,6 +82,12 @@ pub struct Scene {
     /// panel shows the registry's words rather than translating them, so the
     /// sentence lives in one place and cannot drift.
     pub needs_ar: String,
+    /// What the scene is called in Arabic, when the registry names it. The
+    /// list shows this beside the id, so a person reads a name in their own
+    /// language while the id stays on screen for our notes and the command
+    /// line. Empty when the registry carries none, and then the id stands
+    /// alone exactly as it did before.
+    pub name_ar: String,
 }
 
 /// The scenes the window offers, read from the scene side's registry.
@@ -127,12 +133,18 @@ pub fn scenes(registry: &str) -> Result<Vec<Scene>, String> {
             .and_then(|said| said.as_str())
             .unwrap_or_default()
             .to_owned();
+        let name_ar = entry
+            .get("name_ar")
+            .and_then(|said| said.as_str())
+            .unwrap_or_default()
+            .to_owned();
         scenes.push(Scene {
             id: id.to_owned(),
             needs,
             keys,
             on_missing_key,
             needs_ar,
+            name_ar,
         });
     }
     if scenes.is_empty() {
@@ -489,7 +501,7 @@ mod tests {
       "schema": 1,
       "scene_count": 3,
       "scenes": [
-        {"id": "kinetic", "needs": "none", "data_keys": ["title"], "on_missing_key": "falls back"},
+        {"id": "kinetic", "name_ar": "التايبوجرافي الحركي", "needs": "none", "data_keys": ["title"], "on_missing_key": "falls back"},
         {"id": "lineStory", "needs": "data", "data_keys": ["title", "items[].label"], "on_missing_key": "draws nothing"},
         {"id": "productSpin", "needs": "image", "data_keys": ["title"], "on_missing_key": "uses a cube"}
       ]
@@ -505,6 +517,10 @@ mod tests {
         assert_eq!(scenes[1].keys, vec!["title".to_owned(), "items[].label".to_owned()]);
         assert_eq!(scenes[2].needs, Need::Image);
         assert_eq!(scenes[2].on_missing_key, "uses a cube");
+        // The Arabic name comes from the registry or it is absent; a registry
+        // without one must not make the list show an empty row.
+        assert_eq!(scenes[0].name_ar, "التايبوجرافي الحركي");
+        assert_eq!(scenes[1].name_ar, "");
     }
 
     #[test]
