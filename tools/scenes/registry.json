@@ -17,7 +17,7 @@
       "id": "kinetic",
       "name_ar": "التايبوجرافي الحركي",
       "needs": "none",
-      "needs_ar": "مش محتاج حاجة، أو اكتب الكلمات",
+      "needs_ar": "اكتب الكلمات اللي عايزها، كل عنصر يظهر لوحده",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene kinetic --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -31,7 +31,7 @@
       "id": "liquid",
       "name_ar": "أشكال سائلة",
       "needs": "none",
-      "needs_ar": "مش محتاج حاجة",
+      "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene liquid --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -43,7 +43,7 @@
       "id": "iso",
       "name_ar": "مدينة مكعبات",
       "needs": "none",
-      "needs_ar": "مش محتاج حاجة",
+      "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene iso --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -86,7 +86,7 @@
       "id": "paper",
       "name_ar": "مسرح الورق",
       "needs": "none",
-      "needs_ar": "مش محتاج حاجة",
+      "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene paper --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -110,7 +110,7 @@
       "id": "metro",
       "name_ar": "خريطة مترو",
       "needs": "none",
-      "needs_ar": "مش محتاج حاجة",
+      "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene metro --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -271,7 +271,7 @@
       "id": "cameraHud",
       "name_ar": "شاشة الكاميرا",
       "needs": "none",
-      "needs_ar": "مش محتاج حاجة",
+      "needs_ar": "مش محتاج حاجة، وبياخد عنوان بس",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene cameraHud --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
