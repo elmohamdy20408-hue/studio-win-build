@@ -27,6 +27,37 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CHROME = cdp.find_chrome()
 SIZES = {"16x9": (1920, 1080), "9x16": (1080, 1920)}
 
+def find_encoder(named=None):
+    """The ffmpeg this render encodes with, resolved rather than assumed.
+
+    `ffmpeg` on its own is found on the system's PATH, and a freshly installed
+    copy of the application has nothing called ffmpeg on PATH: the encoder
+    ships beside the executable and nobody told the renderer where. The failure
+    that produced was a FileNotFoundError on the last step of every scene, with
+    no clip and no sentence saying why.
+
+    In order: a path handed in by the caller, then beside the application's own
+    executable, then beside this script, then PATH. Failing all four is an
+    error that names every place it looked, because a search that fails
+    silently is worse than no search.
+    """
+    looked = []
+    if named:
+        looked.append(named)
+        if os.path.isfile(named):
+            return named
+    here = os.path.dirname(os.path.abspath(__file__))
+    beside_script = os.path.join(here, "ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+    looked.append(beside_script)
+    if os.path.isfile(beside_script):
+        return beside_script
+    on_path = shutil.which("ffmpeg")
+    looked.append("ffmpeg on PATH")
+    if on_path:
+        return on_path
+    raise SystemExit("no ffmpeg: looked at " + ", ".join(looked))
+
+
 
 def load_data(path, kind):
     if not path:
@@ -63,8 +94,12 @@ def build_html(scene, cfg, tmp):
     return "file://" + html
 
 
-def render(scene, base, data, bg, duration, fps, aspect, image=None):
+def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None):
     alpha = bg == "none"
+    encoder = find_encoder(ffmpeg)
+    probe = os.path.join(os.path.dirname(encoder), "ffprobe.exe" if os.name == "nt" else "ffprobe")
+    if not os.path.isfile(probe):
+        probe = shutil.which("ffprobe") or "ffprobe"
     tmp = tempfile.mkdtemp(prefix="scene-")
     cfg = {"data": data, "bg": bg, "duration": duration}
     if image:
@@ -84,7 +119,7 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None):
             cdp.capture(chrome, url, draws, w, h, frame_dir, alpha=alpha)
             ext = "mov" if alpha else "mp4"
             out = f"{base}-{name}.{ext}"
-            enc = ["ffmpeg", "-y", "-v", "error", "-framerate", f"{poses/duration:.6f}",
+            enc = [encoder, "-y", "-v", "error", "-framerate", f"{poses/duration:.6f}",
                    "-i", os.path.join(frame_dir, "f%02d.png")]
             if alpha:
                 # VP9 and VP8 both drop the alpha plane in this ffmpeg build; ProRes 4444
@@ -93,10 +128,14 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None):
                         "-vendor", "apl0", "-bits_per_mb", "6000", out]
             else:
                 enc += ["-vf", "format=yuv420p", "-c:v", "libx264", "-crf", "20", out]
-            subprocess.run(enc, check=True, capture_output=True)
-            real = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+            try:
+                subprocess.run(enc, check=True, capture_output=True)
+            except (OSError, subprocess.CalledProcessError) as error:
+                # The arguments are what tell a wrong path from a missing one.
+                raise SystemExit(f"ffmpeg failed ({error}): " + " ".join(enc))
+            real = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration",
                                    "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip()
-            pix = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+            pix = subprocess.run([probe, "-v", "error", "-select_streams", "v:0", "-show_entries",
                                   "stream=pix_fmt", "-of", "csv=p=0", out],
                                  capture_output=True, text=True).stdout.strip()
             outs.append({"aspect": name, "size": f"{w}x{h}", "path": os.path.abspath(out),
