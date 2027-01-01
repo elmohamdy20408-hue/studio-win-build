@@ -424,6 +424,18 @@ pub fn command(python: &Path, script: &Path, request: &Request) -> Result<Comman
         ));
     }
     command.arg("--data").arg(&request.data);
+    // The encoder ships beside the application, and the renderer resolves it
+    // rather than assuming it is on PATH - but the application is the one that
+    // knows where its own copy sits, so it says: an optional --ffmpeg, used
+    // when given, with the renderer's own search as the fallback.
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(folder) = exe.parent() {
+            let beside = folder.join(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" });
+            if beside.is_file() {
+                command.arg("--ffmpeg").arg(&beside);
+            }
+        }
+    }
     if let Some(aspect) = request.aspect {
         command.arg("--aspect").arg(aspect.name());
     }
