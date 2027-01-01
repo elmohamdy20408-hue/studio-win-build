@@ -59,7 +59,29 @@ jobs:
           } | ConvertTo-Json -Compress
           "request: $request" | Tee-Object -FilePath out\run.txt -Append
           $env:CONCAT_SCENE_RENDER = $request
-          $proc = Start-Process -FilePath $app.FullName -PassThru -RedirectStandardOutput out\app-stdout.txt -RedirectStandardError out\app-stderr.txt
+          # The window has to be on a project, not on the launch screen: the
+          # render callback reaches the studio's own state, and a window with
+          # no project open has none to reach. The first attempt ran the app
+          # bare, the callback ran, and nothing happened and said nothing.
+          $env:STUDIO_STAGED = $app.DirectoryName
+          $ff = Join-Path $app.DirectoryName "ffmpeg.exe"
+          $clip = Join-Path $env:USERPROFILE "clip.mp4"
+          & $ff -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3" -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -y $clip
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clip)) { throw "the fixture clip was not made" }
+          python .github\gui_export_project.py enable
+          if ($LASTEXITCODE -ne 0) { throw "could not enable the loopback API" }
+          $warm = Start-Process -FilePath $app.FullName -PassThru -RedirectStandardOutput out\warm-out.txt -RedirectStandardError out\warm-err.txt
+          Start-Sleep -Seconds 20
+          python .github\gui_export_project.py import $clip
+          if ($LASTEXITCODE -ne 0) { throw "could not seed the fixture project" }
+          Start-Sleep -Seconds 3
+          $warm.CloseMainWindow() | Out-Null
+          Start-Sleep -Seconds 4
+          if (-not $warm.HasExited) { $warm.Kill() }
+          $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
+          if (-not (Test-Path $project)) { throw "the fixture project was not created at $project" }
+          "project: $project" | Tee-Object -FilePath out\run.txt -Append
+          $proc = Start-Process -FilePath $app.FullName -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\app-stdout.txt -RedirectStandardError out\app-stderr.txt
           $sw = [Diagnostics.Stopwatch]::StartNew()
           $file = $null
           while ($sw.Elapsed.TotalSeconds -lt 300) {
