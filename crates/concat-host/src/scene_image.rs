@@ -77,6 +77,11 @@ pub struct Scene {
     pub keys: Vec<String>,
     /// What it does when one of them is absent, in the scene side's words.
     pub on_missing_key: String,
+    /// The same need said in Arabic, when the registry carries it. Empty when
+    /// it does not, and then the window writes its own English sentence: the
+    /// panel shows the registry's words rather than translating them, so the
+    /// sentence lives in one place and cannot drift.
+    pub needs_ar: String,
 }
 
 /// The scenes the window offers, read from the scene side's registry.
@@ -117,11 +122,17 @@ pub fn scenes(registry: &str) -> Result<Vec<Scene>, String> {
             .and_then(|said| said.as_str())
             .unwrap_or_default()
             .to_owned();
+        let needs_ar = entry
+            .get("needs_ar")
+            .and_then(|said| said.as_str())
+            .unwrap_or_default()
+            .to_owned();
         scenes.push(Scene {
             id: id.to_owned(),
             needs,
             keys,
             on_missing_key,
+            needs_ar,
         });
     }
     if scenes.is_empty() {
