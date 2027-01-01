@@ -1,0 +1,163 @@
+# Photographs of two things that have never been seen on screen: the scenes
+# panel, and the «آآآه» cut with its Arabic strings.
+#
+# The window draws its own controls and exposes no automation tree on Windows,
+# so nothing here presses a button: the scenes panel is opened by name through
+# CONCAT_OPEN, which is the hook this lane added for exactly this, and the
+# filler cut is run by its own chord, Ctrl+Shift+F, after the fixture project
+# is seeded through the app's loopback API.
+#
+# The fixture's sound is three held tones with quiet either side, which is
+# what the detector looks for: a flat stretch standing between two gaps. So a
+# working cut reports three, and the toast carries the count, the duration and
+# the Ctrl+Z line. A run that reports zero has either a broken fixture or a
+# broken detector, and either way the screenshot says so.
+name: scenes-and-filler-shot
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Run holding the templates-stage artifact to photograph
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  shot:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: templates-stage
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: stage
+
+      - name: The fixture's sound, and the project it goes in
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $app = Get-ChildItem stage -Recurse -Filter concat.exe | Select-Object -First 1
+          if (-not $app) { throw "no concat.exe in the staged build" }
+          "staged: $($app.FullName)" | Tee-Object -FilePath out\run.txt
+          $ff = Join-Path $app.DirectoryName "ffmpeg.exe"
+          if (-not (Test-Path $ff)) { throw "the staged build has no ffmpeg.exe" }
+          $clip = Join-Path $env:USERPROFILE "clip.mp4"
+          # Three held tones, 0.6 s each, with quiet either side: the shape the
+          # filler detector is built to find, and nothing else in the sound.
+          $sound = "0.4*sin(2*PI*220*t)*(between(t,0.5,1.1)+between(t,1.9,2.5)+between(t,3.3,3.9))"
+          & $ff -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=4.6" -f lavfi -i "aevalsrc='$sound':s=48000:d=4.6" -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -c:a aac -shortest -y $clip
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clip)) { throw "the fixture clip was not made" }
+          "fixture: $clip $((Get-Item $clip).Length) bytes" | Tee-Object -FilePath out\run.txt -Append
+          "STUDIO_STAGED=$($app.DirectoryName)" | Out-File -Append $env:GITHUB_ENV
+          python .github\gui_export_project.py enable
+          if ($LASTEXITCODE -ne 0) { throw "could not enable the fixture's loopback API" }
+
+      - name: The scenes panel, opened by name
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class W {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+          }
+          "@
+          function Shot([string]$name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:GITHUB_WORKSPACE\out\$name.png")
+            $g.Dispose(); $bmp.Dispose()
+            "shot $name" | Tee-Object -FilePath out\run.txt -Append
+          }
+          $env:CONCAT_OPEN = "scenes"
+          $proc = Start-Process -FilePath "$env:STUDIO_STAGED\concat.exe" -PassThru -RedirectStandardOutput out\scenes-stdout.txt -RedirectStandardError out\scenes-stderr.txt
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          while ($sw.Elapsed.TotalSeconds -lt 120) {
+            Start-Sleep -Milliseconds 700
+            $proc.Refresh()
+            if ($proc.HasExited) { throw "the app exited $($proc.ExitCode)" }
+            if ($proc.MainWindowHandle -ne 0) { break }
+          }
+          if ($proc.MainWindowHandle -eq 0) { throw "the app opened no window" }
+          [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1200, 820, $true) | Out-Null
+          [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 10
+          Shot "01-scenes-panel"
+          $proc.CloseMainWindow() | Out-Null
+          Start-Sleep -Seconds 4
+          if (-not $proc.HasExited) { $proc.Kill() }
+          Remove-Item Env:\CONCAT_OPEN
+
+      - name: The filler cut, run by its own chord
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class W {
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
+          }
+          "@
+          function Shot([string]$name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:GITHUB_WORKSPACE\out\$name.png")
+            $g.Dispose(); $bmp.Dispose()
+            "shot $name" | Tee-Object -FilePath out\run.txt -Append
+          }
+          $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
+          $proc = Start-Process -FilePath "$env:STUDIO_STAGED\concat.exe" -PassThru -RedirectStandardOutput out\app-stdout.txt -RedirectStandardError out\app-stderr.txt
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          while ($sw.Elapsed.TotalSeconds -lt 120) {
+            Start-Sleep -Milliseconds 700
+            $proc.Refresh()
+            if ($proc.HasExited) { throw "the app exited $($proc.ExitCode)" }
+            if ($proc.MainWindowHandle -ne 0) { break }
+          }
+          if ($proc.MainWindowHandle -eq 0) { throw "the app opened no window" }
+          [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1200, 820, $true) | Out-Null
+          [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 8
+          $clip = Join-Path $env:USERPROFILE "clip.mp4"
+          python .github\gui_export_project.py import $clip
+          if ($LASTEXITCODE -ne 0) { throw "could not seed the fixture project" }
+          Start-Sleep -Seconds 4
+          Shot "02-before-the-cut"
+          [W]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+          Start-Sleep -Milliseconds 500
+          [System.Windows.Forms.SendKeys]::SendWait('^+f')
+          Start-Sleep -Seconds 3
+          Shot "03-after-the-cut"
+          $proc.CloseMainWindow() | Out-Null
+          Start-Sleep -Seconds 4
+          if (-not $proc.HasExited) { $proc.Kill() }
+          # The per-span lines the cut writes, if the build keeps a log.
+          $logs = Join-Path $env:LOCALAPPDATA "app.concat.editor\logs"
+          if (Test-Path $logs) { Copy-Item "$logs\*" out\ -Force -ErrorAction SilentlyContinue }
+          Get-ChildItem out | Select-Object Name, Length | Format-Table -AutoSize | Out-String | Tee-Object -FilePath out\run.txt -Append
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scenes-and-filler-shots
+          path: out/*
+          if-no-files-found: warn
