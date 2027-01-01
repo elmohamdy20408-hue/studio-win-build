@@ -297,14 +297,20 @@ function liquid(g,t,w,h,s){
 }
 function iso(g,t,w,h,s){
   bg(g,w,h,'#F4F1EA');
-  const cs=Math.min(w,h)*0.052, ox=w/2, oy=h*0.62, cubes=[];
+  /* The caption band is declared before the drawing and the drawing is laid out
+     inside what is left, so no amount of growth in the animation can reach the
+     text. A band is the caption's ink plus a margin, not a paint order. */
+  const caption=Math.max(Math.min(w,h)*0.045,h*SUB_FLOOR);
+  const band=caption*1.9;
+  const area=h-band, oy=area*0.62;
+  const cs=Math.min(w,h)*0.052, ox=w/2, cubes=[];
   for(let r=0;r<4;r++)for(let q=0;q<4;q++)cubes.push([q,r]);
   cubes.forEach((cb,idx)=>{const p=clamp((t-idx*0.09)/0.45);if(p<=0)return;
     const cx=ox+(cb[0]-cb[1])*cs*1.5, cy=oy+(cb[0]+cb[1])*cs*0.75-(cb[0]+cb[1])*cs*0.08, hgt=cs*1.6*ease(p), wd=cs*1.5, hh=cs*0.75;
     g.fillStyle='#2E3A59';g.beginPath();g.moveTo(cx,cy-hgt);g.lineTo(cx+wd,cy-hgt+hh);g.lineTo(cx,cy-hgt+2*hh);g.lineTo(cx-wd,cy-hgt+hh);g.closePath();g.fill();
     g.fillStyle='#1B2338';g.beginPath();g.moveTo(cx-wd,cy-hgt+hh);g.lineTo(cx,cy-hgt+2*hh);g.lineTo(cx,cy+2*hh);g.lineTo(cx-wd,cy+hh);g.closePath();g.fill();
     g.fillStyle='#3E4F7A';g.beginPath();g.moveTo(cx+wd,cy-hgt+hh);g.lineTo(cx,cy-hgt+2*hh);g.lineTo(cx,cy+2*hh);g.lineTo(cx+wd,cy+hh);g.closePath();g.fill();});
-  fitTxt(g,DATA.title||'المدينة الأيزومترية',w/2,h*0.90,w,h,'#1B2338','caption',Math.min(w,h)*0.045);
+  fitTxt(g,DATA.title||'المدينة الأيزومترية',w/2,area+band*0.55,w,h,'#1B2338','caption',caption);
 }
 function lineStory(g,t,w,h,s){
   bg(g,w,h,'#101820');
