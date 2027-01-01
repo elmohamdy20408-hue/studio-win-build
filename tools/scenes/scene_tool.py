@@ -87,22 +87,34 @@ def data_uri(path):
     return f"data:{mime};base64," + base64.b64encode(open(path, "rb").read()).decode()
 
 
-def find_font():
-    """The display face shipped with the application, and every place looked for.
+FACE_FILES = (("Tajawal-Regular.ttf", 400), ("Tajawal-Black.ttf", 900))
 
-    It is inlined into the page as a data URI, the same way the picture is, so a
-    clip is identical on a machine with no Arabic display font installed and one
-    with several. Absent is not fatal: the page falls back down its own stack and
-    says which face it drew with.
+
+def find_fonts():
+    """The display faces shipped with the application, one file per weight.
+
+    They are inlined into the page as data URIs, the same way the picture is, so
+    a clip is identical on a machine with no Arabic display font installed and
+    one with several. A variable font was tried first and its weight axis was
+    not applied by the canvas, which is a title card that asks for 900 and draws
+    400; a file per weight has no such ambiguity.
     """
     here = os.path.dirname(os.path.abspath(__file__))
+    roots = (os.path.join(here, "fonts"),
+             os.path.join(os.path.dirname(os.path.dirname(here)), "fonts"))
     looked = []
-    for candidate in (os.path.join(here, "fonts", "NotoKufiArabic.ttf"),
-                      os.path.join(os.path.dirname(os.path.dirname(here)), "fonts", "NotoKufiArabic.ttf")):
-        looked.append(candidate)
-        if os.path.isfile(candidate):
-            return candidate, looked
-    return None, looked
+    faces = []
+    for name, weight in FACE_FILES:
+        found = None
+        for root in roots:
+            candidate = os.path.join(root, name)
+            looked.append(candidate)
+            if os.path.isfile(candidate):
+                found = candidate
+                break
+        if found:
+            faces.append({"weight": weight, "path": found})
+    return faces, looked
 
 
 def font_data_uri(path):
@@ -137,7 +149,7 @@ def h264_encoder(encoder):
     return None
 
 
-def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None, font_family=None):
+def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None, font_family=None, font_weight=None):
     alpha = bg == "none"
     encoder = find_encoder(ffmpeg)
     probe = os.path.join(os.path.dirname(encoder), "ffprobe.exe" if os.name == "nt" else "ffprobe")
@@ -145,15 +157,19 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None
         probe = shutil.which("ffprobe") or "ffprobe"
     tmp = tempfile.mkdtemp(prefix="scene-")
     cfg = {"data": data, "bg": bg, "duration": duration}
-    face, looked_for_face = find_font()
-    cfg["font_family"] = font_family or "Noto Kufi Arabic"
-    if face:
-        cfg["font_data"] = font_data_uri(face)
-        print(f"scene face: shipped {os.path.basename(face)} ({os.path.getsize(face)} bytes), "
-              f"registry asks for {cfg['font_family']}", flush=True)
+    faces, looked_for_face = find_fonts()
+    cfg["font_family"] = font_family or "Tajawal"
+    cfg["font_weight"] = font_weight or 900
+    if faces:
+        cfg["font_faces"] = [{"weight": face["weight"], "data": font_data_uri(face["path"])}
+                             for face in faces]
+        print("scene face: shipped " + ", ".join(
+                  f"{os.path.basename(face['path'])} w{face['weight']} ({os.path.getsize(face['path'])} bytes)"
+                  for face in faces)
+              + f"; registry asks for {cfg['font_family']} at {cfg['font_weight']}", flush=True)
     else:
         print("scene face: nothing shipped, looked at " + ", ".join(looked_for_face)
-              + f"; the page will fall back and report what it got", flush=True)
+              + "; the page will fall back and report what it got", flush=True)
     if image:
         cfg["image"] = data_uri(image)   # local file, inlined into the page: no network, nothing copied out
     url = build_html(scene, cfg, tmp)
