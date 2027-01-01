@@ -15,7 +15,10 @@ ORDER = ["kinetic", "liquid", "celebration", "neonSign",
          "paper", "metro", "iso", "donut",
          "countdown", "matchStats", "chat", "receipt"]
 TILE_W, TILE_H, PAD, LABEL = 480, 270, 12, 26
-AT = "0.5"
+# Two seconds in, not half a second: the data scenes reveal their rows and
+# messages over the clip, and a tile taken before they arrive shows an empty
+# board that says nothing about the scene.
+AT = "2.0"
 
 
 def frame_of(clip, ffmpeg, out):
