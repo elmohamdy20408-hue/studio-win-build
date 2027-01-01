@@ -1,32 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
 
-//! Handing a picture he picked to a scene renderer.
+//! Handing a picture he picked, and his own words, to a scene renderer.
 //!
-//! Some of the scenes are built around a picture: a product, a face, a
-//! thumbnail he already has. He picks it out of his own library at the moment
-//! he uses the tool, and the scene renders from it.
+//! The scenes are drawn outside the window: a local program drives a browser,
+//! draws the frames and writes a clip. Some of them want a picture he chooses
+//! out of his own library, some want his own words on the frame, and some
+//! want nothing at all. This module is the window's half of that - the
+//! registry of what each scene needs, the words written as the JSON the scene
+//! side reads, and the command that starts it.
 //!
-//! Three things have to hold for that to be a hand-off and not an upload.
+//! Three rules hold throughout.
 //!
 //! - The path the picker returns is the path the renderer is given. Not a
 //!   copy, not a resized one, not a re-encoded one: a cut-out product depends
 //!   on its alpha channel, and anything that decodes and re-encodes the
 //!   picture is a place for that alpha to be lost. Nothing here opens the
-//!   file for writing.
+//!   picture for writing.
 //! - Nothing in the path can reach the network. A share, a UNC path or an
 //!   address is refused with a sentence that says why, rather than quietly
 //!   read: the promise that his media does not leave the machine is only
 //!   worth what the code that could break it does.
 //! - The renderer is a local program, started the way every other tool in the
-//!   window is started, with the interpreter in isolated mode. It drives a
-//!   browser to draw its frames, so the browser is named here rather than
-//!   left to a search: Windows 10 and 11 ship Edge and the scene tool's own
-//!   search does not find it, and a scene that quietly renders nothing looks
-//!   like a render bug rather than a missing program.
+//!   window is started, with the interpreter in isolated mode, and the
+//!   browser it drives is named rather than searched for: Windows 10 and 11
+//!   ship Edge and the scene tool's own search does not find it, and a scene
+//!   that quietly renders nothing looks like a render bug.
 //!
-//! What this module does not do is render. The scene side reads the picture
-//! and draws with it; this is only the part the window owns.
+//! What is offered comes from the scene side's own registry, not from a list
+//! kept here: the four scenes that were abandoned are still code on that
+//! side, and they must never appear in the window.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -35,6 +38,146 @@ use std::process::Command;
 /// that carries alpha, and a cut-out handed over without its alpha is a white
 /// box on a client's video.
 pub const KINDS: &[&str] = &["png", "webp", "jpg", "jpeg"];
+
+/// The scene the scene side renders when none is named. Passing `--scene` is
+/// what the registry's command line does, so this is only the fallback for a
+/// request built without one.
+pub const DEFAULT_SCENE: &str = "productSpin";
+
+/// What a scene needs before it can be drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Need {
+    /// Nothing beyond the output path.
+    Nothing,
+    /// His own words, which always exist: an empty shape still renders.
+    Data,
+    /// A picture he picks.
+    Image,
+}
+
+impl Need {
+    fn from_registry(text: &str) -> Option<Self> {
+        match text {
+            "none" => Some(Need::Nothing),
+            "data" => Some(Need::Data),
+            "image" => Some(Need::Image),
+            _ => None,
+        }
+    }
+}
+
+/// One scene, as the scene side describes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Scene {
+    /// The id `--scene` takes.
+    pub id: String,
+    /// What it needs before it can be drawn.
+    pub needs: Need,
+    /// The `--data` keys it reads, in the registry's own spelling.
+    pub keys: Vec<String>,
+    /// What it does when one of them is absent, in the scene side's words.
+    pub on_missing_key: String,
+}
+
+/// The scenes the window offers, read from the scene side's registry.
+///
+/// A registry that cannot be read is an error rather than an empty list: a
+/// menu with nothing in it looks like the feature was never built, and the
+/// four abandoned scenes are only kept out because this list is the
+/// registry's and not a list of our own.
+pub fn scenes(registry: &str) -> Result<Vec<Scene>, String> {
+    let value: serde_json::Value = serde_json::from_str(registry)
+        .map_err(|error| format!("the scene registry is not JSON: {error}"))?;
+    let listed = value
+        .get("scenes")
+        .and_then(|scenes| scenes.as_array())
+        .ok_or_else(|| "the scene registry has no scenes list".to_owned())?;
+    let mut scenes = Vec::with_capacity(listed.len());
+    for entry in listed {
+        let id = entry
+            .get("id")
+            .and_then(|id| id.as_str())
+            .ok_or_else(|| "a scene in the registry has no id".to_owned())?;
+        let needs = entry
+            .get("needs")
+            .and_then(|needs| needs.as_str())
+            .and_then(Need::from_registry)
+            .ok_or_else(|| format!("scene {id} says it needs something this window does not know"))?;
+        let keys = entry
+            .get("data_keys")
+            .and_then(|keys| keys.as_array())
+            .map(|keys| {
+                keys.iter()
+                    .filter_map(|key| key.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let on_missing_key = entry
+            .get("on_missing_key")
+            .and_then(|said| said.as_str())
+            .unwrap_or_default()
+            .to_owned();
+        scenes.push(Scene {
+            id: id.to_owned(),
+            needs,
+            keys,
+            on_missing_key,
+        });
+    }
+    if scenes.is_empty() {
+        return Err("the scene registry lists no scenes".to_owned());
+    }
+    Ok(scenes)
+}
+
+/// Which way the frame is. The scene side names them by shape, and landscape
+/// is its default, so the flag is only passed when he asks for the other one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Aspect {
+    Wide,
+    Tall,
+}
+
+impl Aspect {
+    /// What the scene tool calls it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Aspect::Wide => "16x9",
+            Aspect::Tall => "9x16",
+        }
+    }
+}
+
+/// One line of a scene's content: a label, a number, a moment, a right answer,
+/// a colour. Every scene reads the fields it wants and ignores the rest, which
+/// is why they are all optional here.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Item {
+    pub label: Option<String>,
+    pub value: Option<String>,
+    pub value2: Option<String>,
+    pub time: Option<String>,
+    pub correct: Option<bool>,
+    pub colour: Option<String>,
+}
+
+/// Everything a scene render needs from the window.
+#[derive(Clone, Debug)]
+pub struct Request {
+    /// The scene's id, from [`scenes`].
+    pub scene: String,
+    /// The picture he picked, for the scenes that need one.
+    pub image: Option<PathBuf>,
+    /// Where the clip lands. An output ending in `.mov` is ProRes 4444 with
+    /// alpha, which the shipped ffmpeg decodes.
+    pub output: PathBuf,
+    /// `None` leaves the scene side's own default, which is 16x9.
+    pub aspect: Option<Aspect>,
+    /// The words for the frame; see [`data_file`].
+    pub data: PathBuf,
+    /// The browser the renderer drives; see [`browser`].
+    pub browser: PathBuf,
+}
 
 /// The picture at `path`, as the renderer should be given it, or a sentence
 /// saying why it cannot be. The path comes back unchanged - absolute if it
@@ -85,56 +228,7 @@ pub fn accept(path: &Path) -> Result<PathBuf, String> {
 /// thing written with forward slashes. `\\?\UNC\` is the long form of it.
 fn is_network(text: &str) -> bool {
     let lowered = text.to_lowercase();
-    lowered.starts_with(r"\\")
-        || lowered.starts_with("//")
-        || lowered.starts_with(r"\\?\unc\")
-}
-
-/// Which way the frame is. The scene side defaults to landscape, so the flag
-/// is only passed when he asks for the other one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Aspect {
-    Landscape,
-    Portrait,
-}
-
-impl Aspect {
-    /// What the scene tool calls it.
-    pub fn name(self) -> &'static str {
-        match self {
-            Aspect::Landscape => "landscape",
-            Aspect::Portrait => "portrait",
-        }
-    }
-}
-
-/// Everything a scene render needs from the window.
-#[derive(Clone, Debug)]
-pub struct Request {
-    /// The picture he picked, already accepted by [`accept`].
-    pub image: PathBuf,
-    /// Where the clip lands.
-    pub output: PathBuf,
-    /// `None` leaves the scene side's own default, which is landscape.
-    pub aspect: Option<Aspect>,
-    /// A small JSON file with his own words for the frame; see [`data_file`].
-    pub data: Option<PathBuf>,
-    /// The browser the renderer drives; see [`browser`].
-    pub browser: PathBuf,
-}
-
-impl Request {
-    /// A request with no aspect, no words and the browser found on this
-    /// machine.
-    pub fn new(image: &Path, output: &Path) -> Result<Self, String> {
-        Ok(Self {
-            image: accept(image)?,
-            output: output.to_path_buf(),
-            aspect: None,
-            data: None,
-            browser: browser()?,
-        })
-    }
+    lowered.starts_with(r"\\") || lowered.starts_with("//") || lowered.starts_with(r"\\?\unc\")
 }
 
 /// Where the browsers a scene can drive live on Windows, in the order they are
@@ -178,7 +272,10 @@ pub fn browser() -> Result<PathBuf, String> {
 fn resolve_browser(named: Option<&Path>, candidates: &[PathBuf]) -> Result<PathBuf, String> {
     if let Some(named) = named {
         if named.as_os_str().is_empty() {
-            return Err("CHROME is set but empty - point it at msedge.exe or chrome.exe, or unset it".to_owned());
+            return Err(
+                "CHROME is set but empty - point it at msedge.exe or chrome.exe, or unset it"
+                    .to_owned(),
+            );
         }
         if !named.is_file() {
             return Err(format!(
@@ -197,81 +294,85 @@ fn resolve_browser(named: Option<&Path>, candidates: &[PathBuf]) -> Result<PathB
         })
 }
 
-/// Writes the words that go on the frame, as the small JSON the scene side
-/// reads with `--data`. Written beside the output rather than anywhere of its
-/// own, so it is cleaned up with the render.
+/// Writes the words that go on the frame, as the JSON the scene side reads
+/// with `--data`: a title, a subtitle, and the items each scene reads the keys
+/// it wants from. Written beside the output so it is cleaned up with the
+/// render.
 pub fn data_file(
     beside: &Path,
     title: &str,
     subtitle: &str,
-    callouts: &[String],
+    items: &[Item],
 ) -> Result<PathBuf, String> {
-    let mut json = String::from("{\n");
-    json.push_str(&format!("  \"title\": {},\n", quoted(title)));
-    json.push_str(&format!("  \"subtitle\": {},\n", quoted(subtitle)));
-    json.push_str("  \"callouts\": [");
-    for (index, callout) in callouts.iter().enumerate() {
-        if index > 0 {
-            json.push_str(", ");
-        }
-        json.push_str(&quoted(callout));
-    }
-    json.push_str("]\n}\n");
+    let items: Vec<serde_json::Value> = items
+        .iter()
+        .map(|item| {
+            let mut written = serde_json::Map::new();
+            if let Some(label) = &item.label {
+                written.insert("label".to_owned(), serde_json::Value::String(label.clone()));
+            }
+            if let Some(value) = &item.value {
+                written.insert("value".to_owned(), serde_json::Value::String(value.clone()));
+            }
+            if let Some(value2) = &item.value2 {
+                written.insert("value2".to_owned(), serde_json::Value::String(value2.clone()));
+            }
+            if let Some(time) = &item.time {
+                written.insert("time".to_owned(), serde_json::Value::String(time.clone()));
+            }
+            if let Some(correct) = item.correct {
+                written.insert("correct".to_owned(), serde_json::Value::Bool(correct));
+            }
+            if let Some(colour) = &item.colour {
+                written.insert("colour".to_owned(), serde_json::Value::String(colour.clone()));
+            }
+            serde_json::Value::Object(written)
+        })
+        .collect();
+    let shape = serde_json::json!({
+        "title": title,
+        "subtitle": subtitle,
+        "items": items,
+    });
     let path = beside.join("scene-data.json");
-    std::fs::write(&path, json)
+    let text = serde_json::to_string_pretty(&shape)
+        .map_err(|error| format!("could not write the words for the frame: {error}"))?;
+    std::fs::write(&path, text)
         .map_err(|error| format!("could not write the words for the frame: {error}"))?;
     Ok(path)
 }
 
-/// A JSON string. His words are Arabic, English or both, and JSON carries
-/// UTF-8 as it is; what it cannot carry is an unescaped quote, a backslash or
-/// a raw control character.
-fn quoted(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 2);
-    out.push('"');
-    for character in text.chars() {
-        match character {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            character if (character as u32) < 0x20 => {
-                out.push_str(&format!("\\u{:04x}", character as u32));
-            }
-            character => out.push(character),
-        }
-    }
-    out.push('"');
-    out
-}
-
-/// The command that hands the picture to `script`, run by `python`. Split out
+/// The command that renders `scene` with `request`, run by `python`. Split out
 /// from [`render`] so a test can read the argument list without starting
 /// anything.
 pub fn command(python: &Path, script: &Path, request: &Request) -> Result<Command, String> {
-    let image = accept(&request.image)?;
+    let scene = if request.scene.trim().is_empty() {
+        DEFAULT_SCENE
+    } else {
+        request.scene.trim()
+    };
     let mut command = Command::new(python);
     command
         .arg("-I")
         .arg("-X")
         .arg("utf8")
         .arg(script)
-        .arg("--image")
-        .arg(&image)
+        .arg("--scene")
+        .arg(scene)
         .arg("--output")
         .arg(&request.output);
+    if let Some(image) = &request.image {
+        command.arg("--image").arg(accept(image)?);
+    }
+    if !request.data.is_file() {
+        return Err(format!(
+            "the words for the frame are not there: {}",
+            request.data.display()
+        ));
+    }
+    command.arg("--data").arg(&request.data);
     if let Some(aspect) = request.aspect {
         command.arg("--aspect").arg(aspect.name());
-    }
-    if let Some(data) = &request.data {
-        if !data.is_file() {
-            return Err(format!(
-                "the words for the frame are not there: {}",
-                data.display()
-            ));
-        }
-        command.arg("--data").arg(data);
     }
     command.env("CHROME", &request.browser);
     Ok(command)
@@ -320,6 +421,59 @@ mod tests {
         writer
             .write_image_data(&[255, 0, 0, 255, 0, 0, 0, 0])
             .expect("the pixels");
+    }
+
+    fn arguments(command: &Command) -> Vec<String> {
+        command
+            .get_args()
+            .map(|argument| argument.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    /// A request for `scene` with the words already written beside `output`.
+    fn request(folder: &Path, scene: &str, picture: Option<&Path>) -> Request {
+        let data = data_file(folder, "عنوان", "سطر", &[Item { label: Some("أول".to_owned()), ..Item::default() }])
+            .expect("the words");
+        Request {
+            scene: scene.to_owned(),
+            image: picture.map(Path::to_path_buf),
+            output: folder.join("scene.mov"),
+            aspect: None,
+            data,
+            browser: PathBuf::from(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
+        }
+    }
+
+    const REGISTRY: &str = r#"{
+      "schema": 1,
+      "scene_count": 3,
+      "scenes": [
+        {"id": "kinetic", "needs": "none", "data_keys": ["title"], "on_missing_key": "falls back"},
+        {"id": "lineStory", "needs": "data", "data_keys": ["title", "items[].label"], "on_missing_key": "draws nothing"},
+        {"id": "productSpin", "needs": "image", "data_keys": ["title"], "on_missing_key": "uses a cube"}
+      ]
+    }"#;
+
+    #[test]
+    fn the_registry_says_what_each_scene_needs() {
+        let scenes = scenes(REGISTRY).expect("a registry");
+        assert_eq!(scenes.len(), 3);
+        assert_eq!(scenes[0].id, "kinetic");
+        assert_eq!(scenes[0].needs, Need::Nothing);
+        assert_eq!(scenes[1].needs, Need::Data);
+        assert_eq!(scenes[1].keys, vec!["title".to_owned(), "items[].label".to_owned()]);
+        assert_eq!(scenes[2].needs, Need::Image);
+        assert_eq!(scenes[2].on_missing_key, "uses a cube");
+    }
+
+    #[test]
+    fn a_registry_that_is_not_a_registry_is_an_error() {
+        assert!(scenes("not json").unwrap_err().contains("not JSON"));
+        assert!(scenes("{}").unwrap_err().contains("no scenes list"));
+        assert!(scenes(r#"{"scenes": []}"#).unwrap_err().contains("no scenes"));
+        assert!(scenes(r#"{"scenes": [{"id": "x", "needs": "video"}]}"#)
+            .unwrap_err()
+            .contains("does not know"));
     }
 
     #[test]
@@ -374,53 +528,58 @@ mod tests {
         assert_eq!(after[25], 6, "the picture is not RGBA");
     }
 
-    /// A request for `picture`, with the browser a test can name.
-    fn request(picture: &Path, output: &Path) -> Request {
-        Request {
-            image: accept(picture).expect("a picture"),
-            output: output.to_path_buf(),
-            aspect: None,
-            data: None,
-            browser: PathBuf::from(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
-        }
-    }
-
-    fn arguments(command: &Command) -> Vec<String> {
-        command
-            .get_args()
-            .map(|argument| argument.to_string_lossy().into_owned())
-            .collect()
-    }
-
     #[test]
-    fn the_renderer_is_given_the_path_verbatim() {
+    fn the_renderer_is_given_the_scene_and_the_path_verbatim() {
         let folder = scratch("arabic");
         let picture = folder.join("صورة المنتج.png");
         png_with_alpha(&picture);
-        let output = folder.join("scene.mov");
+        let asked = request(&folder, "productSpin", Some(&picture));
         let command = command(
             Path::new(r"C:\studio\python\python.exe"),
             Path::new(r"C:\studio\resources\tools\scenes\render.py"),
-            &request(&picture, &output),
+            &asked,
         )
         .expect("a command");
+        let given = arguments(&command);
         assert_eq!(
-            arguments(&command),
+            given,
             vec![
                 "-I".to_owned(),
                 "-X".to_owned(),
                 "utf8".to_owned(),
                 r"C:\studio\resources\tools\scenes\render.py".to_owned(),
+                "--scene".to_owned(),
+                "productSpin".to_owned(),
+                "--output".to_owned(),
+                asked.output.to_string_lossy().into_owned(),
                 "--image".to_owned(),
                 picture.to_string_lossy().into_owned(),
-                "--output".to_owned(),
-                output.to_string_lossy().into_owned(),
+                "--data".to_owned(),
+                asked.data.to_string_lossy().into_owned(),
             ]
         );
-        assert_eq!(
-            command.get_program().to_string_lossy(),
-            r"C:\studio\python\python.exe"
-        );
+    }
+
+    /// The registry's own default, so a request built without a scene still
+    /// renders the one the scene side defaults to.
+    #[test]
+    fn a_request_with_no_scene_names_the_default() {
+        let folder = scratch("default");
+        let mut asked = request(&folder, "", None);
+        asked.scene.clear();
+        let command = command(Path::new("python"), Path::new("render.py"), &asked).expect("a command");
+        let given = arguments(&command);
+        let position = given.iter().position(|argument| argument == "--scene").expect("--scene");
+        assert_eq!(given[position + 1], DEFAULT_SCENE);
+    }
+
+    /// A scene that needs nothing is not handed a picture it did not ask for.
+    #[test]
+    fn a_scene_that_needs_no_picture_gets_no_image_flag() {
+        let folder = scratch("noimage");
+        let asked = request(&folder, "kinetic", None);
+        let command = command(Path::new("python"), Path::new("render.py"), &asked).expect("a command");
+        assert!(!arguments(&command).contains(&"--image".to_owned()));
     }
 
     /// The browser is named on the command, not left to the scene tool's
@@ -428,14 +587,8 @@ mod tests {
     #[test]
     fn the_browser_is_named_on_the_command() {
         let folder = scratch("browser");
-        let picture = folder.join("cut-out.png");
-        png_with_alpha(&picture);
-        let command = command(
-            Path::new("python"),
-            Path::new("render.py"),
-            &request(&picture, &folder.join("scene.mov")),
-        )
-        .expect("a command");
+        let asked = request(&folder, "kinetic", None);
+        let command = command(Path::new("python"), Path::new("render.py"), &asked).expect("a command");
         let named = command
             .get_envs()
             .find(|(key, _)| *key == "CHROME")
@@ -446,47 +599,70 @@ mod tests {
         );
     }
 
-    /// Landscape is the scene side's own default, so asking for it adds
-    /// nothing, and asking for portrait adds one flag.
+    /// 16x9 is the scene side's own default, so asking for it adds nothing,
+    /// and 9x16 adds one flag in the registry's own spelling.
     #[test]
     fn the_aspect_is_only_passed_when_it_is_not_the_default() {
         let folder = scratch("aspect");
-        let picture = folder.join("cut-out.png");
-        png_with_alpha(&picture);
-        let mut asked = request(&picture, &folder.join("scene.mov"));
+        let mut asked = request(&folder, "kinetic", None);
         let python = Path::new("python");
         let script = Path::new("render.py");
-        assert!(!arguments(&command(python, script, &asked).expect("a command")).contains(&"--aspect".to_owned()));
-        asked.aspect = Some(Aspect::Portrait);
+        assert!(!arguments(&command(python, script, &asked).expect("a command"))
+            .contains(&"--aspect".to_owned()));
+        asked.aspect = Some(Aspect::Tall);
         let with_flag = arguments(&command(python, script, &asked).expect("a command"));
-        let position = with_flag.iter().position(|argument| argument == "--aspect").expect("--aspect");
-        assert_eq!(with_flag[position + 1], "portrait");
+        let position = with_flag
+            .iter()
+            .position(|argument| argument == "--aspect")
+            .expect("--aspect");
+        assert_eq!(with_flag[position + 1], "9x16");
+        assert_eq!(Aspect::Wide.name(), "16x9");
     }
 
-    /// His own words for the frame, as the scene side reads them.
+    /// The words for the frame, in the shape every scene reads: a title, a
+    /// subtitle, and items that carry whichever of the six fields a scene
+    /// wants and nothing else.
     #[test]
-    fn the_words_for_the_frame_are_written_as_json() {
+    fn the_words_for_the_frame_are_written_in_the_registrys_shape() {
         let folder = scratch("words");
         let path = data_file(
             &folder,
             "افتتاح أكبر استوديو مونتاج",
             "حلقة \"الجزء الثاني\"",
-            &["أول نقطة".to_owned(), "second point".to_owned()],
+            &[
+                Item {
+                    label: Some("أول نقطة".to_owned()),
+                    value: Some("42".to_owned()),
+                    correct: Some(true),
+                    ..Item::default()
+                },
+                Item {
+                    label: Some("second point".to_owned()),
+                    colour: Some("#ff0000".to_owned()),
+                    ..Item::default()
+                },
+            ],
         )
         .expect("a data file");
-        let written = std::fs::read_to_string(&path).expect("the file");
-        assert!(written.contains("افتتاح أكبر استوديو مونتاج"), "{written}");
-        assert!(written.contains("\\\"الجزء الثاني\\\""), "{written}");
-        assert!(written.contains("\"callouts\": [\"أول نقطة\", \"second point\"]"), "{written}");
+        let written: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("the file"))
+                .expect("valid JSON");
+        assert_eq!(written["title"], "افتتاح أكبر استوديو مونتاج");
+        assert_eq!(written["subtitle"], "حلقة \"الجزء الثاني\"");
+        let items = written["items"].as_array().expect("items");
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0]["label"], "أول نقطة");
+        assert_eq!(items[0]["value"], "42");
+        assert_eq!(items[0]["correct"], true);
+        assert!(items[0].get("colour").is_none(), "an absent field is absent, not null");
+        assert_eq!(items[1]["colour"], "#ff0000");
     }
 
     #[test]
     fn a_data_file_that_is_not_there_is_refused() {
         let folder = scratch("nodata");
-        let picture = folder.join("cut-out.png");
-        png_with_alpha(&picture);
-        let mut asked = request(&picture, &folder.join("scene.mov"));
-        asked.data = Some(folder.join("not-written.json"));
+        let mut asked = request(&folder, "kinetic", None);
+        asked.data = folder.join("not-written.json");
         let refused = command(Path::new("python"), Path::new("render.py"), &asked).unwrap_err();
         assert!(refused.contains("not there"), "{refused}");
     }
@@ -509,8 +685,10 @@ mod tests {
         std::fs::write(&second, b"not really a browser").expect("a stand-in");
         let candidates = vec![folder.join("msedge.exe"), second.clone()];
         assert_eq!(resolve_browser(None, &candidates).expect("a browser"), second);
-        let named = resolve_browser(Some(&second), &candidates).expect("the named one");
-        assert_eq!(named, second);
+        assert_eq!(
+            resolve_browser(Some(&second), &candidates).expect("the named one"),
+            second
+        );
         let none = resolve_browser(None, &candidates[..1]).unwrap_err();
         assert!(none.contains("no browser"), "{none}");
     }
@@ -518,18 +696,9 @@ mod tests {
     #[test]
     fn the_renderer_cannot_be_started_on_an_address() {
         let folder = scratch("address");
-        let refused = command(
-            Path::new("python"),
-            Path::new("render.py"),
-            &Request {
-                image: PathBuf::from("http://example.com/a.png"),
-                output: folder.join("out.mov"),
-                aspect: None,
-                data: None,
-                browser: PathBuf::from("msedge.exe"),
-            },
-        )
-        .unwrap_err();
+        let mut asked = request(&folder, "productSpin", None);
+        asked.image = Some(PathBuf::from("http://example.com/a.png"));
+        let refused = command(Path::new("python"), Path::new("render.py"), &asked).unwrap_err();
         assert!(refused.contains("not an address"), "{refused}");
     }
 }
