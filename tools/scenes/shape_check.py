@@ -34,11 +34,19 @@ PAGE = """<!doctype html><meta charset="utf-8">
 <div class="row"><div class="label">plain page text, same face, same size</div>
 <div id="plain">{word}</div></div>
 <script>
-const c=document.getElementById('c'),g=c.getContext('2d');
-g.fillStyle='#111';g.fillRect(0,0,c.width,c.height);
-g.font='{weight} {size}px "SceneDisplay",sans-serif';
-g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.direction='rtl';
-g.fillText({word_json},c.width/2,c.height/2);
+/* drawn only once the face has loaded, exactly as the scene does it: a canvas
+   that draws before the font is ready falls back silently and the comparison
+   would then be a comparison of two different faces */
+window.DRAWN = (async () => {{
+  await document.fonts.ready;
+  await Promise.all([document.fonts.load('{weight} {size}px "SceneDisplay"')]);
+  const c=document.getElementById('c'),g=c.getContext('2d');
+  g.fillStyle='#111';g.fillRect(0,0,c.width,c.height);
+  g.font='{weight} {size}px "SceneDisplay",sans-serif';
+  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.direction='rtl';
+  g.fillText({word_json},c.width/2,c.height/2);
+  return true;
+}})();
 </script>
 """
 
@@ -76,7 +84,7 @@ def main():
         ws = chrome.tab("file://" + page)
         ws.call("Emulation.setDeviceMetricsOverride",
                 {"width": 1400, "height": 620, "deviceScaleFactor": 1, "mobile": False})
-        ws.call("Runtime.evaluate", {"expression": "document.fonts.ready.then(()=>true)",
+        ws.call("Runtime.evaluate", {"expression": "window.DRAWN.then(()=>true)",
                                      "awaitPromise": True})
         shot = ws.call("Page.captureScreenshot",
                        {"format": "png", "clip": {"x": 0, "y": 0, "width": 1400, "height": 620, "scale": 1}},
