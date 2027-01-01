@@ -3229,6 +3229,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                         "speech" => state.handle(Msg::Speech(SpeechMsg::Open)),
                         "clear-cache" => state.clear_project_cache(),
                         "settings" => state.handle(Msg::Settings(SettingsMsg::Open)),
+                        // The View menu's plan row: the same dialog the
+                        // title bar used to carry.
+                        "roadmap" => app.set_software_roadmap_open(true),
                         "close-project" => {
                             // Back to the launch screen, not out of the
                             // app: a failed save keeps the project open and
