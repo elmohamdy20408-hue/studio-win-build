@@ -322,6 +322,11 @@ export component TitleBar inherits Rectangle {
                     color: Theme.fg-muted;
                     font-size: Theme.fs;
                     overflow: elide;
+                    // The layout hands an elidable text whatever is left, and
+                    // what was left was nothing: the name drew as three dots
+                    // beside a strip with room to spare. A floor of its own is
+                    // what makes it draw, and it still elides below that.
+                    min-width: 90px;
                 }
             }
 
