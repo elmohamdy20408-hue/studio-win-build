@@ -134,6 +134,13 @@ pub const ACTIONS: &[Action] = &[
         id: "cut-silences",
         defaults: &["ctrl+shift+x"],
     },
+    // Cut fillers: the selected take's dragged «آآآه», held flat between two
+    // gaps, measured by the engine and cut the same way - one undo for the
+    // whole pass. Its own verb, so it can be run alone or left alone.
+    Action {
+        id: "cut-fillers",
+        defaults: &["ctrl+shift+f"],
+    },
     // The reel: the title bar's button, reachable from the keyboard, and
     // through the same callback the button invokes - one press is one
     // undo whichever door it came through.
@@ -245,6 +252,7 @@ pub fn name(id: &str) -> String {
         "delete-left" => i18n::t("shortcuts.deleteLeft"),
         "delete-right" => i18n::t("shortcuts.deleteRight"),
         "cut-silences" => i18n::t("studio.cutSilences"),
+        "cut-fillers" => i18n::t("studio.cutFillers"),
         "split-tool" => i18n::t("shortcuts.splitTool"),
         "select-tool" => i18n::t("shortcuts.selectTool"),
         "reel" => i18n::t("titleBar.reel"),
