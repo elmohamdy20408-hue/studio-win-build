@@ -2236,10 +2236,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             };
             Shell::with(|_, app| {
                 if app.get_motion_busy() {
+                    log::warn!("scene render: refused, the studio is busy with another job");
                     return;
                 }
                 let folder = std::path::PathBuf::from(destination.to_string());
                 if !folder.is_dir() {
+                    log::warn!("scene render: refused, {} is not a folder", folder.display());
                     app.set_motion_status(
                         i18n::t("scenes.noFolder").replace("{folder}", &folder.display().to_string()).into(),
                     );
@@ -2249,6 +2251,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     let named = image.to_string();
                     if named.trim().is_empty() {
                         if scene.needs == concat_host::scene_image::Need::Image {
+                            log::warn!("scene render: refused, {} needs a picture", scene.id);
                             app.set_motion_status(i18n::t("scenes.needsPicture").into());
                             return;
                         }
@@ -2296,6 +2299,14 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
                     browser,
                 };
                 app.set_motion_busy(true);
+                log::info!(
+                    "scene render: starting {} -> {} ({} items, {}x{})",
+                    request.scene,
+                    request.output.display(),
+                    request.data.display(),
+                    if portrait { 1080 } else { 1920 },
+                    if portrait { 1920 } else { 1080 }
+                );
                 app.set_motion_status(i18n::t("scenes.rendering").into());
                 host::spawn(
                     move || {
