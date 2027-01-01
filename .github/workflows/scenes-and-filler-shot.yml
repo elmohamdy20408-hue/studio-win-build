@@ -182,6 +182,85 @@ jobs:
           if (-not $proc.HasExited) { $proc.Kill() }
           Remove-Item Env:\CONCAT_OPEN
 
+      - name: No panel reaches past the window edge
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          # The assertion, not a picture: a control that exists in the layout
+          # and cannot be reached is the fault this lane shipped twice in one
+          # day - the strip's close button pushed out of a narrow window, and
+          # the scenes panel's own render button clipped below a 768-tall
+          # screen. Both would have failed here.
+          #
+          # Two halves. The static half reads every dialog that ships and
+          # refuses a fixed sheet taller or wider than the window it opens in.
+          # The pixel half reads the frame the run already took of the scenes
+          # panel: the sheet is found by its own ground, its bottom edge must
+          # sit inside the window, and the six rows above that edge must carry
+          # no ink, because ink there is content cut off by the clip.
+          Add-Type -AssemblyName System.Drawing
+          $scale = 1.0
+          $log = Get-ChildItem out\concat-*.log | Select-Object -First 1
+          if ($log) {
+            $line = Select-String -Path $log.FullName -Pattern "is ([0-9.]+)$" | Select-Object -First 1
+            if ($line -and $line.Matches[0].Groups[1].Value) { $scale = [double]$line.Matches[0].Groups[1].Value }
+          }
+          "scale: $scale" | Tee-Object -FilePath out\run.txt -Append
+          $room = 768
+          $dialogs = Get-ChildItem "$env:STUDIO_STAGED\resources" -Recurse -Filter *.slint |
+            Where-Object { $_.FullName -match "\\ui\\dialogs\\" }
+          $checked = 0
+          foreach ($d in $dialogs) {
+            $text = Get-Content $d.FullName -Raw
+            $w = [regex]::Match($text, "surface-width:\s*([0-9]+)px")
+            $h = [regex]::Match($text, "surface-height:\s*([0-9]+)px")
+            if (-not $w.Success -and -not $h.Success) { continue }
+            $checked++
+            $sw = if ($w.Success) { [int]$w.Groups[1].Value } else { 0 }
+            $sh = if ($h.Success) { [int]$h.Groups[1].Value } else { 0 }
+            $ph = [int]($sh * $scale); $pw = [int]($sw * $scale)
+            if ($sh -gt 0 -and $ph -gt ($room - 24)) {
+              throw "$($d.Name): a sheet $sh logical is $ph physical on a $room screen, and the modal caps at $($room - 24) - its content would be clipped"
+            }
+            if ($sw -gt 0 -and $pw -gt (1024 - 24)) {
+              throw "$($d.Name): a sheet $sw logical is $pw physical across a 1024 window"
+            }
+            "sheet ok: $($d.Name) ${sw}x${sh} logical" | Tee-Object -FilePath out\run.txt -Append
+          }
+          if ($checked -eq 0) { throw "no dialog declared a sheet size; the check read nothing and cannot pass" }
+          "sheets checked: $checked" | Tee-Object -FilePath out\run.txt -Append
+
+          $frame = "out\01-scenes-panel.png"
+          if (-not (Test-Path $frame)) { throw "no frame of the scenes panel to read" }
+          $bmp = [System.Drawing.Bitmap]::FromFile((Resolve-Path $frame))
+          $wd = $bmp.Width; $ht = $bmp.Height
+          # The sheet's own ground is the panel colour; the scrim over the
+          # editor is darker than it. The bottom-most row that carries a run of
+          # panel-coloured pixels across the middle is the sheet's lower edge.
+          $bottom = -1
+          for ($y = $ht - 1; $y -ge 0 -and $bottom -lt 0; $y--) {
+            $hits = 0
+            for ($x = 40; $x -lt ($wd - 40); $x += 8) {
+              $c = $bmp.GetPixel($x, $y)
+              if ($c.R -ge 28 -and $c.R -le 60 -and [Math]::Abs($c.R - $c.G) -le 4 -and [Math]::Abs($c.G - $c.B) -le 6) { $hits++ }
+            }
+            if ($hits -gt (($wd - 80) / 8) * 0.8) { $bottom = $y }
+          }
+          if ($bottom -lt 0) { throw "the sheet's bottom edge was not found in the frame" }
+          "sheet bottom: $bottom of $ht" | Tee-Object -FilePath out\run.txt -Append
+          if ($bottom -gt ($ht - 8)) { throw "the sheet reaches the window's bottom edge: $bottom of $ht" }
+          $ink = 0
+          for ($y = [Math]::Max(0, $bottom - 6); $y -lt $bottom; $y++) {
+            for ($x = 40; $x -lt ($wd - 40); $x += 2) {
+              $c = $bmp.GetPixel($x, $y)
+              if ([Math]::Max($c.R, [Math]::Max($c.G, $c.B)) -gt 110) { $ink++ }
+            }
+          }
+          $bmp.Dispose()
+          "ink in the six rows above the sheet's edge: $ink" | Tee-Object -FilePath out\run.txt -Append
+          if ($ink -gt 40) { throw "content is cut off at the sheet's bottom edge ($ink ink pixels in the last six rows)" }
+          "no panel reaches past the window edge" | Tee-Object -FilePath out\run.txt -Append
+
       - name: The filler cut, run by its own chord
         shell: pwsh
         run: |
