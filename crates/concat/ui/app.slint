@@ -259,7 +259,7 @@ export component App inherits Window {
     /// The scenes the registry offers, in its order, and what each needs.
     in property <[string]> scene-names;
     in property <[string]> scene-needs;
-    callback scenes-render(scene: int, title: string, subtitle: string, items: string, portrait: bool, image: string, destination: string);
+    callback scenes-render(scene: int, heading: string, subtitle: string, items: string, portrait: bool, image: string, destination: string);
     callback scenes-pick-image();
     /// The picture the picker answered with, and where the clip goes. On the
     /// root because the picker answers in Rust, on a turn of its own.
@@ -1096,7 +1096,7 @@ export component App inherits Window {
         image <=> root.scene-image; destination <=> root.scene-destination;
         closed => { root.scenes-open = false; }
         pick-image() => { root.scenes-pick-image(); }
-        render(scene,title,subtitle,items,portrait,image,destination) => { root.scenes-render(scene,title,subtitle,items,portrait,image,destination); }
+        render(scene,heading,subtitle,items,portrait,image,destination) => { root.scenes-render(scene,heading,subtitle,items,portrait,image,destination); }
     }
     ShotcraftDialog {
         open: root.shotcraft-open; busy: root.motion-busy; status: root.motion-status;
