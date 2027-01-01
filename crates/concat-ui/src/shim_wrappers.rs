@@ -612,6 +612,20 @@ impl App {
             Value::Void
         }).expect("callback");
     }
+    /// Ask the window to render a scene exactly as its own button does.
+    /// Used by the QA hook that has no button to press; nothing else calls it.
+    pub fn invoke_scenes_render(&self, scene: i32, title: slint::SharedString, subtitle: slint::SharedString, items: slint::SharedString, portrait: bool, image: slint::SharedString, destination: slint::SharedString) {
+        let r = self.inv_root("scenes-render", &[
+            Value::Number(scene as f64),
+            Value::String(title),
+            Value::String(subtitle),
+            Value::String(items),
+            Value::Bool(portrait),
+            Value::String(image),
+            Value::String(destination),
+        ]).expect("invoke scenes-render");
+        let _ = r;
+    }
     pub fn on_scenes_render(&self, f: impl FnMut(i32, slint::SharedString, slint::SharedString, slint::SharedString, bool, slint::SharedString, slint::SharedString) + 'static) {
         let f = std::cell::RefCell::new(f);
         self.cb_root("scenes-render", move |args: &[Value]| {
