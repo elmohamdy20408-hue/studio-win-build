@@ -191,11 +191,13 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None
                 chrome, url, draws, w, h, frame_dir, alpha=alpha,
                 report_js="(window.FONT_READY||Promise.resolve(true)).then(()=>JSON.stringify("
                           "{face:(window.FONT_REPORT?window.FONT_REPORT():null),"
-                          "dropped:(window.MICRO_DROPS||[])}))")
+                          "dropped:(window.MICRO_DROPS||[]),notes:(window.LABEL_NOTES||[])}))")
             if face_report:
                 said = json.loads(face_report)
                 for one in said.get("dropped") or []:
                     print("scene labels: dropped " + one, flush=True)
+                for one in said.get("notes") or []:
+                    print("scene labels: " + one, flush=True)
             ext = "mov" if alpha else "mp4"
             out = f"{base}-{name}.{ext}"
             enc = [encoder, "-y", "-v", "error", "-framerate", f"{poses/duration:.6f}",
