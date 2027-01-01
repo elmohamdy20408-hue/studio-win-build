@@ -2186,6 +2186,17 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.set_scene_names(ModelRc::new(VecModel::from(names)));
     app.set_scene_needs(ModelRc::new(VecModel::from(needs)));
     let scene_list = std::sync::Arc::new(scene_list);
+    // A panel can be opened by name for a screenshot, the way CONCAT_GPU
+    // names a renderer: the window draws its own controls and exposes no
+    // automation tree on Windows, so a QA run has no button to press and
+    // would otherwise be clicking at guessed points. Nothing else reads it.
+    if let Ok(panel) = std::env::var("CONCAT_OPEN") {
+        match panel.trim() {
+            "scenes" => app.set_scenes_open(true),
+            "" => {}
+            other => log::warn!("CONCAT_OPEN={other} names no panel this build opens"),
+        }
+    }
     app.on_scenes_pick_image(|| {
         host::pick_files_then(
             i18n::t("scenes.choose"),
