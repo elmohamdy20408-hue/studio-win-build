@@ -154,17 +154,19 @@ jobs:
           Copy-Item "$env:FFMPEG_DIR\bin\ffmpeg.exe" stage\
           Copy-Item "$env:FFMPEG_DIR\bin\ffprobe.exe" stage\
           Copy-Item "onnxruntime-win-x64-$env:ORT_VERSION\lib\*.dll" stage\
-          # The display face the scenes draw their words with. It is shipped
-          # inside the application and inlined into the scene page, so a clip
-          # looks the same on a machine with no Arabic display font as on one
-          # with several. Noto Kufi Arabic, SIL Open Font License 1.1, so it can
-          # be redistributed inside the installer.
+          # The display face the scenes draw their words with, one file per
+          # weight. A variable font was tried first and the canvas did not apply
+          # its weight axis, so a scene that asks for 900 drew 400 - thin, on a
+          # title card. Tajawal, SIL Open Font License 1.1, so both files can be
+          # redistributed inside the installer.
           New-Item -ItemType Directory -Force stage\resources\studio\fonts | Out-Null
-          $face = "stage\resources\studio\fonts\NotoKufiArabic.ttf"
-          curl.exe -sSL -o $face "https://raw.githubusercontent.com/google/fonts/main/ofl/notokufiarabic/NotoKufiArabic%5Bwght%5D.ttf"
-          $faceBytes = (Get-Item $face).Length
-          "scene display face: $faceBytes bytes" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          if ($faceBytes -lt 100000) { throw "the scene display face did not download ($faceBytes bytes)" }
+          foreach ($face in @(@{name="Tajawal-Regular.ttf"; weight=400}, @{name="Tajawal-Black.ttf"; weight=900})) {
+            $dest = "stage\resources\studio\fonts\$($face.name)"
+            curl.exe -sSL -o $dest "https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/$($face.name)"
+            $bytes = (Get-Item $dest).Length
+            "scene face: $($face.name) weight $($face.weight), $bytes bytes" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            if ($bytes -lt 20000) { throw "the scene face $($face.name) did not download ($bytes bytes)" }
+          }
           Get-ChildItem stage | Select-Object Name, Length | Format-Table
           Get-ChildItem stage\resources -Recurse -File | Measure-Object -Property Length -Sum |
             ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
