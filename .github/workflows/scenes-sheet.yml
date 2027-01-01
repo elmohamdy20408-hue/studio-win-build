@@ -93,26 +93,20 @@ jobs:
             Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mov", ".mp4" } | ForEach-Object { Remove-Item $_.FullName -Force }
             # A scene that has nothing to print cannot be judged, so each of the
             # data scenes gets values of its own rather than the shared labels.
+            # A scene that has nothing to print cannot be judged, so each of the
+            # data scenes gets values of its own. The items box takes one line
+            # per item and the app splits it on pipes: label|value|value2|time|
+            # correct|colour, which is the same shape every scene already reads.
             $values = @{
               countdown = "استنى ثانية`nخد نفسك`nيلا بينا"
-              matchStats = "الأهلي`nالزمالك`nالاستحواذ`nالتسديدات`nالركنيات"
+              matchStats = "الأهلي|2`nالزمالك|1`nالاستحواذ|58|42`nالتسديدات|14|9`nالركنيات|6|3"
               chat = "إزاي أعمل فيديو في دقيقة؟`nافتح الاستوديو، اختار الملف، واضغط زر واحد`nوبعدها؟`nوبعدها تخرج وتشرب شاي"
-              receipt = "مونتاج`nتصحيح ألوان`nموسيقى"
-              donut = "فيديو`nصوت`nمونتاج"
-            }
-            $numbers = @{
-              matchStats = @(2,1,58,14,6)
-              receipt = @(1200,450,300)
-              donut = @(45,35,20)
+              receipt = "مونتاج|1200`nتصحيح ألوان|450`nموسيقى|300"
+              donut = "فيديو|45`nصوت|35`nمونتاج|20"
             }
             $body = $request | ConvertFrom-Json
             $body.scene = $one
-            if ($values.ContainsKey($one)) {
-              $body.items = $values[$one]
-              if ($numbers.ContainsKey($one)) {
-                $body | Add-Member -NotePropertyName numbers -NotePropertyValue ($numbers[$one] -join ",") -Force
-              }
-            }
+            if ($values.ContainsKey($one)) { $body.items = $values[$one] }
             $env:CONCAT_SCENE_RENDER = ($body | ConvertTo-Json -Compress)
             $launch = Get-Date
             "scene ${one} invoked at $($launch.ToString('o'))" | Tee-Object -FilePath out\run.txt -Append
