@@ -327,6 +327,8 @@ jobs:
           # as three dots. His window opens at 1400, so this frame is the same
           # window at that width, laid past the edge of the screen on purpose -
           # the strip's own left end is what the photograph is of.
+          [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
+          Start-Sleep -Milliseconds 500
           [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1400, 820, $true) | Out-Null
           [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1400, 820, 0x0040) | Out-Null
           Start-Sleep -Seconds 2
