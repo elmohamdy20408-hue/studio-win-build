@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Scene renderer: data in, timeline-ready clip out.
+
+ARABIC RULE, read before adding a scene.
+Any scene that moves individual Arabic letters must be checked against the joined
+form before it counts as built. Arabic letters change shape and join their
+neighbours, so per-letter motion breaks the word: the split-flap board showed
+القاهرة as isolated glyphs in the wrong reading order. Word-level or
+joined-cluster flaps are the honest default; per-letter motion is Latin only.
+
+DELIVERY SHAPE
+A scene renders to a clip that is imported into the timeline like footage:
+  - 1920x1080 and 1080x1920 (--aspect both)
+  - exactly the stated duration (pose count is derived from it, so 3.0 means 3.0)
+  - an opaque background colour, or real alpha (--bg none) captured through the
+    DevTools protocol with omitBackground, which is the only path that keeps
+    transparency; Chrome's --screenshot flag returns an opaque PNG.
+
+  python3 scene_tool.py <scene> <out-basename> [--data f.csv|f.json]
+                        [--bg #101820|none] [--duration 3.0] [--fps 12]
+                        [--aspect both|16x9|9x16]
+"""
+import argparse, csv, json, os, shutil, subprocess, tempfile
+import cdp
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CHROME = cdp.find_chrome()
+SIZES = {"16x9": (1920, 1080), "9x16": (1080, 1920)}
+
+
+def load_data(path, kind):
+    if not path:
+        return {}
+    if path.endswith(".json"):
+        return json.load(open(path, encoding="utf-8"))
+    rows = [r for r in csv.reader(open(path, encoding="utf-8")) if any(c.strip() for c in r)]
+    head, body = rows[0], rows[1:]
+    if kind == "line":
+        return {"series": [{"l": r[0].strip(), "v": float(r[1])} for r in body], "title": head[1].strip()}
+    if kind == "donut":
+        return {"parts": [{"l": r[0].strip(), "v": float(r[1]), "c": r[2].strip() if len(r) > 2 else "#1B2338"} for r in rows], "unit": "نسبة"}
+    if kind == "steps":
+        return {"steps": [{"l": r[0].strip(), "t": r[1].strip() if len(r) > 1 else ""} for r in body]}
+    if kind == "items":
+        return {"items": [{"l": r[0].strip(), "v": float(r[1])} for r in body]}
+    if kind == "rows":
+        return {"rows": [{"l": r[0].strip(), "v": float(r[1])} for r in rows]}
+    if kind == "list":
+        return {"items": [{"n": r[0].strip(), "l": r[1].strip()} for r in body]}
+    return {}
+
+
+def data_uri(path):
+    import base64, mimetypes
+    mime = mimetypes.guess_type(path)[0] or "image/png"
+    return f"data:{mime};base64," + base64.b64encode(open(path, "rb").read()).decode()
+
+
+def build_html(scene, cfg, tmp):
+    src = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
+    html = os.path.join(tmp, "scene.html")
+    open(html, "w", encoding="utf-8").write(src.replace("__DATA__", json.dumps(cfg, ensure_ascii=False)))
+    return "file://" + html
+
+
+def render(scene, base, data, bg, duration, fps, aspect, image=None):
+    alpha = bg == "none"
+    tmp = tempfile.mkdtemp(prefix="scene-")
+    cfg = {"data": data, "bg": bg, "duration": duration}
+    if image:
+        cfg["image"] = data_uri(image)   # local file, inlined into the page: no network, nothing copied out
+    url = build_html(scene, cfg, tmp)
+    poses = max(2, int(round(duration * fps)))
+    times = [round(duration * i / (poses - 1), 4) for i in range(poses)]
+    chrome = cdp.Chrome(CHROME)
+    outs = []
+    try:
+        for name in (["16x9", "9x16"] if aspect == "both" else [aspect]):
+            w, h = SIZES[name]
+            frame_dir = os.path.join(tmp, f"frames-{name}")
+            os.makedirs(frame_dir, exist_ok=True)
+            draws = [f"(async()=>{{await (window.IMG_READY||Promise.resolve(true));drawFrame('{scene}',{w},{h},{t});}})()"
+                     for t in times]
+            cdp.capture(chrome, url, draws, w, h, frame_dir, alpha=alpha)
+            ext = "mov" if alpha else "mp4"
+            out = f"{base}-{name}.{ext}"
+            enc = ["ffmpeg", "-y", "-v", "error", "-framerate", f"{poses/duration:.6f}",
+                   "-i", os.path.join(frame_dir, "f%02d.png")]
+            if alpha:
+                # VP9 and VP8 both drop the alpha plane in this ffmpeg build; ProRes 4444
+                # keeps it and every editor reads it. Bigger file, real transparency.
+                enc += ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le",
+                        "-vendor", "apl0", "-bits_per_mb", "6000", out]
+            else:
+                enc += ["-vf", "format=yuv420p", "-c:v", "libx264", "-crf", "20", out]
+            subprocess.run(enc, check=True, capture_output=True)
+            real = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                   "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip()
+            pix = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                  "stream=pix_fmt", "-of", "csv=p=0", out],
+                                 capture_output=True, text=True).stdout.strip()
+            outs.append({"aspect": name, "size": f"{w}x{h}", "path": os.path.abspath(out),
+                         "duration_s": round(float(real or 0), 2), "pix_fmt": pix,
+                         "poses": poses, "mb": round(os.path.getsize(out) / 1e6, 2)})
+    finally:
+        chrome.close()
+    return {"scene": scene, "requested_duration_s": duration, "fps": fps,
+            "background": bg, "alpha": alpha, "outputs": outs}
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("scene"); p.add_argument("out")
+    p.add_argument("--data"); p.add_argument("--kind", default="")
+    p.add_argument("--bg", default="#101820")
+    p.add_argument("--duration", type=float, default=3.0)
+    p.add_argument("--fps", type=int, default=12)
+    p.add_argument("--aspect", default="both", choices=["both", "16x9", "9x16"])
+    p.add_argument("--image", help="local image file for scenes that need one")
+    a = p.parse_args()
+    kind = a.kind or {"lineStory": "line", "donut": "donut", "history": "steps",
+                      "countdown": "list", "receipt": "rows",
+                      "sizeComparison": "items"}.get(a.scene, "")
+    print(json.dumps(render(a.scene, a.out, load_data(a.data, kind), a.bg, a.duration, a.fps, a.aspect,
+                            image=a.image), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
