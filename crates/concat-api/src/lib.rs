@@ -1767,6 +1767,23 @@ mod tests {
             Ok(root) => concat_host::AppDirs::under(std::path::Path::new(&root)),
             Err(_) => concat_host::AppDirs::locate().expect("app dirs"),
         };
+        // The module shape links no CPU backend, and the VAD asks ggml for a
+        // CPU device before the model is loaded. When the binary cannot find
+        // and load a ggml-cpu-*.dll, whisper.cpp asserts GGML_ASSERT(device)
+        // inside C and the process dies with 0xc0000409 leaving no line in
+        // the log to read. So look first, and say what is there.
+        let exe = std::env::current_exe().expect("the test binary's path");
+        println!("test binary: {}", exe.display());
+        if let Some(beside) = exe.parent() {
+            for name in ["ggml-base.dll", "ggml.dll", "whisper.dll", "ggml-cpu-haswell.dll"] {
+                println!("  beside it: {name} {}", beside.join(name).exists());
+            }
+        }
+        println!("cpu backend: {:?}", concat_speech::transcribe::cpu_backend());
+        println!("whisper is {}", concat_speech::transcribe::system_info());
+        if let Err(error) = concat_speech::transcribe::cpu_backend() {
+            panic!("no CPU backend to caption with: {error}");
+        }
         let transcriber = concat_speech::Transcriber::new();
         let request = concat_speech::transcribe::TranscribeRequest {
             path,
