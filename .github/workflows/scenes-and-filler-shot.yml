@@ -75,6 +75,10 @@ jobs:
             [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
+            [DllImport("user32.dll")] public static extern IntPtr FindWindow(string cls, string title);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+            [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
           }
           "@
           function Shot([string]$name) {
@@ -86,18 +90,19 @@ jobs:
             $g.Dispose(); $bmp.Dispose()
             "shot $name" | Tee-Object -FilePath out\run.txt -Append
           }
-          # The runner's own console window sits over everything, and the first
-          # two attempts photographed that console instead of the app. Hiding it
-          # changes nothing the run needs: its output still goes to the log.
+          # The runner's own console covers the screen and the taskbar covers
+          # the bottom of the app: the first attempts photographed a console,
+          # and the panel's last button sat behind the clock. Neither window is
+          # part of what these photographs are of, and hiding them changes
+          # nothing the run needs.
           Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*HostedComputeAgent*" } |
             ForEach-Object { [W]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }
-          # The screen here is 1024x768 with a taskbar: a window asked for at
-          # 1200x820 is clipped by the panel's own screen. Restore, fit, topmost,
-          # then take the keyboard and say whether it was actually taken.
+          $tray = [W]::FindWindow("Shell_TrayWnd", $null)
+          if ($tray -ne [IntPtr]::Zero) { [W]::ShowWindow($tray, 0) | Out-Null; "taskbar hidden" | Tee-Object -FilePath out\run.txt -Append }
           function Raise([IntPtr]$h, [int]$process) {
             [W]::ShowWindow($h, 9) | Out-Null
-            [W]::MoveWindow($h, 0, 0, 1000, 700, $true) | Out-Null
-            [W]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1000, 700, 0x0040) | Out-Null
+            [W]::MoveWindow($h, 0, 0, 1020, 760, $true) | Out-Null
+            [W]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1020, 760, 0x0040) | Out-Null
             for ($i = 0; $i -lt 6; $i++) {
               [W]::SetForegroundWindow($h) | Out-Null
               try { [Microsoft.VisualBasic.Interaction]::AppActivate($process) | Out-Null } catch {}
@@ -105,6 +110,13 @@ jobs:
               if ([W]::GetForegroundWindow() -eq $h) { "foreground: the app" | Tee-Object -FilePath out\run.txt -Append; return }
             }
             "foreground: another window holds the keyboard" | Tee-Object -FilePath out\run.txt -Append
+          }
+          function Click([int]$x, [int]$y) {
+            [W]::SetCursorPos($x, $y) | Out-Null
+            Start-Sleep -Milliseconds 200
+            [W]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 80
+            [W]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
           }
           $env:CONCAT_OPEN = "scenes"
           $proc = Start-Process -FilePath "$env:STUDIO_STAGED\concat.exe" -PassThru -RedirectStandardOutput out\scenes-stdout.txt -RedirectStandardError out\scenes-stderr.txt
@@ -119,10 +131,15 @@ jobs:
           Raise $proc.MainWindowHandle $proc.Id
           Start-Sleep -Seconds 10
           $proc.Refresh()
-          # A panel that panics is a red run with the line, never a photograph
-          # of a desktop with nothing on it.
           if ($proc.HasExited) { throw "the app exited $($proc.ExitCode) after the panel was asked for; see scenes-stderr.txt" }
           Shot "01-scenes-panel"
+          # The list is a dropdown, so the panel as it opens shows one scene.
+          # The registry's 36 are behind the arrow, and the photograph worth
+          # having is the list drawn rather than the closed box.
+          Raise $proc.MainWindowHandle $proc.Id
+          Click 512 145
+          Start-Sleep -Seconds 2
+          Shot "02-scenes-list"
           $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
           if (-not $proc.HasExited) { $proc.Kill() }
@@ -142,6 +159,10 @@ jobs:
             [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f);
+            [DllImport("user32.dll")] public static extern IntPtr FindWindow(string cls, string title);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+            [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
           }
           "@
           function Shot([string]$name) {
@@ -153,18 +174,19 @@ jobs:
             $g.Dispose(); $bmp.Dispose()
             "shot $name" | Tee-Object -FilePath out\run.txt -Append
           }
-          # The runner's own console window sits over everything, and the first
-          # two attempts photographed that console instead of the app. Hiding it
-          # changes nothing the run needs: its output still goes to the log.
+          # The runner's own console covers the screen and the taskbar covers
+          # the bottom of the app: the first attempts photographed a console,
+          # and the panel's last button sat behind the clock. Neither window is
+          # part of what these photographs are of, and hiding them changes
+          # nothing the run needs.
           Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like "*HostedComputeAgent*" } |
             ForEach-Object { [W]::ShowWindow($_.MainWindowHandle, 6) | Out-Null }
-          # The screen here is 1024x768 with a taskbar: a window asked for at
-          # 1200x820 is clipped by the panel's own screen. Restore, fit, topmost,
-          # then take the keyboard and say whether it was actually taken.
+          $tray = [W]::FindWindow("Shell_TrayWnd", $null)
+          if ($tray -ne [IntPtr]::Zero) { [W]::ShowWindow($tray, 0) | Out-Null; "taskbar hidden" | Tee-Object -FilePath out\run.txt -Append }
           function Raise([IntPtr]$h, [int]$process) {
             [W]::ShowWindow($h, 9) | Out-Null
-            [W]::MoveWindow($h, 0, 0, 1000, 700, $true) | Out-Null
-            [W]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1000, 700, 0x0040) | Out-Null
+            [W]::MoveWindow($h, 0, 0, 1020, 760, $true) | Out-Null
+            [W]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1020, 760, 0x0040) | Out-Null
             for ($i = 0; $i -lt 6; $i++) {
               [W]::SetForegroundWindow($h) | Out-Null
               try { [Microsoft.VisualBasic.Interaction]::AppActivate($process) | Out-Null } catch {}
@@ -172,6 +194,13 @@ jobs:
               if ([W]::GetForegroundWindow() -eq $h) { "foreground: the app" | Tee-Object -FilePath out\run.txt -Append; return }
             }
             "foreground: another window holds the keyboard" | Tee-Object -FilePath out\run.txt -Append
+          }
+          function Click([int]$x, [int]$y) {
+            [W]::SetCursorPos($x, $y) | Out-Null
+            Start-Sleep -Milliseconds 200
+            [W]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 80
+            [W]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
           }
           # Ctrl+Shift+F through the OS input queue. SendKeys needs the window
           # to hold the keyboard and on a runner with nobody at the screen it
@@ -209,8 +238,6 @@ jobs:
           python .github\gui_export_project.py import $clip
           if ($LASTEXITCODE -ne 0) { throw "could not seed the fixture project" }
           Start-Sleep -Seconds 2
-          # The API creates and saves the project; the window still shows the
-          # start screen. Close it and open the project the way a person would.
           $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
           if (-not $proc.HasExited) { $proc.Kill() }
@@ -225,7 +252,7 @@ jobs:
           if ($proc.MainWindowHandle -eq 0) { throw "the app opened no window on the project" }
           Raise $proc.MainWindowHandle $proc.Id
           Start-Sleep -Seconds 10
-          Shot "02-before-the-cut"
+          Shot "03-before-the-cut"
           Raise $proc.MainWindowHandle $proc.Id
           Start-Sleep -Milliseconds 500
           CutFillers
@@ -239,11 +266,10 @@ jobs:
             while ($wait.Elapsed.TotalSeconds -lt 20 -and -not (CutRan)) { Start-Sleep -Milliseconds 500 }
           }
           Start-Sleep -Seconds 2
-          Shot "03-after-the-cut"
+          Shot "04-after-the-cut"
           $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
           if (-not $proc.HasExited) { $proc.Kill() }
-          # The per-span lines the cut writes, if the build keeps a log.
           $logs = Join-Path $env:LOCALAPPDATA "app.concat.editor\logs"
           if (Test-Path $logs) { Copy-Item "$logs\*" out\ -Force -ErrorAction SilentlyContinue }
           Get-ChildItem out | Select-Object Name, Length | Format-Table -AutoSize | Out-String | Tee-Object -FilePath out\run.txt -Append
