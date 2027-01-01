@@ -73,11 +73,21 @@ jobs:
           $ErrorActionPreference = "Stop"
           cargo check -p concat 2>&1 | Tee-Object -FilePath build-window.log
           if ($LASTEXITCODE -ne 0) { throw "the window does not compile" }
+      # cargo check does not read a .slint file: the window is built by the
+      # Slint interpreter at runtime, so a panel that names a property Modal
+      # already owns compiles and then fails to open. This is the step that
+      # caught exactly that in the rc21 build, run here where it is cheap.
+      - name: The window actually starts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo run -p concat -- --smoke 2>&1 | Tee-Object -FilePath smoke.log
+          if ($LASTEXITCODE -ne 0) { throw "the window does not start" }
       - name: What it said
         if: always()
         shell: pwsh
         run: |
-          foreach ($f in @('scene-image-test.log', 'build-host.log', 'build-window.log')) {
+          foreach ($f in @('scene-image-test.log', 'build-host.log', 'build-window.log', 'smoke.log')) {
             if (Test-Path $f) {
               "### $f" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
               '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
