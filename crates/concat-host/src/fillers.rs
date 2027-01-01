@@ -106,6 +106,25 @@ impl FillerSettings {
     }
 }
 
+/// One stretch the detector took, and what it measured there.
+///
+/// A person who says "it cut my word" can be answered with the numbers that
+/// let it through: where it was, how flat, how quiet on each side, and which
+/// of the two passes - the whole run, or the window inside it - took it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Finding {
+    /// The stretch to cut, in the file's own seconds.
+    pub span: Span,
+    /// The level of the stretch in dBFS.
+    pub mean_db: f64,
+    /// How far its frames spread, in dB.
+    pub spread_db: f64,
+    /// The highest zero-crossing rate any frame in it reached.
+    pub max_zcr: f64,
+    /// True when the window pass took it, false when the run pass did.
+    pub from_window: bool,
+}
+
 /// How many samples one window holds, and its length in seconds.
 const WINDOW_SECONDS: f64 = 0.02;
 
@@ -179,9 +198,46 @@ pub fn detect(path: &Path, settings: FillerSettings) -> Result<Vec<Span>, String
     Ok(spans_of(&samples, window, rate, settings))
 }
 
+/// The dragged vowels in a file's sound with what was measured at each one.
+pub fn detect_findings(path: &Path, settings: FillerSettings) -> Result<Vec<Finding>, String> {
+    if !settings.is_sane() {
+        return Err("filler settings out of range".to_owned());
+    }
+    let mut reader = AudioDecoder::open(
+        path,
+        &AudioOptions {
+            start: None,
+            duration: None,
+            filters: Vec::new(),
+            rate: 16_000,
+            channels: 1,
+            format: SampleFormat::F32,
+            stream: None,
+        },
+    )
+    .map_err(|error| format!("could not read {}: {error}", path.display()))?;
+    let rate = f64::from(reader.rate().max(1));
+    let samples = reader
+        .collect_f32()
+        .map_err(|error| format!("could not read {}: {error}", path.display()))?;
+    if samples.is_empty() {
+        return Ok(Vec::new());
+    }
+    let window = ((rate * WINDOW_SECONDS).round() as usize).max(1);
+    Ok(findings_of(&samples, window, rate, settings))
+}
+
 /// The spans of `samples` that are dragged vowels, measured in windows of
 /// `window` samples at `rate` samples a second.
 pub fn spans_of(samples: &[f32], window: usize, rate: f64, settings: FillerSettings) -> Vec<Span> {
+    findings_of(samples, window, rate, settings)
+        .into_iter()
+        .map(|finding| finding.span)
+        .collect()
+}
+
+/// The same measurement, with what was measured at each span.
+pub fn findings_of(samples: &[f32], window: usize, rate: f64, settings: FillerSettings) -> Vec<Finding> {
     if samples.is_empty() || window == 0 || rate <= 0.0 {
         return Vec::new();
     }
@@ -224,7 +280,14 @@ pub fn spans_of(samples: &[f32], window: usize, rate: f64, settings: FillerSetti
         };
         match span {
             Some(span) => {
-                spans.push(span);
+                let run = &measured[first..end];
+                spans.push(Finding {
+                    span,
+                    mean_db: mean_of(run),
+                    spread_db: spread_of(run),
+                    max_zcr: run.iter().map(|frame| frame.zcr).fold(0.0, f64::max),
+                    from_window: false,
+                });
                 first = end;
             }
             None => first += 1,
@@ -235,25 +298,41 @@ pub fn spans_of(samples: &[f32], window: usize, rate: f64, settings: FillerSetti
     // frame or two earlier can still be flat enough to be a held vowel - the
     // same three tests, the same gap on both sides, only measured over less.
     // Never fewer spans than before: nothing the run found is removed here.
-    for span in windows_of(&measured, frame_seconds, settings) {
-        if spans
-            .iter()
-            .any(|kept| span.start < kept.end && kept.start < span.end)
-        {
+    for finding in windows_of(&measured, frame_seconds, settings) {
+        if spans.iter().any(|kept| {
+            finding.span.start < kept.span.end && kept.span.start < finding.span.end
+        }) {
             continue;
         }
-        spans.push(span);
+        spans.push(finding);
     }
-    spans.sort_by(|a, b| a.start.total_cmp(&b.start));
+    spans.sort_by(|a, b| a.span.start.total_cmp(&b.span.start));
     spans
+}
+
+/// The mean level of a stretch of frames.
+fn mean_of(frames: &[Frame]) -> f64 {
+    frames.iter().map(|frame| frame.level_db).sum::<f64>() / frames.len().max(1) as f64
+}
+
+/// How far a stretch of frames spreads, in dB: the standard deviation of
+/// their levels.
+fn spread_of(frames: &[Frame]) -> f64 {
+    let mean = mean_of(frames);
+    (frames
+        .iter()
+        .map(|frame| (frame.level_db - mean) * (frame.level_db - mean))
+        .sum::<f64>()
+        / frames.len().max(1) as f64)
+        .sqrt()
 }
 
 /// The judged window on its own: `min_flat` seconds that are flat and
 /// vowel-like, standing between two gaps, as a cut. Each window is taken or
 /// left whole, and the scan moves on by a window after taking one.
-fn windows_of(frames: &[Frame], frame_seconds: f64, settings: FillerSettings) -> Vec<Span> {
+fn windows_of(frames: &[Frame], frame_seconds: f64, settings: FillerSettings) -> Vec<Finding> {
     let min_frames = ((settings.min_flat / frame_seconds).round() as usize).max(1);
-    let mut spans = Vec::new();
+    let mut spans: Vec<Finding> = Vec::new();
     let mut first = 0;
     while first + min_frames <= frames.len() {
         let window = &frames[first..first + min_frames];
@@ -273,7 +352,13 @@ fn windows_of(frames: &[Frame], frame_seconds: f64, settings: FillerSettings) ->
             let start = first as f64 * frame_seconds + settings.padding;
             let end = (first + min_frames) as f64 * frame_seconds - settings.padding;
             if end - start >= 0.1 {
-                spans.push(Span { start, end });
+                spans.push(Finding {
+                    span: Span { start, end },
+                    mean_db: mean,
+                    spread_db: spread,
+                    max_zcr: window.iter().map(|frame| frame.zcr).fold(0.0, f64::max),
+                    from_window: true,
+                });
             }
             first += min_frames;
         } else {
@@ -446,10 +531,33 @@ mod tests {
     #[test]
     fn a_flat_window_between_two_gaps_is_taken_whole() {
         let measured = frames_of(&[(-60.0, 4), (-12.0, 18), (-60.0, 4)]);
-        let spans = windows_of(&measured, 0.02, settings());
-        assert_eq!(spans.len(), 1, "{spans:?}");
-        assert!((spans[0].start - 0.13).abs() < 1e-6, "{spans:?}");
-        assert!((spans[0].end - 0.39).abs() < 1e-6, "{spans:?}");
+        let found = windows_of(&measured, 0.02, settings());
+        assert_eq!(found.len(), 1, "{found:?}");
+        let finding = found[0];
+        assert!((finding.span.start - 0.13).abs() < 1e-6, "{finding:?}");
+        assert!((finding.span.end - 0.39).abs() < 1e-6, "{finding:?}");
+        // The numbers a person's complaint can be answered with.
+        assert!(finding.from_window);
+        assert!((finding.mean_db + 12.0).abs() < 1e-6, "{finding:?}");
+        assert!(finding.spread_db < 0.01, "{finding:?}");
+        assert!(finding.max_zcr < 0.1, "{finding:?}");
+    }
+
+    #[test]
+    fn a_run_finding_says_it_came_from_the_run() {
+        // A held vowel the run rule takes whole: the finding names that pass,
+        // so a complaint about it can be traced to the rule that let it by.
+        let samples = join(vec![
+            tone(180.0, 0.4, 0.3),
+            tone(0.0, 0.12, 0.0),
+            tone(120.0, 0.6, 0.3),
+            tone(0.0, 0.12, 0.0),
+            tone(180.0, 0.4, 0.3),
+        ]);
+        let found = findings_of(&samples, WINDOW, RATE, settings());
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(!found[0].from_window, "{found:?}");
+        assert!(found[0].spread_db < 1.0, "{found:?}");
     }
 
     #[test]
