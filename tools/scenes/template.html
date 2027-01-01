@@ -111,6 +111,27 @@ const SUB_FLOOR=0.04;        /* ink height, as a share of the frame height */
    are. The role decides which line a colour belongs to. */
 const CONTRAST={'display':3.0,'secondary':4.5};
 
+/* Three tiers, each a floor rather than a target: the headline is fitted to
+   the frame, a secondary line is never under 4% of the frame height, and a
+   micro-label - a percentage on a chart, an axis name, a row on a board - is
+   never under 2.5%, which is about 27px on 1080 and the smallest thing that
+   still reads on a phone. A label that cannot clear its floor is dropped, not
+   shrunk: a chart without its numbers is a clean graphic, a chart with twelve
+   pixel numbers is a graphic with grit on it. */
+const MICRO_FLOOR=0.025;
+let FRAME={w:1920,h:1080};
+
+function microTxt(g,str,px,py,size,color,weight,align){
+  const floor=FRAME.h*MICRO_FLOOR;
+  if(size<floor){
+    console.info('scene text: dropped a micro-label at ' + size.toFixed(1) + 'px, under the '
+                 + floor.toFixed(1) + 'px floor: ' + String(str).slice(0,40));
+    return false;
+  }
+  txt(g,str,px,py,size,color,weight,align);
+  return true;
+}
+
 function luminance(hex){
   const clean=String(hex||'#000').replace('#','');
   const full=clean.length===3?clean.split('').map(c=>c+c).join(''):clean;
@@ -301,10 +322,10 @@ function donut(g,t,w,h,s){
   parts.forEach(p=>{const sweep=p.v/total*Math.PI*2*prog,mid=a+sweep/2;
     g.beginPath();g.arc(cx,cy,R,a,a+sweep);g.arc(cx,cy,r,a+sweep,a,true);g.closePath();g.fillStyle=p.c;g.fill();
     const lr=(R+r)/2+R*0.20,lx=cx+Math.cos(mid)*lr,ly=cy+Math.sin(mid)*lr;
-    g.globalAlpha=prog;txt(g,Math.round(p.v/total*100)+'%',lx,ly-Math.min(w,h)*0.022,Math.min(w,h)*0.045,'#1B2338',800);
-    txt(g,p.l,lx,ly+Math.min(w,h)*0.024,Math.min(w,h)*0.034,'#5B6472',600);g.globalAlpha=1;a+=sweep;});
+    g.globalAlpha=prog;microTxt(g,Math.round(p.v/total*100)+'%',lx,ly-Math.min(w,h)*0.022,Math.min(w,h)*0.045,'#1B2338',800);
+    microTxt(g,p.l,lx,ly+Math.min(w,h)*0.024,Math.min(w,h)*0.034,'#5B6472',600);g.globalAlpha=1;a+=sweep;});
   txt(g,String(Math.round(total)),cx,cy-Math.min(w,h)*0.015,Math.min(w,h)*0.07,'#1B2338',900);
-  txt(g,DATA.unit||'',cx,cy+Math.min(w,h)*0.035,Math.min(w,h)*0.03,'#6B7280',600);
+  microTxt(g,DATA.unit||'',cx,cy+Math.min(w,h)*0.035,Math.min(w,h)*0.03,'#6B7280',600);
   txt(g,DATA.title||'',w/2,h*0.10,Math.min(w,h)*0.05,'#1B2338',700);
 }
 function paper(g,t,w,h,s){
@@ -339,7 +360,7 @@ function chat(g,t,w,h,s){
   if(t>0.6&&t<1.6){g.fillStyle='#fff';g.beginPath();g.roundRect(w*0.04,y,fs*3.4,fs*2,fs*0.9);g.fill();
     for(let i=0;i<3;i++){g.globalAlpha=0.35+0.65*Math.abs(Math.sin(t*6+i));g.fillStyle='#9AA5B1';
       g.beginPath();g.arc(w*0.04+fs*1.1+i*fs*0.7,y+fs,fs*0.2,0,7);g.fill();}g.globalAlpha=1;}
-  g.fillStyle='#075E54';g.fillRect(0,0,w,h*0.085);txt(g,'قصة الشات',w*0.95,h*0.042,Math.min(w,h)*0.032,'#fff',700,'right');
+  g.fillStyle='#075E54';g.fillRect(0,0,w,h*0.085);microTxt(g,'قصة الشات',w*0.95,h*0.042,Math.min(w,h)*0.032,'#fff',700,'right');
 }
 function metro(g,t,w,h,s){
   bg(g,w,h,'#FBFBFD');
@@ -352,7 +373,7 @@ function metro(g,t,w,h,s){
     P.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke();
     g.fillStyle='#fff';g.strokeStyle=L.c;g.lineWidth=lw*0.45;
     P.forEach(q=>{g.beginPath();g.arc(q[0],q[1],lw*0.75,0,7);g.fill();g.stroke();});
-    const e=P[P.length-1];txt(g,L.n,e[0]-lw,e[1]-lw*2.2,Math.min(w,h)*0.03,L.c,700,'right');});
+    const e=P[P.length-1];microTxt(g,L.n,e[0]-lw,e[1]-lw*2.2,Math.min(w,h)*0.03,L.c,700,'right');});
   const seg=[[0.31,0.84],[0.47,0.56],[0.88,0.56]].map(q=>[q[0]*w,q[1]*h]);
   const p=ease(clamp(t/(C.duration*0.85))),f=p*(seg.length-1),i0=Math.min(seg.length-2,Math.floor(f)),q=f-i0;
   const px=seg[i0][0]+(seg[i0+1][0]-seg[i0][0])*q,py=seg[i0][1]+(seg[i0+1][1]-seg[i0][1])*q;
@@ -481,8 +502,8 @@ function receipt(g,t,w,h,s){
   rows.forEach((r,i)=>{
     const q=clamp((t-(i+1)*per)/0.25);if(q<=0)return;g.globalAlpha=q;
     const y=y0+lh*(2.2+i);
-    txt(g,r.l,x0+rw*0.90,y,Math.min(w,h)*0.032,'#2B3445',600,'right');
-    txt(g,(+r.v).toLocaleString('en-US'),x0+rw*0.10,y,Math.min(w,h)*0.032,'#2B3445',700,'left');
+    microTxt(g,r.l,x0+rw*0.90,y,Math.min(w,h)*0.032,'#2B3445',600,'right');
+    microTxt(g,(+r.v).toLocaleString('en-US'),x0+rw*0.10,y,Math.min(w,h)*0.032,'#2B3445',700,'left');
     g.globalAlpha=1;});
   if(t>C.duration*0.80){g.globalAlpha=clamp((t-C.duration*0.80)/0.3);
     g.strokeStyle='#1B2338';g.lineWidth=2*s;g.beginPath();g.moveTo(x0+rw*0.08,y0+lh*(2.2+rows.length)+lh*0.15);g.lineTo(x0+rw*0.92,y0+lh*(2.2+rows.length)+lh*0.15);g.stroke();
@@ -523,12 +544,12 @@ function matchStats(g,t,w,h,s){
   rows.forEach((r,i)=>{
     const q=ease(clamp((t-0.35-i*0.18)/0.5));if(q<=0)return;
     const y=top+i*lh, bw=(w*0.34);
-    txt(g,r.l,w*0.5,y,fs*0.032,'#9FB0C6',700);
+    microTxt(g,r.l,w*0.5,y,fs*0.032,'#9FB0C6',700);
     g.fillStyle='#1C2A3F';g.fillRect(w*0.13,y+lh*0.30,bw*2,lh*0.20);
     g.fillStyle='#3DC8FF';g.fillRect(w*0.13,y+lh*0.30,bw*(r.h/100)*q*2,lh*0.20);
     g.fillStyle='#FFE14A';g.fillRect(w*0.13+bw*(r.h/100)*q*2,y+lh*0.30,bw*(r.a/100)*q*2,lh*0.20);
-    txt(g,r.h+'%',w*0.13,y+lh*0.12,fs*0.026,'#3DC8FF',700,'left');
-    txt(g,r.a+'%',w*0.87,y+lh*0.12,fs*0.026,'#FFE14A',700,'right');});
+    microTxt(g,r.h+'%',w*0.13,y+lh*0.12,fs*0.026,'#3DC8FF',700,'left');
+    microTxt(g,r.a+'%',w*0.87,y+lh*0.12,fs*0.026,'#FFE14A',700,'right');});
 }
 
 function islamicGeometry(g,t,w,h,s){
@@ -1102,6 +1123,7 @@ const SCENES={kinetic,liquid,iso,lineStory,donut,paper,chat,metro,route,flap,his
   origamiFold,embroideryStitch,productSpin,uiCursor,overheadRecipe};
 window.drawFrame=function(name,w,h,t){
   const W=w,H=h,fn=SCENES[name]||donut,s=Math.min(W,H)/1080;
+  FRAME={w:W,h:H};
   if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
   x.clearRect(0,0,W,H);
   fn(x,t,W,H,s);
