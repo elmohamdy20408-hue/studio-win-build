@@ -16,6 +16,7 @@
     {
       "id": "kinetic",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب الكلمات",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene kinetic --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -28,6 +29,7 @@
     {
       "id": "liquid",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene liquid --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -38,6 +40,7 @@
     {
       "id": "iso",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene iso --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -48,6 +51,7 @@
     {
       "id": "lineStory",
       "needs": "data",
+      "needs_ar": "محتاج أرقام: اسم ورقم لكل نقطة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene lineStory --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -61,6 +65,7 @@
     {
       "id": "donut",
       "needs": "data",
+      "needs_ar": "محتاج أرقام: اسم ونسبة لكل قطاع",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene donut --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -75,6 +80,7 @@
     {
       "id": "paper",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene paper --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -85,6 +91,7 @@
     {
       "id": "chat",
       "needs": "data",
+      "needs_ar": "محتاج الرسايل: نص كل رسالة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene chat --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "items[].label"
@@ -95,6 +102,7 @@
     {
       "id": "metro",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene metro --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -105,6 +113,7 @@
     {
       "id": "route",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب المسافة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene route --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "subtitle",
@@ -116,6 +125,7 @@
     {
       "id": "flap",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene flap --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -126,6 +136,7 @@
     {
       "id": "history",
       "needs": "data",
+      "needs_ar": "محتاج الأحداث: اسم وسنة لكل حدث",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene history --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -138,6 +149,7 @@
     {
       "id": "countdown",
       "needs": "data",
+      "needs_ar": "محتاج النصايح: سطر لكل نصيحة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene countdown --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "items[].label"
@@ -148,6 +160,7 @@
     {
       "id": "quiz",
       "needs": "data",
+      "needs_ar": "محتاج السؤال والأربع إجابات، وعلّم على الصح",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene quiz --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -160,6 +173,7 @@
     {
       "id": "receipt",
       "needs": "data",
+      "needs_ar": "محتاج البنود: اسم ومبلغ",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene receipt --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -172,6 +186,7 @@
     {
       "id": "celebration",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب التهنئة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene celebration --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -183,6 +198,7 @@
     {
       "id": "matchStats",
       "needs": "data",
+      "needs_ar": "محتاج الفريقين والنتيجة والإحصائيات",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene matchStats --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "items[0].label",
@@ -199,6 +215,7 @@
     {
       "id": "islamicGeometry",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب التهنئة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene islamicGeometry --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -210,6 +227,7 @@
     {
       "id": "logoReveal",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب الاسم والوصف",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene logoReveal --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -221,6 +239,7 @@
     {
       "id": "inkCalligraphy",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene inkCalligraphy --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -232,6 +251,7 @@
     {
       "id": "cameraHud",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene cameraHud --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -242,6 +262,7 @@
     {
       "id": "chalkboard",
       "needs": "data",
+      "needs_ar": "محتاج العنوان والخطوات",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene chalkboard --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -253,6 +274,7 @@
     {
       "id": "particleWord",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene particleWord --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -263,6 +285,7 @@
     {
       "id": "blueprintDraw",
       "needs": "data",
+      "needs_ar": "محتاج المقاسين: العرض والارتفاع",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene blueprintDraw --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -275,6 +298,7 @@
     {
       "id": "neonSign",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene neonSign --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -286,6 +310,7 @@
     {
       "id": "spinningPaper",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب اسم الجريدة والعنوان",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene spinningPaper --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -297,6 +322,7 @@
     {
       "id": "glitchTitle",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene glitchTitle --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -308,6 +334,7 @@
     {
       "id": "risoPrint",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب العنوان",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene risoPrint --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -318,6 +345,7 @@
     {
       "id": "codeTyping",
       "needs": "data",
+      "needs_ar": "محتاج سطور الكود",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene codeTyping --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "subtitle",
@@ -329,6 +357,7 @@
     {
       "id": "dayToNight",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene dayToNight --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [],
       "data_extra": [],
@@ -337,6 +366,7 @@
     {
       "id": "mazeSolver",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene mazeSolver --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [],
       "data_extra": [],
@@ -345,6 +375,7 @@
     {
       "id": "audiogram",
       "needs": "data",
+      "needs_ar": "محتاج العنوان والمتحدث، والموجة لو معاك",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene audiogram --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -357,6 +388,7 @@
     {
       "id": "embroideryStitch",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب الكلمة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene embroideryStitch --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -367,6 +399,7 @@
     {
       "id": "productSpin",
       "needs": "image",
+      "needs_ar": "محتاج صورة المنتج، يفضّل بخلفية شفافة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene --image <abs image> productSpin --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -379,6 +412,7 @@
     {
       "id": "uiCursor",
       "needs": "image",
+      "needs_ar": "محتاج صورة من شاشة البرنامج",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene --image <abs image> uiCursor --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
@@ -389,6 +423,7 @@
     {
       "id": "overheadRecipe",
       "needs": "image",
+      "needs_ar": "محتاج صورة الطبق من فوق",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene --image <abs image> overheadRecipe --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title",
@@ -401,6 +436,7 @@
     {
       "id": "retroTv",
       "needs": "none",
+      "needs_ar": "مش محتاج حاجة، أو اكتب اسم القناة",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene retroTv --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
         "title"
