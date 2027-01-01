@@ -285,11 +285,6 @@ export component TitleBar inherits Rectangle {
             clicked => { root.open-motion(); }
         }
         if !root.minimal: MenuLabel {
-            label: I18n.t("titleBar.roadmap");
-            clicked => { root.open-software-roadmap(); }
-        }
-
-        if !root.minimal: MenuLabel {
             label: I18n.t("titleBar.anatomy");
             clicked => { root.open-anatomy-library(); }
         }
@@ -315,7 +310,10 @@ export component TitleBar inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 Text {
-                    text: "Elmohamdy Studio | " + root.project-name;
+                    // The project's name alone: the window title already
+                    // carries the application's, and repeating it here cost
+                    // the strip the room the name and the save state need.
+                    text: root.project-name;
                     color: Theme.fg-muted;
                     font-size: Theme.fs;
                     overflow: elide;
