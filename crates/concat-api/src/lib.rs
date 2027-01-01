@@ -696,7 +696,14 @@ impl Api {
         // minute and a half of drawing on a CPU-only machine.
         let arabic = language.is_some_and(|code| code.to_ascii_lowercase().starts_with("ar"));
         let model = model_id
-            .unwrap_or(if arabic { "medium-egyptian" } else { "large-v3-turbo-q5_0" })
+            // The code-switching Turbo for Arabic, not the Egyptian medium:
+            // on the shared ruler it is 42.9% against the medium's 54.8%, and
+            // the difference in kind is the one that matters - it leaves his
+            // English words as English where the medium writes them in
+            // Arabic letters. The medium stays selectable by id, because the
+            // measurement was on a corpus interview and his own material may
+            // behave differently.
+            .unwrap_or(if arabic { "turbo-egyptian-cs-q5_0" } else { "large-v3-turbo-q5_0" })
             .to_owned();
         let (clip_id, file, stream, pieces) = {
             let session = self.session(path)?;

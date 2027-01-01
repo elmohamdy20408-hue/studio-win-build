@@ -46,10 +46,10 @@ impl Api {
         let summary = media::probe(&source).map_err(ApiError::failed)?;
         let seconds = summary.duration.filter(|seconds| seconds.is_finite() && *seconds > 0.0)
             .ok_or_else(|| ApiError::invalid("The film has no usable duration"))?;
-        // The same choice the captions make: the Egyptian medium for Arabic,
-        // the large model for everything else.
+        // The same choice the captions make: the code-switching Turbo for
+        // Arabic, the large model for everything else.
         let arabic = language.is_some_and(|code| code.to_ascii_lowercase().starts_with("ar"));
-        let model = if arabic { "medium-egyptian".to_owned() } else { "large-v3-turbo-q5_0".to_owned() };
+        let model = if arabic { "turbo-egyptian-cs-q5_0".to_owned() } else { "large-v3-turbo-q5_0".to_owned() };
 
         // The words.
         let dirs = self.dirs.clone();
