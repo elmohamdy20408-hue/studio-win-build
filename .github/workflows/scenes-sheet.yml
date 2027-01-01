@@ -91,7 +91,29 @@ jobs:
           $made = @()
           foreach ($one in $scenes) {
             Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mov", ".mp4" } | ForEach-Object { Remove-Item $_.FullName -Force }
-            $env:CONCAT_SCENE_RENDER = ($request | ConvertFrom-Json | ForEach-Object { $_.scene = $one; $_ } | ConvertTo-Json -Compress)
+            # A scene that has nothing to print cannot be judged, so each of the
+            # data scenes gets values of its own rather than the shared labels.
+            $values = @{
+              countdown = "استنى ثانية`nخد نفسك`nيلا بينا"
+              matchStats = "الأهلي`nالزمالك`nالاستحواذ`nالتسديدات`nالركنيات"
+              chat = "إزاي أعمل فيديو في دقيقة؟`nافتح الاستوديو، اختار الملف، واضغط زر واحد`nوبعدها؟`nوبعدها تخرج وتشرب شاي"
+              receipt = "مونتاج`nتصحيح ألوان`nموسيقى"
+              donut = "فيديو`nصوت`nمونتاج"
+            }
+            $numbers = @{
+              matchStats = @(2,1,58,14,6)
+              receipt = @(1200,450,300)
+              donut = @(45,35,20)
+            }
+            $body = $request | ConvertFrom-Json
+            $body.scene = $one
+            if ($values.ContainsKey($one)) {
+              $body.items = $values[$one]
+              if ($numbers.ContainsKey($one)) {
+                $body | Add-Member -NotePropertyName numbers -NotePropertyValue ($numbers[$one] -join ",") -Force
+              }
+            }
+            $env:CONCAT_SCENE_RENDER = ($body | ConvertTo-Json -Compress)
             $launch = Get-Date
             "scene ${one} invoked at $($launch.ToString('o'))" | Tee-Object -FilePath out\run.txt -Append
             $proc = Start-Process -FilePath $app.FullName -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput "out\$one-out.txt" -RedirectStandardError "out\$one-err.txt"
