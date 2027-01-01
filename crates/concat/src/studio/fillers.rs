@@ -40,25 +40,37 @@ impl Studio {
             self.notify(&t("studio.fillerSettingsRefused"), true);
             return;
         }
-        let measured = match concat_host::fillers::detect(std::path::Path::new(&media.path), settings)
-        {
-            Ok(spans) => spans,
-            Err(why) => {
-                log::warn!("cut fillers: {why}");
-                self.notify(&t("studio.silenceUnreadable"), true);
-                return;
-            }
-        };
+        let measured =
+            match concat_host::fillers::detect_findings(std::path::Path::new(&media.path), settings) {
+                Ok(findings) => findings,
+                Err(why) => {
+                    log::warn!("cut fillers: {why}");
+                    self.notify(&t("studio.silenceUnreadable"), true);
+                    return;
+                }
+            };
         // The file's seconds are the timeline's: a clip that starts 3 s in and
         // begins 2 s into its file maps file second 2 to timeline second 3.
         let speed = if clip.speed.abs() < 1e-6 { 1.0 } else { clip.speed };
         let start = clip.start;
         let end = start + clip.duration;
         let mut spans = Vec::new();
-        for span in measured {
-            let a = (start + (span.start - clip.source_start) / speed).max(start);
-            let b = (start + (span.end - clip.source_start) / speed).min(end);
+        for finding in measured {
+            let a = (start + (finding.span.start - clip.source_start) / speed).max(start);
+            let b = (start + (finding.span.end - clip.source_start) / speed).min(end);
             if b - a >= 0.1 {
+                // Every span is written down with what was measured at it, so
+                // a person who says "it cut my word" can be answered with the
+                // numbers that let it through and the pass that took it.
+                log::info!(
+                    "cut fillers: {a:.2}-{b:.2} s ({:.2} s) at {:.1} dBFS, spread {:.2} dB, \
+                     crossing rate {:.3}, taken by {}",
+                    b - a,
+                    finding.mean_db,
+                    finding.spread_db,
+                    finding.max_zcr,
+                    if finding.from_window { "the window" } else { "the run" },
+                );
                 spans.push(SilentSpan { start: a, end: b });
             }
         }
