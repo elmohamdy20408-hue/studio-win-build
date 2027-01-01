@@ -14,8 +14,10 @@ export component MotionToolsDialog inherits Modal {
  // takes a height that fits and the list scrolls inside it, which is what a
  // menu of fifteen is for.
  surface-height: 640px;
+ // The modal's body is a layout, so this child is placed by the layout and
+ // must not set its own x or y - the interpreter refuses that outright.
  Flickable {
- x: 0; y: 0; width: parent.width; height: parent.height;
+ width: parent.width; height: parent.height;
  viewport-width: self.width;
  viewport-height: tools.preferred-height;
  tools := VerticalLayout { width: parent.width; padding: 20px; spacing: 12px;
