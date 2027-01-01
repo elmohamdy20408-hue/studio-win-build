@@ -83,12 +83,44 @@ impl Studio {
         // Said before the cut, and the only thing said: a person reads what
         // was found and what is about to happen to it in the same line, and
         // nothing about the take changes under them unannounced.
-        self.notify(
-            &tf("studio.fillersFound", &[&count, &format!("{seconds:.1}")]),
-            false,
-        );
+        // The sentence is Arabic, so its numbers are Arabic-Indic: a count in
+        // Latin digits inside an Arabic line is two scripts in one breath.
+        let arabic = crate::i18n::current().starts_with("ar");
+        let (count_text, seconds_text) = if arabic {
+            (
+                arabic_digits(&count.to_string()),
+                arabic_digits(&format!("{seconds:.1}")),
+            )
+        } else {
+            (count.to_string(), format!("{seconds:.1}"))
+        };
+        self.notify(&tf("studio.fillersFound", &[&count_text, &seconds_text]), false);
         self.flush_commit();
         self.selection = vec![id.to_owned()];
         self.apply(cut(vec![id.to_owned()], spans));
+    }
+}
+
+/// The Latin digits in `text` written as the Arabic-Indic ones, for a line that
+/// is already in Arabic. The ten digits move; a decimal point stays where it is.
+fn arabic_digits(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '0'..='9' => char::from_u32(u32::from(c) - u32::from('0') + 0x0660).unwrap_or(c),
+            other => other,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod digits {
+    use super::arabic_digits;
+
+    #[test]
+    fn latin_digits_become_arabic_indic_and_nothing_else_moves() {
+        assert_eq!(arabic_digits("3"), "\u{663}");
+        assert_eq!(arabic_digits("1.5"), "\u{661}.\u{665}");
+        assert_eq!(arabic_digits("12"), "\u{661}\u{662}");
+        assert_eq!(arabic_digits("no digits"), "no digits");
     }
 }
