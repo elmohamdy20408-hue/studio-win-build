@@ -64,10 +64,9 @@ jobs:
           $ff = "$env:LOCALAPPDATA\Programs\ProresAlphaQA\ffmpeg.exe"
           "== ffmpeg -version"
           & $ff -version
-          "== configuration, prores and overlay only"
-          (& $ff -version 2>&1) | Where-Object { $_ -match 'configuration' } | ForEach-Object {
-            ($_ -split ' ') | Where-Object { $_ -match 'prores|overlay|swscale|avfilter' }
-          }
+          "== the decoders and filters this build reports"
+          (& $ff -hide_banner -decoders 2>&1) | Select-String -Pattern '^\s*V.*prores' | ForEach-Object { $_.Line }
+          (& $ff -hide_banner -filters 2>&1) | Select-String -Pattern ' overlay ' | ForEach-Object { $_.Line }
           if ($LASTEXITCODE -ne 0) { throw "ffmpeg -version failed" }
 
       - name: A ProRes 4444 clip with a hard alpha split
@@ -84,9 +83,9 @@ jobs:
           # image and not something the encoder could have invented.
           & "$root\python\python.exe" -I -c "from PIL import Image; im=Image.new('RGBA',(64,64),(0,0,0,0)); [im.putpixel((x,y),(255,0,0,255)) for y in range(64) for x in range(32)]; im.save('src.png'); print('src.png', im.mode, im.size)"
           if ($LASTEXITCODE -ne 0) { throw 'the source image was not written' }
-          $cmd = "`"$ff`" -y -i src.png -frames:v 1 -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le -vendor apl0 src.mov"
-          "== $cmd"
-          Invoke-Expression $cmd
+          $a = @('-y','-i','src.png','-frames:v','1','-c:v','prores_ks','-profile:v','4444','-pix_fmt','yuva444p10le','-vendor','apl0','src.mov')
+          "== ffmpeg $($a -join ' ')"
+          & $ff @a
           if ($LASTEXITCODE -ne 0) { throw "the encode failed" }
           "== ffprobe of what we are about to decode"
           & $fp -v error -select_streams v:0 -show_entries "stream=codec_name,profile,pix_fmt,width,height" -of default=nw=1 src.mov
@@ -98,9 +97,9 @@ jobs:
           $ErrorActionPreference = "Stop"
           $ff = "$env:LOCALAPPDATA\Programs\ProresAlphaQA\ffmpeg.exe"
           Push-Location work
-          $cmd = "`"$ff`" -y -i src.mov -frames:v 1 -f rawvideo -pix_fmt rgba decoded.bin"
-          "== $cmd"
-          Invoke-Expression $cmd
+          $a = @('-y','-i','src.mov','-frames:v','1','-f','rawvideo','-pix_fmt','rgba','decoded.bin')
+          "== ffmpeg $($a -join ' ')"
+          & $ff @a
           if ($LASTEXITCODE -ne 0) { throw 'the decode failed' }
           $b = [IO.File]::ReadAllBytes((Join-Path (Get-Location) "decoded.bin"))
           "decoded $($b.Length) bytes for 64x64 RGBA"
@@ -123,9 +122,9 @@ jobs:
           $ErrorActionPreference = "Stop"
           $ff = "$env:LOCALAPPDATA\Programs\ProresAlphaQA\ffmpeg.exe"
           Push-Location work
-          $cmd = "`"$ff`" -y -f lavfi -i color=c=blue:s=64x64:d=1 -i src.mov -filter_complex `"[0:v][1:v]overlay=format=auto`" -frames:v 1 -f rawvideo -pix_fmt rgb24 comp.bin"
-          "== $cmd"
-          Invoke-Expression $cmd
+          $a = @('-y','-f','lavfi','-i','color=c=blue:s=64x64:d=1','-i','src.mov','-filter_complex','[0:v][1:v]overlay=format=auto','-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','comp.bin')
+          "== ffmpeg $($a -join ' ')"
+          & $ff @a
           if ($LASTEXITCODE -ne 0) { throw 'the composite failed' }
           $b = [IO.File]::ReadAllBytes((Join-Path (Get-Location) "comp.bin"))
           function Pixel($bytes, $x, $y) {
