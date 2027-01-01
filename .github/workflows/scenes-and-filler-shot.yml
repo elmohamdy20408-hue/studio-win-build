@@ -79,6 +79,7 @@ jobs:
             [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
             [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
             [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+            [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
           }
           "@
           function Shot([string]$name) {
@@ -163,6 +164,7 @@ jobs:
             [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
             [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
             [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+            [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
           }
           "@
           function Shot([string]$name) {
@@ -214,6 +216,21 @@ jobs:
             [W]::keybd_event(0x10, 0, 2, [UIntPtr]::Zero)
             [W]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
           }
+          # The same chord written into the window's own queue. A second process
+          # on a runner cannot always take the foreground, and a chord that
+          # never arrived looks exactly like a cut that found nothing - so when
+          # the first way leaves no trace, the second one does not depend on
+          # focus at all.
+          function CutFillersTo([IntPtr]$h) {
+            $down = 0x0100; $up = 0x0101
+            [W]::PostMessage($h, $down, [IntPtr]0x11, [IntPtr]0) | Out-Null
+            [W]::PostMessage($h, $down, [IntPtr]0x10, [IntPtr]0) | Out-Null
+            [W]::PostMessage($h, $down, [IntPtr]0x46, [IntPtr]0) | Out-Null
+            Start-Sleep -Milliseconds 80
+            [W]::PostMessage($h, $up, [IntPtr]0x46, [IntPtr]0) | Out-Null
+            [W]::PostMessage($h, $up, [IntPtr]0x10, [IntPtr]0) | Out-Null
+            [W]::PostMessage($h, $up, [IntPtr]0x11, [IntPtr]0) | Out-Null
+          }
           # The pass writes one line per span before it cuts anything, so the
           # log is the honest answer to "did the chord arrive". A second press
           # is only ever made when no line appeared, which means no cut ran.
@@ -254,17 +271,21 @@ jobs:
           Start-Sleep -Seconds 10
           Shot "03-before-the-cut"
           Raise $proc.MainWindowHandle $proc.Id
-          Start-Sleep -Milliseconds 500
+          # A click on the strip's empty middle: the click itself activates the
+          # window, and it takes the keyboard off whatever field held it.
+          # Nothing in the edit changes.
+          Click 450 14
+          Start-Sleep -Milliseconds 600
           CutFillers
           $wait = [Diagnostics.Stopwatch]::StartNew()
-          while ($wait.Elapsed.TotalSeconds -lt 20 -and -not (CutRan)) { Start-Sleep -Milliseconds 500 }
+          while ($wait.Elapsed.TotalSeconds -lt 15 -and -not (CutRan)) { Start-Sleep -Milliseconds 500 }
           if (-not (CutRan)) {
-            "the chord left no line in the log; pressing once more" | Tee-Object -FilePath out\run.txt -Append
-            Raise $proc.MainWindowHandle $proc.Id
-            CutFillers
+            "the chord left no line in the log; writing it into the window's queue" | Tee-Object -FilePath out\run.txt -Append
+            CutFillersTo $proc.MainWindowHandle
             $wait = [Diagnostics.Stopwatch]::StartNew()
-            while ($wait.Elapsed.TotalSeconds -lt 20 -and -not (CutRan)) { Start-Sleep -Milliseconds 500 }
+            while ($wait.Elapsed.TotalSeconds -lt 15 -and -not (CutRan)) { Start-Sleep -Milliseconds 500 }
           }
+          if (CutRan) { "the pass ran" | Tee-Object -FilePath out\run.txt -Append } else { "no pass ran" | Tee-Object -FilePath out\run.txt -Append }
           Start-Sleep -Seconds 2
           Shot "04-after-the-cut"
           $proc.CloseMainWindow() | Out-Null
