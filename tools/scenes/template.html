@@ -9,15 +9,21 @@
    the page can say which of the two it actually drew with. */
 window.FONT_READY = (async () => {
   const cfg = window.CFG || {};
-  if (!cfg.font_data) return false;
-  const style = document.createElement('style');
-  style.textContent = '@font-face{font-family:"SceneDisplay";src:url(' + cfg.font_data + ');'
-                    + 'font-weight:100 900;font-style:normal;font-display:block;}';
-  document.head.appendChild(style);
+  const faces = cfg.font_faces || [];
+  if (!faces.length) return false;
+  /* One @font-face per weight, from a file per weight: a variable font's weight
+     axis is not reliably applied by the canvas, and a title card that asks for
+     900 and draws 400 is a title card that reads thin. */
+  faces.forEach(face => {
+    const style = document.createElement('style');
+    style.textContent = '@font-face{font-family:"SceneDisplay";src:url(' + face.data + ');'
+                      + 'font-weight:' + face.weight + ';font-style:normal;font-display:block;}';
+    document.head.appendChild(style);
+  });
   try {
-    await document.fonts.load('900 100px "SceneDisplay"');
+    await Promise.all(faces.map(face => document.fonts.load(face.weight + ' 100px "SceneDisplay"')));
     await document.fonts.ready;
-    return document.fonts.check('900 100px "SceneDisplay"');
+    return faces.every(face => document.fonts.check(face.weight + ' 100px "SceneDisplay"'));
   } catch (e) { return false; }
 })();
 window.FONT_REPORT = function () {
@@ -32,13 +38,13 @@ window.FONT_REPORT = function () {
     span.remove();
     return width;
   };
-  const asked = (window.CFG && window.CFG.font_family) || 'Noto Kufi Arabic';
+  const asked = (window.CFG && window.CFG.font_family) || 'Tajawal';
   const bogus = widthOf('"NoSuchFaceAtAll"');
   return {
     asked: asked,
     embedded: Math.abs(widthOf('"SceneDisplay"') - bogus) > 0.5,
     asked_available: Math.abs(widthOf('"' + asked + '"') - bogus) > 0.5,
-    weight: 900
+    weight: (window.CFG && window.CFG.font_weight) || 900
   };
 };
 </script>
@@ -88,9 +94,48 @@ function measureLine(g,words,weight,size){
   return {space:space,widths:widths,total:widths.reduce((a,b)=>a+b,0)+space*Math.max(0,words.length-1)};
 }
 
+const FIT_CACHE={};
+
+/* Where the ink actually is, by rasterising the line once and reading the
+   pixels back. The advance box and the ink box are not the same box: centring
+   the advance width leaves unequal margins and centring the em box leaves the
+   line above the middle, and both are visible on a title card. One measurement
+   of the drawn pixels gives both shifts exactly, and it is cached per line and
+   size, so it costs one raster per word rather than one per frame. */
+function inkShifts(words,weight,size){
+  const probe=document.createElement('canvas');
+  const ctx=probe.getContext('2d');
+  const at100=measureLine(ctx,words,weight,size);
+  const pad=Math.ceil(size*0.6);
+  probe.width=Math.ceil(at100.total)+pad*2;
+  probe.height=Math.ceil(size*2.4);
+  const g=probe.getContext('2d');
+  g.font=`${weight} ${size}px ${AR}`;
+  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.direction='rtl';
+  const baseline=probe.height*0.62;
+  let x=probe.width/2+at100.total/2;
+  words.forEach((word,index)=>{x-=at100.widths[index]/2;g.fillText(word,x,baseline);x-=at100.widths[index]/2+at100.space;});
+  const data=g.getImageData(0,0,probe.width,probe.height).data;
+  let left=probe.width,right=-1,top=probe.height,bottom=-1;
+  for(let y=0;y<probe.height;y++){
+    for(let x2=0;x2<probe.width;x2++){
+      if(data[(y*probe.width+x2)*4+3]>8){
+        if(x2<left)left=x2; if(x2>right)right=x2;
+        if(y<top)top=y; if(y>bottom)bottom=y;
+      }
+    }
+  }
+  if(right<0) return {x:0,y:0};
+  const inkCentreX=(left+right)/2, advanceCentreX=probe.width/2;
+  const inkCentreY=(top+bottom)/2, emCentreY=baseline;
+  return {x:advanceCentreX-inkCentreX, y:emCentreY-inkCentreY};
+}
+
 function fitLine(g,str,weight,fillPx,maxHpx){
   const words=lineWords(str);
   if(!words.length) return null;
+  const key=words.join('\u0001')+'|'+weight+'|'+Math.round(fillPx)+'|'+Math.round(maxHpx);
+  if(FIT_CACHE[key]) return FIT_CACHE[key];
   const at100=measureLine(g,words,weight,100);
   let size=100*(fillPx/Math.max(1,at100.total));
   g.font=`${weight} ${size}px ${AR}`;
@@ -100,21 +145,15 @@ function fitLine(g,str,weight,fillPx,maxHpx){
     descent=Math.max(descent,m.actualBoundingBoxDescent||size*0.25);});
   const height=ascent+descent;
   if(height>maxHpx&&height>0) size=size*(maxHpx/height);
-  /* the ink box again at the size that will be drawn, so the line can be
-     centred on what the eye sees rather than on the em box */
-  g.font=`${weight} ${size}px ${AR}`;
-  ascent=0;descent=0;
-  words.forEach(word=>{const m=g.measureText(word);
-    ascent=Math.max(ascent,m.actualBoundingBoxAscent||size*0.75);
-    descent=Math.max(descent,m.actualBoundingBoxDescent||size*0.25);});
-  return {words:words,weight:weight,size:size,ascent:ascent,descent:descent};
+  const shifts=inkShifts(words,weight,size);
+  const layout={words:words,weight:weight,size:size,shiftX:shifts.x,shiftY:shifts.y};
+  FIT_CACHE[key]=layout;
+  return layout;
 }
 
 function drawLine(g,layout,cx,cy,color){
   const m=measureLine(g,layout.words,layout.weight,layout.size);
-  /* middle-baseline puts the em box's middle on cy; the ink sits above it by
-     (ascent - descent)/2, so shift down by that and the line is centred */
-  cy=cy+(layout.ascent-layout.descent)/2;
+  cx=cx+layout.shiftX;cy=cy+layout.shiftY;
   let x=cx+m.total/2;                       /* right-hand end: Arabic reads right to left */
   layout.words.forEach((word,index)=>{
     x-=m.widths[index]/2;
@@ -133,7 +172,7 @@ function kinetic(g,t,w,h,s){
   const i=Math.min(n-1,Math.floor(t/seg)),q=t-i*seg,p=clamp(q/0.35);
   bg(g,w,h,words[i][1]||'#FF4B2B');
   const fit=TITLE_FIT[w>h?'16x9':'9x16'];
-  const line=fitLine(g,words[i][0],900,w*fit.fill,h*fit.maxH);
+  const line=fitLine(g,words[i][0],C.font_weight||900,w*fit.fill,h*fit.maxH);
   const k=1+1.4*(1-(p>=1?1:1-Math.pow(1-p,3)));
   g.save();g.translate(w/2,h/2);g.scale(k,k);
   if(line) drawLine(g,line,0,0,words[i][2]||'#fff');
