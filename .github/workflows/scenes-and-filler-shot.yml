@@ -210,6 +210,7 @@ jobs:
           $dialogs = Get-ChildItem "$env:STUDIO_STAGED\resources" -Recurse -Filter *.slint |
             Where-Object { $_.FullName -match "\\ui\\dialogs\\" }
           $checked = 0
+          $bad = @()
           foreach ($d in $dialogs) {
             $text = Get-Content $d.FullName -Raw
             $w = [regex]::Match($text, "surface-width:\s*([0-9]+)px")
@@ -219,16 +220,23 @@ jobs:
             $sw = if ($w.Success) { [int]$w.Groups[1].Value } else { 0 }
             $sh = if ($h.Success) { [int]$h.Groups[1].Value } else { 0 }
             $ph = [int]($sh * $scale); $pw = [int]($sw * $scale)
+            # Collected rather than thrown one at a time: a check that stops
+            # at the first offender costs a build per panel, and this pass
+            # found three that way.
             if ($sh -gt 0 -and $ph -gt ($room - 24)) {
-              throw "$($d.Name): a sheet $sh logical is $ph physical on a $room screen, and the modal caps at $($room - 24) - its content would be clipped"
+              $bad += "$($d.Name): a sheet $sh logical is $ph physical on a $room screen, and the modal caps at $($room - 24) - its content would be clipped"
             }
             if ($sw -gt 0 -and $pw -gt (1024 - 24)) {
-              throw "$($d.Name): a sheet $sw logical is $pw physical across a 1024 window"
+              $bad += "$($d.Name): a sheet $sw logical is $pw physical across a 1024 window"
             }
             "sheet ok: $($d.Name) ${sw}x${sh} logical" | Tee-Object -FilePath out\run.txt -Append
           }
           if ($checked -eq 0) { throw "no dialog declared a sheet size; the check read nothing and cannot pass" }
           "sheets checked: $checked" | Tee-Object -FilePath out\run.txt -Append
+          if ($bad.Count -gt 0) {
+            $bad | ForEach-Object { "sheet too big: $_" | Tee-Object -FilePath out\run.txt -Append }
+            throw "$($bad.Count) sheet(s) do not fit the window: $($bad -join '; ')"
+          }
 
           $frame = "out\01-scenes-panel.png"
           if (-not (Test-Path $frame)) { throw "no frame of the scenes panel to read" }
