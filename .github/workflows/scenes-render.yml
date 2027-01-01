@@ -150,6 +150,21 @@ jobs:
           if ($video.nb_frames -lt 60) { throw "the clip has $($video.nb_frames) frames: the scene did not render at its rate" }
           "the program made a clip" | Tee-Object -FilePath out\run.txt -Append
 
+      - name: Is the scene's shaping the browser's own?
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $app = Get-ChildItem stage -Recurse -Filter concat.exe | Select-Object -First 1
+          $py = Join-Path $app.DirectoryName "python\python.exe"
+          $fonts = Join-Path $app.DirectoryName "resources\studio\fonts"
+          $check = Join-Path $app.DirectoryName "resources\studio\tools\scenes\shape_check.py"
+          "shape check: fonts at $fonts exists=$(Test-Path $fonts)" | Out-File -FilePath out\run.txt -Append
+          if ((Test-Path $py) -and (Test-Path $check) -and (Test-Path $fonts)) {
+            & $py -I $check --fonts $fonts --out out\shape-check.png 2>&1 | Tee-Object -FilePath out\run.txt -Append
+          } else {
+            "shape check: skipped, python=$((Test-Path $py)) script=$((Test-Path $check)) fonts=$((Test-Path $fonts))" | Out-File -FilePath out\run.txt -Append
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
