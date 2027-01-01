@@ -271,10 +271,6 @@ jobs:
           Start-Sleep -Seconds 10
           Shot "03-before-the-cut"
           Raise $proc.MainWindowHandle $proc.Id
-          # A click on the strip's empty middle: the click itself activates the
-          # window, and it takes the keyboard off whatever field held it.
-          # Nothing in the edit changes.
-          Click 450 14
           Start-Sleep -Milliseconds 600
           CutFillers
           $wait = [Diagnostics.Stopwatch]::StartNew()
