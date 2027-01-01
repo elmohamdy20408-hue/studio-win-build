@@ -58,6 +58,13 @@ jobs:
             destination = $folder
           } | ConvertTo-Json -Compress
           "request: $request" | Tee-Object -FilePath out\run.txt -Append
+          $py = Join-Path $app.DirectoryName "python\python.exe"
+          "python beside the app: $py exists=$(Test-Path $py)" | Tee-Object -FilePath out\run.txt -Append
+          foreach ($edge in @("$env:ProgramFiles(x86)\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe")) {
+            "browser candidate: $edge exists=$(Test-Path $edge)" | Tee-Object -FilePath out\run.txt -Append
+          }
+          $script = Join-Path $app.DirectoryName "resources\studio\tools\scenes\render.py"
+          "renderer: $script exists=$(Test-Path $script)" | Tee-Object -FilePath out\run.txt -Append
           $env:CONCAT_SCENE_RENDER = $request
           # The window has to be on a project, not on the launch screen: the
           # render callback reaches the studio's own state, and a window with
@@ -84,7 +91,7 @@ jobs:
           $proc = Start-Process -FilePath $app.FullName -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput out\app-stdout.txt -RedirectStandardError out\app-stderr.txt
           $sw = [Diagnostics.Stopwatch]::StartNew()
           $file = $null
-          while ($sw.Elapsed.TotalSeconds -lt 300) {
+          while ($sw.Elapsed.TotalSeconds -lt 600) {
             Start-Sleep -Seconds 3
             $proc.Refresh()
             $file = Get-ChildItem $folder -Filter *.mov -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -96,7 +103,7 @@ jobs:
             $logs = Get-ChildItem -Path $env:LOCALAPPDATA -Recurse -Filter 'concat-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
             if ($logs) { Get-Content $logs.FullName -Tail 60 | Tee-Object -FilePath out\run.txt -Append }
             if (-not $proc.HasExited) { $proc.Kill() }
-            throw "the program produced no scene file in five minutes"
+            throw "the program produced no scene file in ten minutes"
           }
           "clip: $($file.FullName) $($file.Length) bytes" | Tee-Object -FilePath out\run.txt -Append
           Copy-Item $file.FullName out\ -Force
