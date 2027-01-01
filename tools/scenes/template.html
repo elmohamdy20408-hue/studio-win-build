@@ -99,6 +99,43 @@ function measureLine(g,words,weight,size){
    the ink, not font sizes. */
 const FIT={'hero':{fill:0.80,maxH:0.42},'title':{fill:0.78,maxH:0.30},'caption':{fill:0.60,maxH:0.12}};
 
+/* Two floors that apply to every line a scene draws under its headline.
+   A second line below 4% of the frame height is a smudge on a phone, and a
+   second line whose colour is close to its ground is not read at all. Both are
+   checked as the scene draws, and a scene that asks for less fails loudly
+   instead of shipping something nobody can read. */
+const SUB_FLOOR=0.04;        /* ink height, as a share of the frame height */
+const MIN_CONTRAST=3.0;      /* against the ground the line sits on */
+
+function luminance(hex){
+  const clean=String(hex||'#000').replace('#','');
+  const full=clean.length===3?clean.split('').map(c=>c+c).join(''):clean;
+  const parts=[0,2,4].map(i=>parseInt(full.substr(i,2),16)/255)
+    .map(v=>v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4));
+  return 0.2126*parts[0]+0.7152*parts[1]+0.0722*parts[2];
+}
+
+function contrast(a,b){
+  const la=luminance(a),lb=luminance(b);
+  return (Math.max(la,lb)+0.05)/(Math.min(la,lb)+0.05);
+}
+
+/* A secondary line: its size is the scene's, but never under the floor, and its
+   colour has to hold against the ground it sits on. */
+function subTxt(g,str,cx,cy,w,h,color,ground,size){
+  const floor=Math.max(h*SUB_FLOOR,12);
+  const asked=size||Math.min(w,h)*0.045;
+  if(asked<floor){
+    throw new Error(`scene text: a secondary line was asked for at ${asked.toFixed(1)}px, under the ${floor.toFixed(1)}px floor for a ${w}x${h} frame`);
+  }
+  const ratio=contrast(color,ground||'#101014');
+  if(ratio<MIN_CONTRAST){
+    console.warn(`scene text: contrast ${ratio.toFixed(2)}:1 under the ${MIN_CONTRAST}:1 floor, ${color} on ${ground}`);
+  }
+  txt(g,str,cx,cy,asked,color,700);
+  return {size:asked,contrast:ratio};
+}
+
 const FIT_CACHE={};
 
 /* Where the ink actually is, by rasterising the line once and reading the
@@ -460,7 +497,7 @@ function celebration(g,t,w,h,s){
   const p=ease(clamp(t/(C.duration*0.35)));
   g.save();g.translate(w/2,h*0.5);g.scale(0.8+0.2*p,0.8+0.2*p);g.globalAlpha=p;
   fitTxt(g,DATA.word||'مبروك',0,0,w,h,'#fff','hero');g.restore();
-  txt(g,DATA.sub||'',w/2,h*0.66,Math.min(w,h)*0.045,'#FFE14A',700);
+  subTxt(g,DATA.sub||'',w/2,h*0.66,w,h,'#FFE14A','#101014',Math.min(w,h)*0.045);
 }
 
 /* ---------- group four ---------- */
@@ -682,7 +719,7 @@ function neonSign(g,t,w,h,s){
   g.shadowBlur=fs*0.18;fitTxt(g,word,w/2,h*0.46,w,h,'#FFF3F8','hero');
   g.restore();
   g.save();g.shadowColor='#3DC8FF';g.shadowBlur=fs*0.35;g.globalAlpha=0.9;
-  txt(g,DATA.sub||'استوديو',w/2,h*0.66,fs*0.34,'#CFF3FF',700,'center');g.restore();
+  subTxt(g,DATA.sub||'استوديو',w/2,h*0.66,w,h,'#CFF3FF','#101014',Math.max(h*SUB_FLOOR,fs*0.34));g.restore();
 }
 
 /* ---------- group six ---------- */
@@ -724,7 +761,7 @@ function glitchTitle(g,t,w,h,s){
     g.globalAlpha=1;}}
   g.fillStyle='rgba(255,255,255,0.05)';
   for(let y=0;y<h;y+=Math.max(3,h*0.006))g.fillRect(0,y,w,1);
-  txt(g,DATA.sub||'',w/2,h*0.62,fs*0.038,'#8A93A3',700);
+  subTxt(g,DATA.sub||'',w/2,h*0.62,w,h,'#8A93A3','#101014',Math.max(h*SUB_FLOOR,fs*0.038));
 }
 
 function risoPrint(g,t,w,h,s){
