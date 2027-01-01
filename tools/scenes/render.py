@@ -35,17 +35,18 @@ def stop(msg, code=2):
 
 def font_of(scene):
     """The family and weight the registry names for this scene."""
-    fallback = ("Tajawal", 900)
+    fallback = ("Tajawal", 900, "subject")
     try:
         with open(os.path.join(HERE, "registry.json"), encoding="utf-8") as handle:
             registry = json.load(handle)
     except OSError:
-        return fallback
+        return ("Tajawal", 900, "subject")
     for entry in registry.get("scenes", []):
         if entry.get("id") == scene:
             family = entry.get("font") or (registry.get("fonts") or {}).get("display") or fallback[0]
             weight = entry.get("weight") or (registry.get("fonts") or {}).get("weight") or fallback[1]
-            return (family, int(weight))
+            role = entry.get("text_role") or "subject"
+            return (family, int(weight), role)
     return fallback
 
 
@@ -123,11 +124,12 @@ def main():
         # was never given any.
         print("render: data file said " + json.dumps(doc, ensure_ascii=False)[:800], flush=True)
         print("render: scene " + a.scene + " gets " + json.dumps(scene_api.to_scene_data(a.scene, doc), ensure_ascii=False)[:800], flush=True)
-        face_family, face_weight = font_of(a.scene)
-        print(f"render: face asked for {face_family} at {face_weight}", flush=True)
+        face_family, face_weight, text_role = font_of(a.scene)
+        print(f"render: face asked for {face_family} at {face_weight}, text role {text_role}", flush=True)
         result = scene_tool.render(a.scene, os.path.join(work, "clip"), scene_api.to_scene_data(a.scene, doc),
                                    "none" if alpha else BACKGROUND, DURATION, FPS, a.aspect, image=src, ffmpeg=a.ffmpeg,
-                                   font_family=face_family, font_weight=face_weight)
+                                   font_family=face_family, font_weight=face_weight,
+                                   text_role=text_role)
         face = result.get("font") or {}
         if face:
             print("render: face drew with embedded=" + str(face.get("embedded"))
