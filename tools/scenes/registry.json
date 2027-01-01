@@ -20,7 +20,7 @@
       "needs_ar": "اكتب الكلمات اللي عايزها، كل عنصر يظهر لوحده",
       "command": "python -I -X utf8 <resources>/tools/scenes/render.py --scene kinetic --output <abs output> --data <abs json> --aspect 16x9|9x16",
       "data_keys": [
-        "title"
+        "items[].label"
       ],
       "data_extra": [
         "items[].label as the words"
