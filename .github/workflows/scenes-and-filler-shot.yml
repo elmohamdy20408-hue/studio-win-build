@@ -377,6 +377,29 @@ jobs:
           Raise $proc.MainWindowHandle $proc.Id
           Start-Sleep -Seconds 8
           Shot "05-strip-at-100"
+          # The corner at 1400 as well as at 1024: a strip that keeps its close
+          # button only on a wide screen has not fixed anything. The runner's
+          # screen is 1024 wide, so a 1400-wide window cannot be photographed
+          # at all until the screen is given room for it. The resolution change
+          # is best effort - if the runner refuses it the run says so, and the
+          # 1024 photograph above is the one that stands.
+          try {
+            Set-DisplayResolution -Width 1600 -Height 1200 -ErrorAction Stop | Out-Null
+            "resolution: 1600x1200" | Tee-Object -FilePath out\run.txt -Append
+          } catch {
+            "resolution: refused ($($_.Exception.Message))" | Tee-Object -FilePath out\run.txt -Append
+          }
+          Start-Sleep -Seconds 3
+          $b2 = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          "screen: $($b2.Width)x$($b2.Height)" | Tee-Object -FilePath out\run.txt -Append
+          if ($b2.Width -ge 1400) {
+            [W]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
+            Start-Sleep -Milliseconds 500
+            [W]::MoveWindow($proc.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+            [W]::SetWindowPos($proc.MainWindowHandle, [IntPtr](-1), 0, 0, 1400, 900, 0x0040) | Out-Null
+            Start-Sleep -Seconds 3
+            Shot "06-corner-1400"
+          }
           $proc.CloseMainWindow() | Out-Null
           Start-Sleep -Seconds 4
           if (-not $proc.HasExited) { $proc.Kill() }
