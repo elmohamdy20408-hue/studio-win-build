@@ -575,6 +575,59 @@ impl App {
         let r = self.inv_root("transcript-render", &[Value::String(source.into()), Value::String(destination.into())]).expect("invoke transcript-render");
         let _ = r;
     }
+    pub fn set_scenes_open(&self, value: bool) {
+        self.prop("scenes-open", Value::Bool(value)).expect("set scenes-open");
+    }
+    pub fn get_scenes_open(&self) -> bool {
+        bool::try_from(self.get_prop("scenes-open").expect("get scenes-open")).expect("bool")
+    }
+    pub fn set_scene_names(&self, model: impl Into<slint::ModelRc<slint::SharedString>>) {
+        let model: slint::ModelRc<slint::SharedString> = model.into();
+        let mapped = slint::ModelRc::new(slint::MapModel::new(model, |item| Into::<Value>::into(item)));
+        self.prop("scene-names", Value::Model(mapped)).expect("set scene-names");
+    }
+    pub fn set_scene_needs(&self, model: impl Into<slint::ModelRc<slint::SharedString>>) {
+        let model: slint::ModelRc<slint::SharedString> = model.into();
+        let mapped = slint::ModelRc::new(slint::MapModel::new(model, |item| Into::<Value>::into(item)));
+        self.prop("scene-needs", Value::Model(mapped)).expect("set scene-needs");
+    }
+    pub fn set_scene_image(&self, value: slint::SharedString) {
+        self.prop("scene-image", Value::String(value.into())).expect("set scene-image");
+    }
+    pub fn get_scene_image(&self) -> slint::SharedString {
+        slint::SharedString::try_from(self.get_prop("scene-image").expect("get scene-image")).expect("string")
+    }
+    pub fn set_scene_destination(&self, value: slint::SharedString) {
+        self.prop("scene-destination", Value::String(value.into())).expect("set scene-destination");
+    }
+    pub fn get_scene_destination(&self) -> slint::SharedString {
+        slint::SharedString::try_from(self.get_prop("scene-destination").expect("get scene-destination")).expect("string")
+    }
+    pub fn on_scenes_pick_image(&self, f: impl FnMut() + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("scenes-pick-image", move |_args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            f();
+            Value::Void
+        }).expect("callback");
+    }
+    pub fn on_scenes_render(&self, f: impl FnMut(i32, slint::SharedString, slint::SharedString, slint::SharedString, bool, slint::SharedString, slint::SharedString) + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("scenes-render", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            let scene = i32::try_from(args[0].clone()).expect("int");
+            let title = slint::SharedString::try_from(args[1].clone()).expect("string");
+            let subtitle = slint::SharedString::try_from(args[2].clone()).expect("string");
+            let items = slint::SharedString::try_from(args[3].clone()).expect("string");
+            let portrait = bool::try_from(args[4].clone()).expect("bool");
+            let image = slint::SharedString::try_from(args[5].clone()).expect("string");
+            let destination = slint::SharedString::try_from(args[6].clone()).expect("string");
+            f(scene, title, subtitle, items, portrait, image, destination);
+            Value::Void
+        }).expect("callback");
+    }
     pub fn on_shotcraft_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString) + 'static) {
         let f = std::cell::RefCell::new(f);
         self.cb_root("shotcraft-render", move |args: &[Value]| {
