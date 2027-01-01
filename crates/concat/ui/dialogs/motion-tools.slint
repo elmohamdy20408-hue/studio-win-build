@@ -7,7 +7,14 @@ export component MotionToolsDialog inherits Modal {
  title: I18n.t("motionTools.title");
  note: I18n.t("motionTools.note");
  glyph: Glyph.settings;
- surface-width: 650px; surface-height: 825px;
+ surface-width: 650px;
+ // Fifteen tools do not fit any 768-tall screen: 825 logical is 949 physical
+ // at the display's scale, and the modal caps a sheet at the window less 24,
+ // so the last of them sat below the edge with no way to reach it. The sheet
+ // takes a height that fits and the list scrolls inside it, which is what a
+ // menu of fifteen is for.
+ surface-height: 640px;
+ ScrollView {
  VerticalLayout { padding: 20px; spacing: 12px;
  Button { label: I18n.t("motionTools.documentaryVox"); clicked => { root.documentary(true); } }
  Button { label: I18n.t("motionTools.documentarySmooth"); clicked => { root.documentary(false); } }
@@ -24,5 +31,6 @@ export component MotionToolsDialog inherits Modal {
  Button { label: I18n.t("motionTools.scenes"); clicked => { root.scenes(); } }
  Button { label: I18n.t("motionTools.board"); clicked => { root.board(); } }
  Text { text: I18n.t("motionTools.footnote"); wrap: word-wrap; color: Theme.fg-muted; height: 65px; }
+ }
  }
 }
