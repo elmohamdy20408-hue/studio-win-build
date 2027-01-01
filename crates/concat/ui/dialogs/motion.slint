@@ -21,13 +21,19 @@ export component MotionDialog inherits Modal {
     title: I18n.t("motion.title");
     note: I18n.t("motion.note");
     glyph: Glyph.settings;
-    surface-width: 850px; surface-height: 810px;
-    VerticalLayout { padding: 18px; spacing: 6px;
-        Text { text: I18n.t("motion.intro"); color: Theme.fg; font-size: 23px; font-weight: 700; height: 35px; }
-        Text { text: I18n.t("motion.renderNote"); wrap: word-wrap; color: Theme.fg-muted; height: 43px; }
+    surface-width: 850px;
+    // Sized to its content rather than to a number that looked right on a big
+    // screen: 810 logical is 949 physical at the display's scale, and the
+    // modal caps a sheet at the window less 24, so on a 768-tall laptop the
+    // button that renders the film sat below the edge with no way to reach it.
+    // The rows are tightened to fit 668 with room to spare.
+    surface-height: 0px;
+    VerticalLayout { padding: 12px; spacing: 5px;
+        Text { text: I18n.t("motion.intro"); color: Theme.fg; font-size: 21px; font-weight: 700; height: 28px; }
+        Text { text: I18n.t("motion.renderNote"); wrap: word-wrap; color: Theme.fg-muted; height: 34px; }
         Text { text: I18n.t("common.title"); color: Theme.fg; height: 20px; } Field { value <=> root.heading; }
         Text { text: I18n.t("motion.cards"); color: Theme.fg; height: 20px; }
-        Rectangle { height: 65px; background: Theme.well; border-width: 1px; border-color: Theme.line;
+        Rectangle { height: 60px; background: Theme.well; border-width: 1px; border-color: Theme.line;
             TextInput { x: 10px; y: 8px; width: parent.width - 20px; height: parent.height - 16px; text <=> root.cards; color: Theme.fg; single-line: false; wrap: word-wrap; }
         }
         Text { text: I18n.t("motion.videoPath"); color: Theme.fg; height: 20px; } Field { value <=> root.video; }
@@ -37,8 +43,8 @@ export component MotionDialog inherits Modal {
             Text { text: "Seconds (1-44)"; color: Theme.fg; vertical-alignment: center; } Field { width: 90px; value <=> root.seconds; }
             Button { label: root.split ? I18n.t("motion.layoutSplit") : I18n.t("motion.layoutTitle"); clicked => { root.split = !root.split; } }
         }
-        Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 43px; }
-        Text { text: I18n.t("motion.requires"); color: Theme.fg-muted; wrap: word-wrap; height: 38px; }
+        Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 32px; }
+        Text { text: I18n.t("motion.requires"); color: Theme.fg-muted; wrap: word-wrap; height: 30px; }
         Button { label: root.busy ? I18n.t("common.rendering") : I18n.t("motion.render"); enabled: !root.busy && root.destination != "" && root.heading != ""; clicked => { root.render(root.heading, root.cards, root.video, root.logo, root.destination, root.seconds, root.split); } }
     }
 }
