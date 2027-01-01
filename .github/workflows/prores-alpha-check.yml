@@ -1,0 +1,168 @@
+# Does the ffmpeg that ships inside Elmohamdy Studio decode ProRes 4444 with
+# its alpha channel intact?
+#
+# The 104-skills lane renders overlay scenes to ProRes 4444 with alpha and
+# composites them over the user's footage with ffmpeg's overlay filter. That
+# works on the machine that renders them. What has never been proven is
+# whether the ffmpeg a user actually gets - the one this workflow installs
+# from the published installer, not a system ffmpeg and not a web build -
+# keeps the alpha or flattens it to black. If it flattens, overlays have to be
+# baked rather than composited, and that changes the design of a whole lane.
+#
+# So this takes ffmpeg.exe out of the INSTALLED app, makes a ProRes 4444 clip
+# whose left half is opaque red and whose right half is fully transparent,
+# decodes it back to RGBA and reads the alpha bytes, then composites it over a
+# solid blue frame and reads the resulting RGB. Red on the left and blue on
+# the right means the alpha survived. Red on the left and black on the right
+# means it was flattened, and the step throws.
+name: prores-alpha-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      installer_run_id:
+        description: Run holding the tested-windows-setup to take ffmpeg.exe from
+        required: true
+        default: "53112670116"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-windows-setup
+          run-id: ${{ inputs.installer_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: setup
+
+      - name: Install the shipped build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installed = "$env:LOCALAPPDATA\Programs\ProresAlphaQA"
+          $bundles = @(Get-ChildItem setup -File -Filter '*-setup.exe')
+          if ($bundles.Count -ne 1) { throw 'Expected exactly one installer' }
+          $p = Start-Process $bundles[0].FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installed" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer exited $($p.ExitCode)" }
+          if (-not (Test-Path "$installed\ffmpeg.exe")) { throw 'the installed app has no ffmpeg.exe' }
+          "installed into $installed"
+          Get-ChildItem $installed -Filter 'ff*.exe' | Select-Object Name, Length | Format-Table -AutoSize | Out-String
+          $hash = (Get-FileHash "$installed\ffmpeg.exe" -Algorithm SHA256).Hash.ToLower()
+          "ffmpeg.exe sha256 $hash"
+          "ffprobe.exe sha256 $((Get-FileHash "$installed\ffprobe.exe" -Algorithm SHA256).Hash.ToLower())"
+
+      - name: What that ffmpeg is
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ff = "$env:LOCALAPPDATA\Programs\ProresAlphaQA\ffmpeg.exe"
+          "== ffmpeg -version"
+          & $ff -version
+          "== configuration, prores and overlay only"
+          (& $ff -version 2>&1) | Where-Object { $_ -match 'configuration' } | ForEach-Object {
+            ($_ -split ' ') | Where-Object { $_ -match 'prores|overlay|swscale|avfilter' }
+          }
+          if ($LASTEXITCODE -ne 0) { throw "ffmpeg -version failed" }
+
+      - name: A ProRes 4444 clip with a hard alpha split
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $root = "$env:LOCALAPPDATA\Programs\ProresAlphaQA"
+          $ff = "$root\ffmpeg.exe"
+          $fp = "$root\ffprobe.exe"
+          New-Item -ItemType Directory -Force work | Out-Null
+          Push-Location work
+          # Left half opaque red, right half fully transparent, from the
+          # Pillow that ships beside the app - so the source is a real RGBA
+          # image and not something the encoder could have invented.
+          & "$root\python\python.exe" -I -c "from PIL import Image; im=Image.new('RGBA',(64,64),(0,0,0,0)); [im.putpixel((x,y),(255,0,0,255)) for y in range(64) for x in range(32)]; im.save('src.png'); print('src.png', im.mode, im.size)"
+          if ($LASTEXITCODE -ne 0) { throw 'the source image was not written' }
+          $cmd = "`"$ff`" -y -i src.png -frames:v 1 -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le -vendor apl0 src.mov"
+          "== $cmd"
+          Invoke-Expression $cmd
+          if ($LASTEXITCODE -ne 0) { throw "the encode failed" }
+          "== ffprobe of what we are about to decode"
+          & $fp -v error -select_streams v:0 -show_entries "stream=codec_name,profile,pix_fmt,width,height" -of default=nw=1 src.mov
+          Pop-Location
+
+      - name: Decode it and read the alpha
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ff = "$env:LOCALAPPDATA\Programs\ProresAlphaQA\ffmpeg.exe"
+          Push-Location work
+          $cmd = "`"$ff`" -y -i src.mov -frames:v 1 -f rawvideo -pix_fmt rgba decoded.bin"
+          "== $cmd"
+          Invoke-Expression $cmd
+          if ($LASTEXITCODE -ne 0) { throw 'the decode failed' }
+          $b = [IO.File]::ReadAllBytes((Join-Path (Get-Location) "decoded.bin"))
+          "decoded $($b.Length) bytes for 64x64 RGBA"
+          function Pixel($bytes, $x, $y) {
+            $o = ($y * 64 + $x) * 4
+            "r=$($bytes[$o]) g=$($bytes[$o+1]) b=$($bytes[$o+2]) a=$($bytes[$o+3])"
+          }
+          "decoded left  (5,5)  : $(Pixel $b 5 5)"
+          "decoded right (5,55) : $(Pixel $b 55 5)"
+          $leftAlpha = $b[(5 * 64 + 5) * 4 + 3]
+          $rightAlpha = $b[(5 * 64 + 55) * 4 + 3]
+          if ($leftAlpha -ne 255) { throw "the opaque half decoded with alpha $leftAlpha, not 255" }
+          if ($rightAlpha -ne 0) { throw "the transparent half decoded with alpha $rightAlpha, not 0 - the decoder flattened it" }
+          "alpha survived the decode: 255 on the left, 0 on the right"
+          Pop-Location
+
+      - name: Composite it over a solid colour and read the pixels
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ff = "$env:LOCALAPPDATA\Programs\ProresAlphaQA\ffmpeg.exe"
+          Push-Location work
+          $cmd = "`"$ff`" -y -f lavfi -i color=c=blue:s=64x64:d=1 -i src.mov -filter_complex `"[0:v][1:v]overlay=format=auto`" -frames:v 1 -f rawvideo -pix_fmt rgb24 comp.bin"
+          "== $cmd"
+          Invoke-Expression $cmd
+          if ($LASTEXITCODE -ne 0) { throw 'the composite failed' }
+          $b = [IO.File]::ReadAllBytes((Join-Path (Get-Location) "comp.bin"))
+          function Pixel($bytes, $x, $y) {
+            $o = ($y * 64 + $x) * 3
+            "r=$($bytes[$o]) g=$($bytes[$o+1]) b=$($bytes[$o+2])"
+          }
+          $left = Pixel $b 5 5
+          $right = Pixel $b 55 5
+          "composite left  (5,5)  : $left   <- should be the clip's red"
+          "composite right (5,55) : $right   <- should be the blue background"
+          $lo = (5 * 64 + 5) * 3
+          $ro = (5 * 64 + 55) * 3
+          if (-not ($b[$lo] -gt 200 -and $b[$lo+1] -lt 60 -and $b[$lo+2] -lt 60)) {
+            throw "the opaque half composited as $left, not red - the clip did not reach the overlay"
+          }
+          if (-not ($b[$ro] -lt 60 -and $b[$ro+1] -lt 60 -and $b[$ro+2] -gt 200)) {
+            throw "the transparent half composited as $right, not the blue background - the alpha was not honoured"
+          }
+          "the alpha was honoured: red where the clip is opaque, the background where it is transparent"
+          Pop-Location
+
+      - name: The verdict on the run page
+        if: always()
+        shell: pwsh
+        run: |
+          $ok = "${{ job.status }}"
+          "### ProRes 4444 alpha through the shipped ffmpeg: $ok" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          if (Test-Path work\src.mov) {
+            "src.mov $((Get-Item work\src.mov).Length) bytes" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prores-alpha-out
+          path: |
+            work/src.mov
+            work/decoded.bin
+            work/comp.bin
+          if-no-files-found: warn
