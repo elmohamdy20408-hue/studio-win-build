@@ -149,7 +149,7 @@ def h264_encoder(encoder):
     return None
 
 
-def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None, font_family=None, font_weight=None):
+def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None, font_family=None, font_weight=None, text_role=None):
     alpha = bg == "none"
     encoder = find_encoder(ffmpeg)
     probe = os.path.join(os.path.dirname(encoder), "ffprobe.exe" if os.name == "nt" else "ffprobe")
@@ -160,6 +160,7 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None
     faces, looked_for_face = find_fonts()
     cfg["font_family"] = font_family or "Tajawal"
     cfg["font_weight"] = font_weight or 900
+    cfg["text_role"] = text_role or "subject"
     if faces:
         cfg["font_faces"] = [{"weight": face["weight"], "data": font_data_uri(face["path"])}
                              for face in faces]
