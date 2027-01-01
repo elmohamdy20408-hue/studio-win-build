@@ -45,7 +45,9 @@ export component ScenesDialog inherits Modal {
     /// What each one needs, in the same order, for the line under the list.
     in property <[string]> needs;
     in-out property <int> chosen;
-    property <string> title;
+    /// The words on the frame - not the sheet's own header, which Modal
+    /// already owns as `title`.
+    property <string> heading;
     property <string> subtitle;
     property <string> items;
     in-out property <string> image;
@@ -54,7 +56,7 @@ export component ScenesDialog inherits Modal {
     in property <bool> busy;
     in property <string> status;
     callback pick-image();
-    callback render(scene: int, title: string, subtitle: string, items: string, portrait: bool, image: string, destination: string);
+    callback render(scene: int, heading: string, subtitle: string, items: string, portrait: bool, image: string, destination: string);
 
     title: I18n.t("scenes.title");
     note: I18n.t("scenes.note");
@@ -71,7 +73,7 @@ export component ScenesDialog inherits Modal {
         }
         Text { text: root.chosen < root.needs.length ? root.needs[root.chosen] : ""; color: Theme.fg-muted; wrap: word-wrap; height: 40px; }
         Text { text: I18n.t("scenes.titleField"); color: Theme.fg; height: 18px; }
-        Field { value <=> root.title; }
+        Field { value <=> root.heading; }
         Text { text: I18n.t("scenes.subtitleField"); color: Theme.fg; height: 18px; }
         Field { value <=> root.subtitle; }
         Text { text: I18n.t("scenes.itemsField"); color: Theme.fg; height: 18px; }
@@ -95,7 +97,7 @@ export component ScenesDialog inherits Modal {
         Button {
             label: root.busy ? I18n.t("scenes.working") : I18n.t("scenes.render");
             enabled: !root.busy && root.destination != "";
-            clicked => { root.render(root.chosen, root.title, root.subtitle, root.items, root.portrait, root.image, root.destination); }
+            clicked => { root.render(root.chosen, root.heading, root.subtitle, root.items, root.portrait, root.image, root.destination); }
         }
     }
 }
