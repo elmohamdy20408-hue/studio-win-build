@@ -187,8 +187,15 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None
                      f"await (window.FONT_READY||Promise.resolve(true));"
                      f"drawFrame('{scene}',{w},{h},{t});}})()"
                      for t in times]
-            _, face_report = cdp.capture(chrome, url, draws, w, h, frame_dir, alpha=alpha,
-                                         report_js="(window.FONT_READY||Promise.resolve(true)).then(()=>JSON.stringify(window.FONT_REPORT?window.FONT_REPORT():null))")
+            _, face_report = cdp.capture(
+                chrome, url, draws, w, h, frame_dir, alpha=alpha,
+                report_js="(window.FONT_READY||Promise.resolve(true)).then(()=>JSON.stringify("
+                          "{face:(window.FONT_REPORT?window.FONT_REPORT():null),"
+                          "dropped:(window.MICRO_DROPS||[])}))")
+            if face_report:
+                said = json.loads(face_report)
+                for one in said.get("dropped") or []:
+                    print("scene labels: dropped " + one, flush=True)
             ext = "mov" if alpha else "mp4"
             out = f"{base}-{name}.{ext}"
             enc = [encoder, "-y", "-v", "error", "-framerate", f"{poses/duration:.6f}",
@@ -231,7 +238,8 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None
         chrome.close()
     return {"scene": scene, "requested_duration_s": duration, "fps": fps,
             "background": bg, "alpha": alpha, "outputs": outs,
-            "font": json.loads(face_report) if face_report else None}
+            "font": (json.loads(face_report) or {}).get("face") if face_report else None,
+            "labels_dropped": (json.loads(face_report) or {}).get("dropped") if face_report else []}
 
 
 def main():
