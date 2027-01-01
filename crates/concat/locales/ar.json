@@ -956,7 +956,7 @@
   "studio.cutSilences": "قص الصمت",
   "tray.cutFillers": "قص «آآآه»",
   "studio.cutFillers": "قص «آآآه»",
-  "studio.fillersFound": "لقيت {0} صوت ممدود · {1} ثانية · بيقصهم، وCtrl+Z بيرجّعهم كلهم",
+  "studio.fillersFound": "لقيت {0} أصوات ممدودة · {1} ثانية · بيقصهم، وCtrl+Z بيرجّعهم كلهم",
   "studio.noFillersFound": "مفيش صوت ممدود طويل كفاية يتقص",
   "studio.fillerSettingsRefused": "إعدادات قطع المَدّ مرفوضة",
   "studio.silenceSettingsRefused": "إعدادات الصمت دي خارج المدى",
