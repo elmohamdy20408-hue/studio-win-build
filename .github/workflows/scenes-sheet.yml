@@ -1,0 +1,137 @@
+name: scenes-sheet
+# Twelve real renders of twelve scenes, one frame each, on one page. Every tile
+# comes out of a clip the application produced itself: the same QA hook the
+# single-clip run uses, launched once per scene against one fixture project.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Run holding the templates-stage artifact
+        required: true
+      scenes:
+        description: Comma-separated scene ids
+        required: false
+        default: "kinetic,liquid,celebration,neonSign,paper,metro,iso,donut,countdown,matchStats,chat,receipt"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  sheet:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: win-ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: templates-stage
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: stage
+      - name: Ask the program for a scene
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $app = Get-ChildItem stage -Recurse -Filter concat.exe | Select-Object -First 1
+          if (-not $app) { throw "no concat.exe in the staged build" }
+          "staged: $($app.FullName)" | Tee-Object -FilePath out\run.txt
+          $folder = Join-Path $env:USERPROFILE "scene-out"
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          $request = @{
+            scene = ""
+            heading = "عنوان تجربة"
+            subtitle = "سطر تحت العنوان"
+            items = "أول عنصر`nتاني عنصر`nتالت عنصر"
+            portrait = $false
+            image = ""
+            destination = $folder
+          } | ConvertTo-Json -Compress
+          "request: $request" | Tee-Object -FilePath out\run.txt -Append
+          $py = Join-Path $app.DirectoryName "python\python.exe"
+          "python beside the app: $py exists=$(Test-Path $py)" | Tee-Object -FilePath out\run.txt -Append
+          foreach ($edge in @("$env:ProgramFiles(x86)\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe")) {
+            "browser candidate: $edge exists=$(Test-Path $edge)" | Tee-Object -FilePath out\run.txt -Append
+          }
+          $script = Join-Path $app.DirectoryName "resources\studio\tools\scenes\render.py"
+          "renderer: $script exists=$(Test-Path $script)" | Tee-Object -FilePath out\run.txt -Append
+          # The hook is armed for the real launch below, not for the warm one:
+          # a warm launch that renders leaves a clip in the folder, and then the
+          # wait loop below can pick up a file nobody asked for and the child's
+          # own output never reaches the log.
+          # The window has to be on a project, not on the launch screen: the
+          # render callback reaches the studio's own state, and a window with
+          # no project open has none to reach. The first attempt ran the app
+          # bare, the callback ran, and nothing happened and said nothing.
+          $env:STUDIO_STAGED = $app.DirectoryName
+          $ff = Join-Path $app.DirectoryName "ffmpeg.exe"
+          $clip = Join-Path $env:USERPROFILE "clip.mp4"
+          & $ff -v error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3" -c:v libopenh264 -b:v 4M -pix_fmt yuv420p -y $clip
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clip)) { throw "the fixture clip was not made" }
+          python .github\gui_export_project.py enable
+          if ($LASTEXITCODE -ne 0) { throw "could not enable the loopback API" }
+          $warm = Start-Process -FilePath $app.FullName -PassThru -RedirectStandardOutput out\warm-out.txt -RedirectStandardError out\warm-err.txt
+          Start-Sleep -Seconds 20
+          python .github\gui_export_project.py import $clip
+          if ($LASTEXITCODE -ne 0) { throw "could not seed the fixture project" }
+          Start-Sleep -Seconds 3
+          $warm.CloseMainWindow() | Out-Null
+          Start-Sleep -Seconds 4
+          if (-not $warm.HasExited) { $warm.Kill() }
+          # Whatever is in the folder now belongs to a launch we are not measuring.
+          Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mov", ".mp4" } | ForEach-Object { Remove-Item $_.FullName -Force }
+          "clips in the folder before the real launch: $((Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mov", ".mp4" } | Measure-Object).Count)" | Tee-Object -FilePath out\run.txt -Append
+          $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
+          if (-not (Test-Path $project)) { throw "the fixture project was not created at $project" }
+          "project: $project" | Tee-Object -FilePath out\run.txt -Append
+          $scenes = "${{ inputs.scenes }}" -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+          $made = @()
+          foreach ($one in $scenes) {
+            Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mov", ".mp4" } | ForEach-Object { Remove-Item $_.FullName -Force }
+            $env:CONCAT_SCENE_RENDER = ($request | ConvertFrom-Json | ForEach-Object { $_.scene = $one; $_ } | ConvertTo-Json -Compress)
+            $launch = Get-Date
+            "scene $one invoked at $($launch.ToString('o'))" | Tee-Object -FilePath out\run.txt -Append
+            $proc = Start-Process -FilePath $app.FullName -ArgumentList "--project", "`"$project`"" -PassThru -RedirectStandardOutput "out\$one-out.txt" -RedirectStandardError "out\$one-err.txt"
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $file = $null
+            while ($sw.Elapsed.TotalSeconds -lt 180) {
+              Start-Sleep -Seconds 3
+              $proc.Refresh()
+              $file = Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { ($_.Extension -in ".mov", ".mp4") -and ($_.LastWriteTime -gt $launch) } | Select-Object -First 1
+              if ($file) { break }
+              if ($proc.HasExited) { break }
+            }
+            if ($file) {
+              Copy-Item $file.FullName ("out\" + $one + $file.Extension) -Force
+              "scene $one: $($file.Name) $($file.Length) bytes" | Tee-Object -FilePath out\run.txt -Append
+              $made += $one
+            } else {
+              "scene $one: no clip" | Tee-Object -FilePath out\run.txt -Append
+            }
+            if (-not $proc.HasExited) { $proc.CloseMainWindow() | Out-Null; Start-Sleep -Seconds 3; if (-not $proc.HasExited) { $proc.Kill() } }
+            Remove-Item Env:\CONCAT_SCENE_RENDER
+            Start-Sleep -Seconds 2
+          }
+          "clips made: " + ($made -join ", ") | Tee-Object -FilePath out\run.txt -Append
+      - name: Twelve tiles on one page
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $app = Get-ChildItem stage -Recurse -Filter concat.exe | Select-Object -First 1
+          $py = Join-Path $app.DirectoryName "python\python.exe"
+          $script = Join-Path $app.DirectoryName "resources\studio\tools\scenes\contact_sheet.py"
+          $ff = Join-Path $app.DirectoryName "ffmpeg.exe"
+          $font = Join-Path $app.DirectoryName "resources\studio\fonts\Tajawal-Black.ttf"
+          & $py -I $script --clips out --out out\contact-sheet.png --ffmpeg $ff --font $font --scenes "${{ inputs.scenes }}"
+          if (Test-Path out\contact-sheet.png) { "contact sheet: $((Get-Item out\contact-sheet.png).Length) bytes" | Tee-Object -FilePath out\run.txt -Append }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scenes-sheet
+          path: out
+          if-no-files-found: warn
