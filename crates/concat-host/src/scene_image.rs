@@ -88,6 +88,23 @@ pub struct Scene {
     /// line. Empty when the registry carries none, and then the id stands
     /// alone exactly as it did before.
     pub name_ar: String,
+    /// Whether this scene is made to sit over footage and so must carry alpha.
+    /// The registry states it per scene and this window does not guess: a
+    /// title card asked for as alpha loses its ground and becomes white type
+    /// on nothing, and an overlay that comes out opaque covers the shot it was
+    /// made for. Absent in the registry means false, because the failure we
+    /// can see and fix is the safe side to be wrong on.
+    pub overlay: bool,
+}
+
+impl Scene {
+    /// The container to ask the renderer for: ProRes 4444 with alpha for a
+    /// scene that sits over footage, H.264 with its own ground for one that is
+    /// its own frame. The renderer picks alpha from the extension, so this is
+    /// the only place the choice is made.
+    pub fn extension(&self) -> &'static str {
+        if self.overlay { "mov" } else { "mp4" }
+    }
 }
 
 /// The scenes the window offers, read from the scene side's registry.
@@ -138,6 +155,10 @@ pub fn scenes(registry: &str) -> Result<Vec<Scene>, String> {
             .and_then(|said| said.as_str())
             .unwrap_or_default()
             .to_owned();
+        let overlay = entry
+            .get("overlay")
+            .and_then(|said| said.as_bool())
+            .unwrap_or(false);
         scenes.push(Scene {
             id: id.to_owned(),
             needs,
@@ -145,6 +166,7 @@ pub fn scenes(registry: &str) -> Result<Vec<Scene>, String> {
             on_missing_key,
             needs_ar,
             name_ar,
+            overlay,
         });
     }
     if scenes.is_empty() {
@@ -192,7 +214,8 @@ pub struct Request {
     /// The picture he picked, for the scenes that need one.
     pub image: Option<PathBuf>,
     /// Where the clip lands. An output ending in `.mov` is ProRes 4444 with
-    /// alpha, which the shipped ffmpeg decodes.
+    /// alpha and one ending in `.mp4` is H.264 with its own ground; which one
+    /// a scene gets comes from its registry entry through [`Scene::extension`].
     pub output: PathBuf,
     /// `None` leaves the scene side's own default, which is 16x9.
     pub aspect: Option<Aspect>,
