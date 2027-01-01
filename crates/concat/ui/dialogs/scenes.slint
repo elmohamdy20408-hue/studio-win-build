@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
+
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+import { Select } from "../primitives/select.slint";
+import { Glyph } from "../icons.slint";
+
+// The scenes: a list drawn from the scene side's own registry, the words that
+// go on the frame, and one button that renders a clip.
+//
+// The list is not kept here. The scene side publishes what it offers, and the
+// four scenes it abandoned are still code over there - a menu built from a
+// list of our own is a menu that will one day offer one of them again.
+//
+// What this panel does not do yet is expose every field an item can carry in a
+// way a person would want to type. One line is one item: the label, then the
+// value after a bar, and the remaining fields - value2, time, correct, colour -
+// after it in that order for the scenes that read them. The note under the box
+// says so, and the registry says which scene reads which.
+
+component Field inherits Rectangle {
+    in-out property <string> value;
+    in property <bool> multiline: false;
+    height: multiline ? 96px : 36px;
+    background: Theme.well;
+    border-width: 1px;
+    border-color: Theme.line;
+    TextInput {
+        x: 10px;
+        y: 8px;
+        width: parent.width - 20px;
+        height: parent.height - 16px;
+        text <=> root.value;
+        color: Theme.fg;
+        single-line: !root.multiline;
+        wrap: word-wrap;
+    }
+}
+
+export component ScenesDialog inherits Modal {
+    /// The scene ids the registry offers, in its own order.
+    in property <[string]> scenes;
+    /// What each one needs, in the same order, for the line under the list.
+    in property <[string]> needs;
+    in-out property <int> chosen;
+    property <string> title;
+    property <string> subtitle;
+    property <string> items;
+    in-out property <string> image;
+    in-out property <string> destination;
+    in-out property <bool> portrait;
+    in property <bool> busy;
+    in property <string> status;
+    callback pick-image();
+    callback render(scene: int, title: string, subtitle: string, items: string, portrait: bool, image: string, destination: string);
+
+    title: I18n.t("scenes.title");
+    note: I18n.t("scenes.note");
+    glyph: Glyph.settings;
+    surface-width: 880px;
+    surface-height: 700px;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 10px;
+        Text { text: I18n.t("scenes.intro"); color: Theme.fg; font-size: 23px; font-weight: 700; height: 32px; }
+        Select {
+            options: root.scenes;
+            current <=> root.chosen;
+        }
+        Text { text: root.chosen < root.needs.length ? root.needs[root.chosen] : ""; color: Theme.fg-muted; wrap: word-wrap; height: 40px; }
+        Text { text: I18n.t("scenes.titleField"); color: Theme.fg; height: 18px; }
+        Field { value <=> root.title; }
+        Text { text: I18n.t("scenes.subtitleField"); color: Theme.fg; height: 18px; }
+        Field { value <=> root.subtitle; }
+        Text { text: I18n.t("scenes.itemsField"); color: Theme.fg; height: 18px; }
+        Field { value <=> root.items; multiline: true; }
+        Text { text: I18n.t("scenes.itemsNote"); color: Theme.fg-muted; wrap: word-wrap; height: 42px; }
+        HorizontalLayout {
+            spacing: 8px;
+            Button { label: I18n.t("scenes.wide"); clicked => { root.portrait = false; } }
+            Button { label: I18n.t("scenes.tall"); clicked => { root.portrait = true; } }
+            Text { text: root.portrait ? I18n.t("scenes.tallChosen") : I18n.t("scenes.wideChosen"); color: Theme.fg-muted; vertical-alignment: center; }
+        }
+        Text { text: I18n.t("scenes.imageField"); color: Theme.fg; height: 18px; }
+        HorizontalLayout {
+            spacing: 8px;
+            Field { value <=> root.image; }
+            Button { label: I18n.t("scenes.choose"); clicked => { root.pick-image(); } }
+        }
+        Text { text: I18n.t("scenes.outputFolder"); color: Theme.fg; height: 18px; }
+        Field { value <=> root.destination; }
+        Text { text: root.status; color: Theme.fg-muted; wrap: word-wrap; height: 56px; }
+        Button {
+            label: root.busy ? I18n.t("scenes.working") : I18n.t("scenes.render");
+            enabled: !root.busy && root.destination != "";
+            clicked => { root.render(root.chosen, root.title, root.subtitle, root.items, root.portrait, root.image, root.destination); }
+        }
+    }
+}

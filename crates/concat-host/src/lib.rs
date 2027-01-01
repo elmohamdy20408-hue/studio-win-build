@@ -45,6 +45,7 @@ pub mod proxy;
 pub mod record;
 pub mod reverse;
 mod route;
+pub mod scene_image;
 pub mod session;
 pub mod silence;
 pub mod sounds;

@@ -22,6 +22,7 @@ import { PaperCutDialog } from "dialogs/paper-cut.slint";
 import { FirstCutDialog } from "dialogs/first-cut.slint";
 import { ContentQueueDialog } from "dialogs/content-queue.slint";
 import { TranscriptDialog } from "dialogs/transcript.slint";
+import { ScenesDialog } from "dialogs/scenes.slint";
 import { ShotcraftDialog } from "dialogs/shotcraft.slint";
 import { StrokeDialog } from "dialogs/stroke.slint";
 import { DocumentaryMotionDialog } from "dialogs/documentary-motion.slint";
@@ -254,6 +255,16 @@ export component App inherits Window {
     callback open-content-composer();
     property <bool> transcript-open;
     callback transcript-render(source: string, destination: string);
+    property <bool> scenes-open;
+    /// The scenes the registry offers, in its order, and what each needs.
+    in property <[string]> scene-names;
+    in property <[string]> scene-needs;
+    callback scenes-render(scene: int, title: string, subtitle: string, items: string, portrait: bool, image: string, destination: string);
+    callback scenes-pick-image();
+    /// The picture the picker answered with, and where the clip goes. On the
+    /// root because the picker answers in Rust, on a turn of its own.
+    in-out property <string> scene-image;
+    in-out property <string> scene-destination;
     property <bool> shotcraft-open;
     callback shotcraft-render(source: string, destination: string, seconds: string);
     property <bool> stroke-open;
@@ -279,7 +290,7 @@ export component App inherits Window {
     callback open-character-board();
     callback motion-render(title: string, cards: string, video: string, logo: string, destination: string, seconds: string, split: bool);
     property <bool> software-roadmap-open;
-    property <bool> sheet-open: root.documentary-open || root.paper-cut-open || root.first-cut-open || root.anatomy-library-open || root.software-roadmap-open || root.motion-open || root.hyperframes-open || root.html-motion-open || root.templates-open || root.motion-tools-open || root.stroke-open || root.shotcraft-open || root.transcript-open || root.content-queue-open || root.export.open || root.settings.open
+    property <bool> sheet-open: root.documentary-open || root.paper-cut-open || root.first-cut-open || root.anatomy-library-open || root.software-roadmap-open || root.motion-open || root.hyperframes-open || root.html-motion-open || root.templates-open || root.motion-tools-open || root.stroke-open || root.shotcraft-open || root.transcript-open || root.scenes-open || root.content-queue-open || root.export.open || root.settings.open
         || root.project-sheet.open || root.captions.open || root.speech.open
         || root.start.composing || root.new-voice.open;
     changed sheet-open => {
@@ -1066,6 +1077,7 @@ export component App inherits Window {
         queue => { root.motion-tools-open = false; root.content-queue-open = true; }
         composer => { root.motion-tools-open = false; root.open-content-composer(); }
         transcript => { root.motion-tools-open = false; root.transcript-open = true; }
+        scenes => { root.motion-tools-open = false; root.scenes-open = true; }
         board => { root.motion-tools-open = false; root.open-character-board(); }
     }
     ContentQueueDialog {
@@ -1077,6 +1089,14 @@ export component App inherits Window {
         open: root.transcript-open; busy: root.motion-busy; status: root.motion-status;
         closed => { root.transcript-open = false; }
         transcribe(source,destination) => { root.transcript-render(source,destination); }
+    }
+    ScenesDialog {
+        open: root.scenes-open; busy: root.motion-busy; status: root.motion-status;
+        scenes: root.scene-names; needs: root.scene-needs;
+        image <=> root.scene-image; destination <=> root.scene-destination;
+        closed => { root.scenes-open = false; }
+        pick-image() => { root.scenes-pick-image(); }
+        render(scene,title,subtitle,items,portrait,image,destination) => { root.scenes-render(scene,title,subtitle,items,portrait,image,destination); }
     }
     ShotcraftDialog {
         open: root.shotcraft-open; busy: root.motion-busy; status: root.motion-status;

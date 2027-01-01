@@ -2145,6 +2145,159 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
         });
     });
 
+    // ── the scenes ──
+    //
+    // What is offered is the scene side's registry, read once from beside the
+    // tools it describes: the four scenes that were abandoned are still code
+    // over there, and a menu built from a list of our own would one day offer
+    // one of them again. A registry that cannot be read leaves the list empty
+    // and says so in the log rather than looking like a feature nobody built.
+    let scene_registry = concat_ui::resources::resource_path("tools/scenes/registry.json");
+    let scene_list = std::fs::read_to_string(&scene_registry)
+        .map_err(|error| format!("could not read {}: {error}", scene_registry.display()))
+        .and_then(|text| concat_host::scene_image::scenes(&text));
+    let scene_list = match scene_list {
+        Ok(scenes) => scenes,
+        Err(error) => {
+            log::warn!("scenes: {error} - the scenes panel will be empty");
+            Vec::new()
+        }
+    };
+    let names: Vec<SharedString> = scene_list
+        .iter()
+        .map(|scene| SharedString::from(scene.id.as_str()))
+        .collect();
+    let needs: Vec<SharedString> = scene_list
+        .iter()
+        .map(|scene| {
+            let wants = match scene.needs {
+                concat_host::scene_image::Need::Nothing => "nothing but the output",
+                concat_host::scene_image::Need::Data => "your words",
+                concat_host::scene_image::Need::Image => "a picture you pick",
+            };
+            let keys = if scene.keys.is_empty() {
+                "no fields".to_owned()
+            } else {
+                format!("reads {}", scene.keys.join(", "))
+            };
+            SharedString::from(format!("{wants} - {keys}. {}", scene.on_missing_key))
+        })
+        .collect();
+    app.set_scene_names(ModelRc::new(VecModel::from(names)));
+    app.set_scene_needs(ModelRc::new(VecModel::from(needs)));
+    let scene_list = std::sync::Arc::new(scene_list);
+    // A panel can be opened by name for a screenshot, the way CONCAT_GPU
+    // names a renderer: the window draws its own controls and exposes no
+    // automation tree on Windows, so a QA run has no button to press and
+    // would otherwise be clicking at guessed points. Nothing else reads it.
+    if let Ok(panel) = std::env::var("CONCAT_OPEN") {
+        match panel.trim() {
+            "scenes" => app.set_scenes_open(true),
+            "" => {}
+            other => log::warn!("CONCAT_OPEN={other} names no panel this build opens"),
+        }
+    }
+    app.on_scenes_pick_image(|| {
+        host::pick_files_then(
+            i18n::t("scenes.choose"),
+            Some((i18n::t("scenes.pictures"), concat_host::scene_image::KINDS)),
+            |_, app, _, paths| {
+                if let Some(path) = paths.first() {
+                    app.set_scene_image(SharedString::from(path.to_string_lossy().into_owned()));
+                }
+            },
+        );
+    });
+    app.on_scenes_render({
+        let scenes = scene_list.clone();
+        move |index, title, subtitle, items, portrait, image, destination| {
+            let Some(scene) = scenes.get(index.max(0) as usize).cloned() else {
+                return;
+            };
+            Shell::with(|_, app| {
+                if app.get_motion_busy() {
+                    return;
+                }
+                let folder = std::path::PathBuf::from(destination.to_string());
+                if !folder.is_dir() {
+                    app.set_motion_status(
+                        i18n::t("scenes.noFolder").replace("{folder}", &folder.display().to_string()).into(),
+                    );
+                    return;
+                }
+                let picture = {
+                    let named = image.to_string();
+                    if named.trim().is_empty() {
+                        if scene.needs == concat_host::scene_image::Need::Image {
+                            app.set_motion_status(i18n::t("scenes.needsPicture").into());
+                            return;
+                        }
+                        None
+                    } else {
+                        match concat_host::scene_image::accept(std::path::Path::new(named.trim())) {
+                            Ok(path) => Some(path),
+                            Err(said) => {
+                                app.set_motion_status(said.into());
+                                return;
+                            }
+                        }
+                    }
+                };
+                let stamp = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|elapsed| elapsed.as_secs())
+                    .unwrap_or(0);
+                let output = folder.join(format!("{}-{stamp}.mov", scene.id));
+                let items = concat_host::scene_image::items_from_lines(&items);
+                let words = match concat_host::scene_image::data_file(&folder, &title, &subtitle, &items) {
+                    Ok(path) => path,
+                    Err(said) => {
+                        app.set_motion_status(said.into());
+                        return;
+                    }
+                };
+                let browser = match concat_host::scene_image::browser() {
+                    Ok(browser) => browser,
+                    Err(said) => {
+                        app.set_motion_status(said.into());
+                        return;
+                    }
+                };
+                let request = concat_host::scene_image::Request {
+                    scene: scene.id.clone(),
+                    image: picture,
+                    output: output.clone(),
+                    aspect: if portrait {
+                        Some(concat_host::scene_image::Aspect::Tall)
+                    } else {
+                        None
+                    },
+                    data: words,
+                    browser,
+                };
+                app.set_motion_busy(true);
+                app.set_motion_status(i18n::t("scenes.rendering").into());
+                host::spawn(
+                    move || {
+                        let script = concat_ui::resources::resource_path("tools/scenes/render.py");
+                        concat_host::scene_image::render(&crate::python::executable(), &script, &request)
+                    },
+                    move |_, app, _, result| {
+                        app.set_motion_busy(false);
+                        let status = match result {
+                            Ok(said) if said.is_empty() => {
+                                i18n::t("scenes.done").replace("{path}", &output.display().to_string())
+                            }
+                            Ok(said) => said,
+                            Err(said) => said,
+                        };
+                        app.set_motion_status(status.into());
+                    },
+                );
+            });
+        }
+    });
+
     app.on_content_queue_render(move |source, destination| {
         Shell::with(|_, app| {
             if app.get_motion_busy() { return; }
