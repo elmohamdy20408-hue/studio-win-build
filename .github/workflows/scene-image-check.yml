@@ -64,11 +64,20 @@ jobs:
           $ErrorActionPreference = "Stop"
           cargo build -p concat-host 2>&1 | Tee-Object -FilePath build-host.log
           if ($LASTEXITCODE -ne 0) { throw "concat-host does not build" }
+      # The panel is a Slint file and a handler, and a Slint file that does not
+      # compile fails the whole window rather than one dialog. Checking the
+      # window here is what keeps that out of a release build.
+      - name: The window compiles with the panel in it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo check -p concat 2>&1 | Tee-Object -FilePath build-window.log
+          if ($LASTEXITCODE -ne 0) { throw "the window does not compile" }
       - name: What it said
         if: always()
         shell: pwsh
         run: |
-          foreach ($f in @('scene-image-test.log', 'build-host.log')) {
+          foreach ($f in @('scene-image-test.log', 'build-host.log', 'build-window.log')) {
             if (Test-Path $f) {
               "### $f" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
               '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
