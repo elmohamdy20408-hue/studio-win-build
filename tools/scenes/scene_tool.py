@@ -20,7 +20,7 @@ A scene renders to a clip that is imported into the timeline like footage:
                         [--bg #101820|none] [--duration 3.0] [--fps 30]
                         [--aspect both|16x9|9x16]
 """
-import argparse, csv, json, os, shutil, subprocess, tempfile
+import argparse, base64, csv, json, os, shutil, subprocess, tempfile
 import cdp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -87,6 +87,29 @@ def data_uri(path):
     return f"data:{mime};base64," + base64.b64encode(open(path, "rb").read()).decode()
 
 
+def find_font():
+    """The display face shipped with the application, and every place looked for.
+
+    It is inlined into the page as a data URI, the same way the picture is, so a
+    clip is identical on a machine with no Arabic display font installed and one
+    with several. Absent is not fatal: the page falls back down its own stack and
+    says which face it drew with.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    looked = []
+    for candidate in (os.path.join(here, "fonts", "NotoKufiArabic.ttf"),
+                      os.path.join(os.path.dirname(os.path.dirname(here)), "fonts", "NotoKufiArabic.ttf")):
+        looked.append(candidate)
+        if os.path.isfile(candidate):
+            return candidate, looked
+    return None, looked
+
+
+def font_data_uri(path):
+    with open(path, "rb") as handle:
+        return "data:font/ttf;base64," + base64.b64encode(handle.read()).decode("ascii")
+
+
 def build_html(scene, cfg, tmp):
     src = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
     html = os.path.join(tmp, "scene.html")
@@ -114,7 +137,7 @@ def h264_encoder(encoder):
     return None
 
 
-def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None):
+def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None, font_family=None):
     alpha = bg == "none"
     encoder = find_encoder(ffmpeg)
     probe = os.path.join(os.path.dirname(encoder), "ffprobe.exe" if os.name == "nt" else "ffprobe")
@@ -122,6 +145,15 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None
         probe = shutil.which("ffprobe") or "ffprobe"
     tmp = tempfile.mkdtemp(prefix="scene-")
     cfg = {"data": data, "bg": bg, "duration": duration}
+    face, looked_for_face = find_font()
+    cfg["font_family"] = font_family or "Noto Kufi Arabic"
+    if face:
+        cfg["font_data"] = font_data_uri(face)
+        print(f"scene face: shipped {os.path.basename(face)} ({os.path.getsize(face)} bytes), "
+              f"registry asks for {cfg['font_family']}", flush=True)
+    else:
+        print("scene face: nothing shipped, looked at " + ", ".join(looked_for_face)
+              + f"; the page will fall back and report what it got", flush=True)
     if image:
         cfg["image"] = data_uri(image)   # local file, inlined into the page: no network, nothing copied out
     url = build_html(scene, cfg, tmp)
@@ -134,9 +166,12 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None
             w, h = SIZES[name]
             frame_dir = os.path.join(tmp, f"frames-{name}")
             os.makedirs(frame_dir, exist_ok=True)
-            draws = [f"(async()=>{{await (window.IMG_READY||Promise.resolve(true));drawFrame('{scene}',{w},{h},{t});}})()"
+            draws = [f"(async()=>{{await (window.IMG_READY||Promise.resolve(true));"
+                     f"await (window.FONT_READY||Promise.resolve(true));"
+                     f"drawFrame('{scene}',{w},{h},{t});}})()"
                      for t in times]
-            cdp.capture(chrome, url, draws, w, h, frame_dir, alpha=alpha)
+            _, face_report = cdp.capture(chrome, url, draws, w, h, frame_dir, alpha=alpha,
+                                         report_js="JSON.stringify(window.FONT_REPORT||null)")
             ext = "mov" if alpha else "mp4"
             out = f"{base}-{name}.{ext}"
             enc = [encoder, "-y", "-v", "error", "-framerate", f"{poses/duration:.6f}",
@@ -178,7 +213,8 @@ def render(scene, base, data, bg, duration, fps, aspect, image=None, ffmpeg=None
     finally:
         chrome.close()
     return {"scene": scene, "requested_duration_s": duration, "fps": fps,
-            "background": bg, "alpha": alpha, "outputs": outs}
+            "background": bg, "alpha": alpha, "outputs": outs,
+            "font": json.loads(face_report) if face_report else None}
 
 
 def main():
