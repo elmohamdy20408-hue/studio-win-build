@@ -89,8 +89,8 @@ jobs:
           Start-Sleep -Seconds 4
           if (-not $warm.HasExited) { $warm.Kill() }
           # Whatever is in the folder now belongs to a launch we are not measuring.
-          Get-ChildItem $folder -Filter *.mov -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item $_.FullName -Force }
-          "clips in the folder before the real launch: $((Get-ChildItem $folder -Filter *.mov -ErrorAction SilentlyContinue | Measure-Object).Count)" | Tee-Object -FilePath out\run.txt -Append
+          Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mov", ".mp4" } | ForEach-Object { Remove-Item $_.FullName -Force }
+          "clips in the folder before the real launch: $((Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mov", ".mp4" } | Measure-Object).Count)" | Tee-Object -FilePath out\run.txt -Append
           $project = Join-Path $env:USERPROFILE "gui-export\Export Test"
           if (-not (Test-Path $project)) { throw "the fixture project was not created at $project" }
           "project: $project" | Tee-Object -FilePath out\run.txt -Append
@@ -104,7 +104,7 @@ jobs:
             Start-Sleep -Seconds 3
             $proc.Refresh()
             # Only a file written after the invoke is an answer to the invoke.
-            $file = Get-ChildItem $folder -Filter *.mov -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $launch } | Select-Object -First 1
+            $file = Get-ChildItem $folder -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mov", ".mp4" -and $_.LastWriteTime -gt $launch } | Select-Object -First 1
             if ($file) { break }
             if ($proc.HasExited) { break }
           }
@@ -132,7 +132,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $clip = Get-ChildItem out -Filter *.mov | Select-Object -First 1
+          $clip = Get-ChildItem out -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mov", ".mp4" } | Select-Object -First 1
           if (-not $clip) { throw "no clip in out to read" }
           $ff = Get-ChildItem stage -Recurse -Filter ffprobe.exe | Select-Object -First 1
           if (-not $ff) { $ff = Get-ChildItem stage -Recurse -Filter ffmpeg.exe | Select-Object -First 1 }
