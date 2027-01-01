@@ -149,8 +149,13 @@ class Chrome:
             self.proc.kill()
 
 
-def capture(chrome, url, draws, w, h, outdir, alpha=True):
-    """draws: list of JS expressions, one per frame. Returns PNG paths."""
+def capture(chrome, url, draws, w, h, outdir, alpha=True, report_js=None):
+    """draws: list of JS expressions, one per frame.
+
+    Returns the PNG paths, and the value of `report_js` read from the page once
+    the last frame is drawn: that is how a render can say what it actually drew
+    with instead of what it asked for.
+    """
     ws = chrome.tab(url)
     ws.call("Emulation.setDeviceMetricsOverride",
             {"width": w, "height": h, "deviceScaleFactor": 1, "mobile": False})
@@ -166,4 +171,11 @@ def capture(chrome, url, draws, w, h, outdir, alpha=True):
         p = os.path.join(outdir, f"f{i:02d}.png")
         open(p, "wb").write(base64.b64decode(shot["data"]))
         paths.append(p)
-    return paths
+    report = None
+    if report_js:
+        try:
+            answer = ws.call("Runtime.evaluate", {"expression": report_js, "returnByValue": True})
+            report = (answer.get("result") or {}).get("value")
+        except Exception:
+            report = None
+    return paths, report
