@@ -2163,15 +2163,27 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
             Vec::new()
         }
     };
-    let names: Vec<SharedString> = scene_list
-        .iter()
-        .map(|scene| SharedString::from(scene.id.as_str()))
-        .collect();
     // In an Arabic interface the registry's own Arabic sentence is the line:
     // it is written by the people who wrote the scene, and translating it here
     // would put the same sentence in two places to drift apart. The English
     // sentence below is the fallback for a registry that carries none.
     let arabic = i18n::current().starts_with("ar");
+    // The list shows the scene's Arabic name beside the id it is called by on
+    // the command line, in an Arabic interface: a panel in Arabic offering
+    // thirty-six Latin words reads as a half-translated program, and dropping
+    // the id would leave our own notes and the registry's command line with
+    // nothing to line up against. A registry that names no scene shows the id
+    // alone, which is what the list did before it carried names.
+    let names: Vec<SharedString> = scene_list
+        .iter()
+        .map(|scene| {
+            if arabic && !scene.name_ar.trim().is_empty() {
+                SharedString::from(format!("{}  ·  {}", scene.name_ar, scene.id))
+            } else {
+                SharedString::from(scene.id.as_str())
+            }
+        })
+        .collect();
     let needs: Vec<SharedString> = scene_list
         .iter()
         .map(|scene| {
