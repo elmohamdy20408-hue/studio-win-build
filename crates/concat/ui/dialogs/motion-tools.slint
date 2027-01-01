@@ -3,7 +3,7 @@ import { Theme } from "../theme/theme.slint";
 import { Modal, Button } from "../primitives/modal.slint";
 import { Glyph } from "../icons.slint";
 export component MotionToolsDialog inherits Modal {
- callback documentary(vox: bool); callback hyperframes(); callback templates(); callback queue(); callback composer(); callback transcript(); callback motion(); callback html(); callback board(); callback stroke(); callback shotcraft();
+ callback documentary(vox: bool); callback hyperframes(); callback templates(); callback queue(); callback composer(); callback transcript(); callback scenes(); callback motion(); callback html(); callback board(); callback stroke(); callback shotcraft();
  title: I18n.t("motionTools.title");
  note: I18n.t("motionTools.note");
  glyph: Glyph.settings;
@@ -21,6 +21,7 @@ export component MotionToolsDialog inherits Modal {
  Button { label: I18n.t("motionTools.shotcraft"); clicked => { root.shotcraft(); } }
  Button { label: I18n.t("motionTools.stroke"); clicked => { root.stroke(); } }
  Button { label: I18n.t("motionTools.transcript"); clicked => { root.transcript(); } }
+ Button { label: I18n.t("motionTools.scenes"); clicked => { root.scenes(); } }
  Button { label: I18n.t("motionTools.board"); clicked => { root.board(); } }
  Text { text: I18n.t("motionTools.footnote"); wrap: word-wrap; color: Theme.fg-muted; height: 65px; }
  }

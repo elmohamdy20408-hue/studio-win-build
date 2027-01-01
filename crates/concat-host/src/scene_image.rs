@@ -342,6 +342,36 @@ pub fn data_file(
     Ok(path)
 }
 
+/// The items typed into the panel, one per line: the label, then the value
+/// after a bar, then whichever of the remaining fields the scene reads, in
+/// the registry's order. A line with nothing on it is not an item, and a
+/// field past the end of a line is simply absent.
+pub fn items_from_lines(text: &str) -> Vec<Item> {
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| {
+            let fields: Vec<&str> = line.split('|').map(str::trim).collect();
+            let field = |index: usize| {
+                fields
+                    .get(index)
+                    .map(|value| value.trim())
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_owned)
+            };
+            Item {
+                label: field(0),
+                value: field(1),
+                value2: field(2),
+                time: field(3),
+                correct: field(4).map(|said| {
+                    matches!(said.to_lowercase().as_str(), "true" | "yes" | "1" | "صح" | "نعم")
+                }),
+                colour: field(5),
+            }
+        })
+        .collect()
+}
+
 /// The command that renders `scene` with `request`, run by `python`. Split out
 /// from [`render`] so a test can read the argument list without starting
 /// anything.
@@ -656,6 +686,26 @@ mod tests {
         assert_eq!(items[0]["correct"], true);
         assert!(items[0].get("colour").is_none(), "an absent field is absent, not null");
         assert_eq!(items[1]["colour"], "#ff0000");
+    }
+
+    /// What he types in the panel becomes items, and a field he leaves out is
+    /// absent rather than empty: a scene that draws a value does not draw an
+    /// empty box.
+    #[test]
+    fn the_typed_lines_become_items() {
+        let items = items_from_lines(
+            "الاسم | 42\nsecond point | 7 | 8 | 00:12 | yes | #ff0000\n\n   \nبلا قيمة",
+        );
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[0].label.as_deref(), Some("الاسم"));
+        assert_eq!(items[0].value.as_deref(), Some("42"));
+        assert_eq!(items[0].time, None);
+        assert_eq!(items[1].value2.as_deref(), Some("8"));
+        assert_eq!(items[1].time.as_deref(), Some("00:12"));
+        assert_eq!(items[1].correct, Some(true));
+        assert_eq!(items[1].colour.as_deref(), Some("#ff0000"));
+        assert_eq!(items[2].label.as_deref(), Some("بلا قيمة"));
+        assert_eq!(items[2].value, None);
     }
 
     #[test]
