@@ -28,7 +28,7 @@ on:
       fixture:
         description: Timeline fixture to open from the installed app
         type: choice
-        options: [landscape, portrait-mix, portrait-40-real, arabic-default, shader-refusal, transition-refusal, graded, music-duck, cover]
+        options: [landscape, portrait-mix, portrait-40-real, arabic-default, shader-refusal, transition-refusal, graded, music-duck, cover, hide]
         default: landscape
       mode:
         type: choice
@@ -528,6 +528,23 @@ jobs:
           # The handoff pack the app writes beside the export: a sheet and a
           # poster frame, and the sheet's own line is checked, not just its
           # presence.
+          if ($env:QA_FIXTURE -eq 'hide') {
+            # A hide has to be in the exported picture, not only in the
+            # document: the middle of the frame, which the mask covers, must
+            # carry far less edge than the same band outside it. Detail is the
+            # mean luma of a Sobel pass, so a blur is a number, not a look.
+            function Detail([string]$where) {
+              $lines = & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1 -i $f.FullName -frames:v 1 -vf "crop=$where,format=gray,sobel,signalstats,metadata=print:file=-" -f null - 2>&1
+              $found = @($lines | Select-String 'lavfi\.signalstats\.YAVG=')
+              if ($found.Count -eq 0) { throw "Could not measure detail in $where" }
+              return [double](($found[-1].Line -split '=')[-1])
+            }
+            $inside = Detail '540:540:690:270'
+            $outside = Detail '540:540:100:270'
+            "hide detail inside $inside, outside $outside" | Tee-Object out\hide-detail.txt
+            if ($inside -ge ($outside * 0.6)) { throw "The cover did not reach the export: detail $inside inside against $outside outside" }
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1 -i $f.FullName -frames:v 1 -y out\hide-frame.png
+          }
           # The cover the app writes beside the export: same stem, so it sorts
           # with the video, and the video's own shape, so a vertical export
           # gets a vertical cover rather than a crop of one.
