@@ -73,19 +73,22 @@ pub fn check(path: &Path, seconds: f64, fps: f64, width: u32, height: u32) -> St
                 .collect()
         })
         .unwrap_or_default();
-    if lines.is_empty() {
-        return "مشكلة: الفحص مرجعش إجابة".to_owned();
+    // The numbers stay out of the way: in the log, where they cost nothing
+    // and are there when something is wrong. The one sentence is the report.
+    if let Some(measured) = parsed.get("measured") {
+        log::info!("export qc measured: {measured}");
     }
-    let mut said = lines.join(" · ");
-    let packed = parsed
+    if let Some(cover) = parsed
         .get("pack")
-        .and_then(|pack| pack.get("sheet"))
-        .and_then(|sheet| sheet.as_str())
-        .unwrap_or("");
-    if !packed.is_empty() {
-        // One line still: the sentence the person reads, then where the rest
-        // of what they hand on is.
-        said.push_str(" والحزمة جنب الملف.");
+        .and_then(|pack| pack.get("cover"))
+        .and_then(|cover| cover.as_str())
+        .filter(|cover| !cover.is_empty())
+    {
+        log::info!("export qc cover: {cover}");
     }
-    said
+    if lines.is_empty() {
+        "مشكلة: الفحص مرجعش إجابة".to_owned()
+    } else {
+        lines.join(" · ")
+    }
 }
