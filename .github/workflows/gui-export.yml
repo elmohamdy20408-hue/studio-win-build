@@ -586,6 +586,7 @@ jobs:
             out/*.png
             out/*.txt
             out/*.mp4
+            out/*.jpg
 
       - uses: actions/upload-artifact@v4
         if: always() && inputs.mode == 'export' && inputs.installer_run_id == ''
