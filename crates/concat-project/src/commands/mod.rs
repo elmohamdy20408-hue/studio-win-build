@@ -21,6 +21,7 @@ use crate::model::{
 
 mod audio;
 mod clips;
+mod cover;
 mod crop_flash;
 mod first_cut;
 mod paper_cut;
@@ -1057,6 +1058,14 @@ pub enum Command {
         /// The frame and the rate, together.
         video: VideoSettings,
     },
+    /// Takes the cover frame from this second of the timeline, or lets the
+    /// export choose when `at` is None. Held inside the timeline: a second
+    /// past the end is not a frame.
+    SetCover {
+        /// The second, or None for the export's own choice.
+        #[serde(default)]
+        at: Option<f64>,
+    },
     /// Sets what fills a timeline's frame behind the pictures on its lowest
     /// picture lane; see `Timeline::background_of`. Tidied first: an amount
     /// held to `0..=1`, a colour that does not read made black.
@@ -1683,6 +1692,7 @@ pub fn apply_with_preflight(
         | Command::SetTrackFlag { .. }
         | Command::SetTrackRole { .. }
         | Command::ClearTrackRole { .. }) => tracks::apply(project, mint, command),
+        command @ (Command::SetCover { .. }) => cover::apply(project, mint, command),
         command @ (Command::AddTimeline
         | Command::SetTimelineVideo { .. }
         | Command::SetTimelineBackground { .. }
