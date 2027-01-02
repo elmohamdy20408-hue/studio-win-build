@@ -1315,12 +1315,7 @@ fn track_slice(track: &AnimTrack, x0: f64, x1: f64) -> AnimTrack {
     AnimTrack::new(keys)
 }
 
-/// The sound layers among `clips`, as the mixer runs them over the sum:
-/// those on a lane that is not muted with a chain that does something, in
-/// the order of their lanes from the bottom up and then of their starts,
-/// so two that overlap are heard as the lanes stack them. Playback and
-/// the export both read them from here.
-pub /// Which clips step back under the rest, and where the rest is speaking.
+/// Which clips step back under the rest, and where the rest is speaking.
 ///
 /// The rule is the one a person would state: a clip that is sound only - the
 /// music bed - drops while footage with sound is playing, and comes back in
@@ -1337,7 +1332,12 @@ fn ducking(sound: &[ExportClip], stepped: Vec<bool>) -> Option<audio::Ducking> {
     duck.audible().then_some(duck)
 }
 
-fn audio_buses(clips: &[ExportClip]) -> Vec<audio::AudioBus> {
+/// The sound layers among `clips`, as the mixer runs them over the sum:
+/// those on a lane that is not muted with a chain that does something, in
+/// the order of their lanes from the bottom up and then of their starts,
+/// so two that overlap are heard as the lanes stack them. Playback and
+/// the export both read them from here.
+pub fn audio_buses(clips: &[ExportClip]) -> Vec<audio::AudioBus> {
     let mut layers: Vec<&ExportClip> = clips
         .iter()
         .filter(|clip| clip.kind == ClipKind::SoundLayer && !clip.muted)
