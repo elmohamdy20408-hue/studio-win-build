@@ -319,12 +319,12 @@ component CoverSection inherits DialogSection {
         // inside the tile so the chosen one does not change size and shove
         // the row sideways.
         for frame[i] in root.data.cover-frames: Rectangle {
-            // 104 across, four of them with 8 between: 440, which fits the
-            // sheet's column with room to spare at the 1024-pixel window the
-            // harness photographs. 112 fitted exactly and the fourth tile sat
-            // against the edge, which reads as cut off.
-            width: 104px;
-            height: 60px;
+            // A quarter of the section, less the gaps: whatever width the
+            // sheet's column turns out to be, four tiles fill it and no more.
+            // A fixed size was either too wide and cut the fourth off at the
+            // edge, or small enough to be unreadable.
+            width: (root.width - 3 * 8px) / 4;
+            height: self.width * 0.6;
             border-radius: Theme.r-sm;
             clip: true;
             background: Theme.field;
