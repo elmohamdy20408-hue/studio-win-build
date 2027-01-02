@@ -72,6 +72,17 @@ def main():
             call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': over, 'patch': {'opacity': 0.35, 'muted': True}})
             call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': length, 'style': {'content': ('(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org' if long else 'STUDIO QA 2026'), 'fontFamily': 'Arial', 'fontSize': (0.035 if long else 0.09), 'maxWidth': 0.90}, 'offsetY': (0.35 if long else 0)})
             print('Portrait fixture: trimmed footage, two blended video tracks, text overlay and audio fades')
+        if len(sys.argv) > 4 and sys.argv[4] == 'music-duck':
+            # A bed on a sound lane of its own, under footage that carries its
+            # own sound: the export must step the bed back while the footage
+            # plays and let it back up when the footage stops. The footage is
+            # cut to 1.5 s of the 3 s timeline so both halves exist in one
+            # file, and the bed runs the whole three seconds.
+            call('edit.apply', path=str(PROJECT), command={'op': 'trimClip', 'clipId': clip, 'edge': 'end', 'delta': -1.5})
+            bed = call('media.import', path=str(PROJECT), file=sys.argv[5])['createdId']
+            lane = call('edit.apply', path=str(PROJECT), command={'op': 'addTrack', 'bottom': True})['createdId']
+            call('edit.apply', path=str(PROJECT), command={'op': 'addClip', 'mediaId': bed, 'trackId': lane, 'start': 0})
+            print('Music ducking fixture: a 220 Hz bed on its own lane under 1.5 s of footage sound')
         if len(sys.argv) > 4 and sys.argv[4] == 'shader-refusal':
             call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': clip, 'patch': {'videoEffects': [{'id': 'concat.mono', 'params': {}}]}})
             print('CPU refusal fixture: enabled concat.mono shader')
