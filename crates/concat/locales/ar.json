@@ -1243,5 +1243,6 @@
   "templates.writesTo": "بيكتب في",
   "trackHeader.unrecognized": "الميتاداتا اللي مش معروفة بتتحفظ لحد ما تتغيّر أو تتمسح.",
   "trackHeader.noRouting": "مفيش توجيه تلقائي. الأسماء المكرّرة مسموحة.",
-  "inspector.percentOfHeight": "٪ من الارتفاع"
+  "inspector.percentOfHeight": "٪ من الارتفاع",
+  "export.cover": "الغلاف"
 }
