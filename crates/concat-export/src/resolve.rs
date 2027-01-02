@@ -84,6 +84,51 @@ impl CutoutJob {
     }
 }
 
+/// A hide as the frame loop runs it: the shape the clip's mask keeps, and the
+/// blur that covers what is inside it, so a face, a plate or a logo in that
+/// part of the picture cannot be read in the exported file.
+pub(crate) struct CoverJob {
+    mask: ClipMask,
+    keys: Option<concat_core::animate::Animation>,
+    /// How far the blur reaches, as a fraction of the picture's shorter side.
+    reach: f32,
+}
+
+impl CoverJob {
+    /// The job for a clip, or `None` when its mask covers nothing: a mask
+    /// with no cover is the cutout's shape and nothing else.
+    pub(crate) fn of(clip: &ExportClip) -> Option<CoverJob> {
+        let mask = clip.mask?;
+        if !(mask.cover > 0.0) {
+            return None;
+        }
+        Some(CoverJob {
+            mask,
+            keys: animation_of(&clip.animation),
+            reach: mask.cover as f32,
+        })
+    }
+
+    /// The frame with what the shape keeps covered, its numbers read at `at`
+    /// as the engine reads them, so a keyed cover follows what it hides.
+    pub(crate) fn cover(&self, frame: &Frame, at: f64) -> Frame {
+        let mut mask = self.mask;
+        if let Some(keys) = &self.keys {
+            let tracks = &keys.mask;
+            mask.x = tracks.x.value_at(at, mask.x);
+            mask.y = tracks.y.value_at(at, mask.y);
+            mask.width = tracks.width.value_at(at, mask.width);
+            mask.height = tracks.height.value_at(at, mask.height);
+            mask.rotation = tracks.rotation.value_at(at, mask.rotation);
+            mask.roundness = tracks.roundness.value_at(at, mask.roundness);
+            mask.feather = tracks.feather.value_at(at, mask.feather);
+        }
+        let mut out = frame.clone();
+        concat_vision::hide(&mut out, &mask.engine(), self.reach);
+        out
+    }
+}
+
 /// A stabilization as the frame loop runs it: the clip's correction for
 /// every frame it shows, worked out once from the media's measured
 /// movement and the clip's settings when the timeline is built. Nothing
@@ -173,6 +218,9 @@ pub(crate) struct BuiltTimeline {
     pub(crate) transitions: Vec<TransitionSpan>,
     /// The clips whose background a mask takes away.
     pub(crate) cutouts: HashMap<ClipId, CutoutJob>,
+    /// The clips whose mask covers what it keeps rather than cutting the
+    /// background away: the hide.
+    pub(crate) covers: HashMap<ClipId, CoverJob>,
     /// What fills the frame behind each picture that has a background; see
     /// [`crate::with_backdrops`].
     pub(crate) backdrops: HashMap<ClipId, crate::ExportBackdrop>,
@@ -282,6 +330,7 @@ pub(crate) fn build_timeline(
     let mut chains: HashMap<ClipId, Vec<AppliedFilter>> = HashMap::new();
     let mut reveal_maps: HashMap<ClipId, Arc<RevealMap>> = HashMap::new();
     let mut cutouts: HashMap<ClipId, CutoutJob> = HashMap::new();
+    let mut covers: HashMap<ClipId, CoverJob> = HashMap::new();
     let mut backdrops: HashMap<ClipId, crate::ExportBackdrop> = HashMap::new();
     let mut stabilized: HashMap<ClipId, StabilizeJob> = HashMap::new();
     let mut highlight: Option<ClipId> = None;
@@ -406,6 +455,9 @@ pub(crate) fn build_timeline(
             if let Some(job) = CutoutJob::of(clip, planned.is_none()) {
                 cutouts.insert(id, job);
             }
+            if let Some(job) = CoverJob::of(clip) {
+                covers.insert(id, job);
+            }
             if clip.highlighted {
                 highlight = Some(id);
             }
@@ -428,6 +480,7 @@ pub(crate) fn build_timeline(
         chains,
         reveal_maps,
         cutouts,
+        covers,
         stabilized,
         highlight,
         backdrops,
