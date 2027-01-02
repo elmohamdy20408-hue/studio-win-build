@@ -83,6 +83,12 @@ def main():
             lane = call('edit.apply', path=str(PROJECT), command={'op': 'addTrack', 'bottom': True})['createdId']
             call('edit.apply', path=str(PROJECT), command={'op': 'addClip', 'mediaId': bed, 'trackId': lane, 'start': 0})
             print('Music ducking fixture: a 220 Hz bed on its own lane under 1.5 s of footage sound')
+        if len(sys.argv) > 4 and sys.argv[4] == 'cover':
+            # The cover comes from 2.0 s, not from the quarter-in frame the
+            # export would otherwise choose, so the run can tell the two
+            # apart by comparing the cover with frames taken at each second.
+            call('project.setCover', path=str(PROJECT), at=2.0)
+            print('Cover fixture: the cover comes from 2.0 s')
         if len(sys.argv) > 4 and sys.argv[4] == 'shader-refusal':
             call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': clip, 'patch': {'videoEffects': [{'id': 'concat.mono', 'params': {}}]}})
             print('CPU refusal fixture: enabled concat.mono shader')
