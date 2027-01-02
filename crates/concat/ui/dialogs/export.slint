@@ -310,9 +310,11 @@ component CoverSection inherits DialogSection {
 
     title: I18n.t("export.cover");
 
+    // No alignment here: a layout that packs to its children's preferred
+    // width ignores the stretch, and four tiles asked to stretch inside one
+    // came out with no width at all.
     HorizontalLayout {
-        spacing: 4px;
-        alignment: start;
+        spacing: 8px;
 
         // Four across the column rather than six: a cover is chosen by
         // looking, and a row of postage stamps is a guess. The ring is drawn
