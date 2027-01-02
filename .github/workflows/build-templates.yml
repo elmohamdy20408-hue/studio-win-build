@@ -136,6 +136,15 @@ jobs:
           cargo build --release -p concat -p concat-cli --target x86_64-pc-windows-msvc $features \
             --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee build.log
 
+      - name: The mixer's ducking tests
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          msvc=$(ls -d "/c/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC/"*/bin/HostX64/x64 2>/dev/null | tail -1)
+          if [ -n "$msvc" ]; then export PATH="$msvc:$PATH"; fi
+          cargo test -p concat-media --lib ducking -- --nocapture --test-threads=1 2>&1 | tee ducking-tests.log
+
       - name: Stage it with its resources
         shell: pwsh
         run: |
