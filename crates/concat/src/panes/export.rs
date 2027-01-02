@@ -42,6 +42,8 @@ pub enum ExportMsg {
     BitrateChanged(f32),
     /// A cover frame pressed in the strip: its index in the stills offered.
     CoverChosen(i32),
+    /// The frame under the scrubber becomes the cover.
+    CoverHere,
     /// Back to the form after a finished or failed render.
     Again,
     /// Pick the destination folder.
@@ -177,6 +179,13 @@ impl ExportPane {
                 if let Some(at) = self.cover_times.get(index.max(0) as usize).copied() {
                     studio.apply(concat_project::Command::SetCover { at: Some(at) });
                 }
+            }
+            // The frame they are looking at: its second goes into the project
+            // exactly as a tile's did, so the export and the saved document
+            // take the same path whichever way the cover was chosen.
+            ExportMsg::CoverHere => {
+                let at = f64::from(studio.playhead.max(0.0));
+                studio.apply(concat_project::Command::SetCover { at: Some(at) });
             }
             ExportMsg::Again => {
                 self.phase = ExportPhase::Idle;
@@ -782,6 +791,7 @@ impl ExportPane {
             cover_frames: ModelRc::new(VecModel::from(self.cover_frames.clone())),
             // The tile whose second the project chose, or none: -1 lets the
             // strip show no ring, which is the export's own choice.
+            cover_second: studio.project().cover_at.unwrap_or(-1.0),
             cover_choice: studio
                 .project()
                 .cover_at
