@@ -560,6 +560,10 @@ pub struct ExportRequest {
     /// numbers, and the usual ones when a request does not say.
     #[serde(default)]
     pub ducking: concat_project::model::Ducking,
+    /// The second the cover frame is taken from, when a person picked one;
+    /// absent lets the check choose.
+    #[serde(default)]
+    pub cover_at: Option<f64>,
     /// The flattened clip list to render.
     pub clips: Vec<ExportClip>,
 }
@@ -3444,6 +3448,7 @@ pub fn preview_plan(
     // keeps one conversion path rather than a preview-flavoured copy of it.
     let shim = ExportRequest {
             ducking: Default::default(),
+            cover_at: Default::default(),
         output: String::new(),
         width,
         height,
@@ -4607,6 +4612,7 @@ mod tests {
         let nested = root.join("Movies").join("Concat");
         let request = ExportRequest {
             ducking: Default::default(),
+            cover_at: Default::default(),
             canvas: [0, 0, 0, 255],
             output: nested.join("out.mp4").to_string_lossy().into_owned(),
             width: 64,
@@ -4690,6 +4696,7 @@ mod tests {
         let output = dir.join("out.mp4");
         let request = ExportRequest {
             ducking: Default::default(),
+            cover_at: Default::default(),
             canvas: [0, 0, 0, 255],
             output: output.to_string_lossy().into_owned(),
             width: 64,
@@ -4794,6 +4801,7 @@ mod tests {
         sound.has_audio = Some(true);
         let request = |codec: VideoCodec, output: &Path| ExportRequest {
             ducking: Default::default(),
+            cover_at: Default::default(),
             canvas: [0, 0, 0, 0],
             output: output.to_string_lossy().into_owned(),
             width: 64,
@@ -4877,6 +4885,7 @@ mod tests {
         let output = dir.join("flat.mp4");
         render(&ExportRequest {
             ducking: Default::default(),
+            cover_at: Default::default(),
             clips: vec![faded],
             ..request(VideoCodec::H264, &output)
         })
@@ -5161,6 +5170,7 @@ mod tests {
         sound.has_audio = Some(true);
         let request = ExportRequest {
             ducking: Default::default(),
+            cover_at: Default::default(),
             canvas: [0, 0, 0, 255],
             output: dir.join("out.mp4").to_string_lossy().into_owned(),
             width,
