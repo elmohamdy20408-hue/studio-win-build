@@ -46,6 +46,42 @@ impl App {
     pub fn get_transcript_open(&self) -> bool {
         bool::try_from(self.get_prop("transcript-open").expect("get transcript-open")).expect("bool")
     }
+    pub fn set_scenes_open(&self, value: bool) {
+        self.prop("scenes-open", Value::Bool(value)).expect("set scenes-open");
+    }
+    pub fn get_scenes_open(&self) -> bool {
+        bool::try_from(self.get_prop("scenes-open").expect("get scenes-open")).expect("bool")
+    }
+    pub fn set_scene_names(&self, model: impl Into<slint::ModelRc<slint::SharedString>>) {
+        let model: slint::ModelRc<slint::SharedString> = model.into();
+        let mapped = slint::ModelRc::new(slint::MapModel::new(model, |item| Into::<Value>::into(item)));
+        self.prop("scene-names", Value::Model(mapped)).expect("set scene-names");
+    }
+    pub fn get_scene_names(&self) -> slint::ModelRc<slint::SharedString> {
+        let m = match self.get_prop("scene-names").expect("get scene-names") { Value::Model(m) => m, _ => panic!("model expected") };
+        slint::ModelRc::new(slint::MapModel::new(m, |item| slint::SharedString::try_from(item).expect("string")))
+    }
+    pub fn set_scene_needs(&self, model: impl Into<slint::ModelRc<slint::SharedString>>) {
+        let model: slint::ModelRc<slint::SharedString> = model.into();
+        let mapped = slint::ModelRc::new(slint::MapModel::new(model, |item| Into::<Value>::into(item)));
+        self.prop("scene-needs", Value::Model(mapped)).expect("set scene-needs");
+    }
+    pub fn get_scene_needs(&self) -> slint::ModelRc<slint::SharedString> {
+        let m = match self.get_prop("scene-needs").expect("get scene-needs") { Value::Model(m) => m, _ => panic!("model expected") };
+        slint::ModelRc::new(slint::MapModel::new(m, |item| slint::SharedString::try_from(item).expect("string")))
+    }
+    pub fn set_scene_image(&self, value: slint::SharedString) {
+        self.prop("scene-image", Value::String(value.into())).expect("set scene-image");
+    }
+    pub fn get_scene_image(&self) -> slint::SharedString {
+        slint::SharedString::try_from(self.get_prop("scene-image").expect("get scene-image")).expect("string")
+    }
+    pub fn set_scene_destination(&self, value: slint::SharedString) {
+        self.prop("scene-destination", Value::String(value.into())).expect("set scene-destination");
+    }
+    pub fn get_scene_destination(&self) -> slint::SharedString {
+        slint::SharedString::try_from(self.get_prop("scene-destination").expect("get scene-destination")).expect("string")
+    }
     pub fn set_shotcraft_open(&self, value: bool) {
         self.prop("shotcraft-open", Value::Bool(value)).expect("set shotcraft-open");
     }
@@ -355,6 +391,30 @@ impl App {
     pub fn get_system_report(&self) -> slint::SharedString {
         slint::SharedString::try_from(self.get_prop("system-report").expect("get system-report")).expect("string")
     }
+    pub fn set_automatic_edit_busy(&self, value: bool) {
+        self.prop("automatic-edit-busy", Value::Bool(value)).expect("set automatic-edit-busy");
+    }
+    pub fn get_automatic_edit_busy(&self) -> bool {
+        bool::try_from(self.get_prop("automatic-edit-busy").expect("get automatic-edit-busy")).expect("bool")
+    }
+    pub fn set_reel_busy(&self, value: bool) {
+        self.prop("reel-busy", Value::Bool(value)).expect("set reel-busy");
+    }
+    pub fn get_reel_busy(&self) -> bool {
+        bool::try_from(self.get_prop("reel-busy").expect("get reel-busy")).expect("bool")
+    }
+    pub fn set_reel_label(&self, value: slint::SharedString) {
+        self.prop("reel-label", Value::String(value.into())).expect("set reel-label");
+    }
+    pub fn get_reel_label(&self) -> slint::SharedString {
+        slint::SharedString::try_from(self.get_prop("reel-label").expect("get reel-label")).expect("string")
+    }
+    pub fn set_reel_enabled(&self, value: bool) {
+        self.prop("reel-enabled", Value::Bool(value)).expect("set reel-enabled");
+    }
+    pub fn get_reel_enabled(&self) -> bool {
+        bool::try_from(self.get_prop("reel-enabled").expect("get reel-enabled")).expect("bool")
+    }
     pub fn set_project_sheet(&self, value: ProjectSheetData) {
         self.prop("project-sheet", Value::Struct((value).into())).expect("set project-sheet");
     }
@@ -575,72 +635,38 @@ impl App {
         let r = self.inv_root("transcript-render", &[Value::String(source.into()), Value::String(destination.into())]).expect("invoke transcript-render");
         let _ = r;
     }
-    pub fn set_scenes_open(&self, value: bool) {
-        self.prop("scenes-open", Value::Bool(value)).expect("set scenes-open");
+    pub fn on_scenes_render(&self, f: impl FnMut(i32, slint::SharedString, slint::SharedString, slint::SharedString, bool, slint::SharedString, slint::SharedString) + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("scenes-render", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            let scene = f64::try_from(args[0].clone()).expect("number") as i32;
+            let heading = slint::SharedString::try_from(args[1].clone()).expect("string");
+            let subtitle = slint::SharedString::try_from(args[2].clone()).expect("string");
+            let items = slint::SharedString::try_from(args[3].clone()).expect("string");
+            let portrait = bool::try_from(args[4].clone()).expect("bool");
+            let image = slint::SharedString::try_from(args[5].clone()).expect("string");
+            let destination = slint::SharedString::try_from(args[6].clone()).expect("string");
+            f(scene, heading, subtitle, items, portrait, image, destination);
+            Value::Void
+        }).expect("callback");
     }
-    pub fn get_scenes_open(&self) -> bool {
-        bool::try_from(self.get_prop("scenes-open").expect("get scenes-open")).expect("bool")
-    }
-    pub fn set_scene_names(&self, model: impl Into<slint::ModelRc<slint::SharedString>>) {
-        let model: slint::ModelRc<slint::SharedString> = model.into();
-        let mapped = slint::ModelRc::new(slint::MapModel::new(model, |item| Into::<Value>::into(item)));
-        self.prop("scene-names", Value::Model(mapped)).expect("set scene-names");
-    }
-    pub fn set_scene_needs(&self, model: impl Into<slint::ModelRc<slint::SharedString>>) {
-        let model: slint::ModelRc<slint::SharedString> = model.into();
-        let mapped = slint::ModelRc::new(slint::MapModel::new(model, |item| Into::<Value>::into(item)));
-        self.prop("scene-needs", Value::Model(mapped)).expect("set scene-needs");
-    }
-    pub fn set_scene_image(&self, value: slint::SharedString) {
-        self.prop("scene-image", Value::String(value.into())).expect("set scene-image");
-    }
-    pub fn get_scene_image(&self) -> slint::SharedString {
-        slint::SharedString::try_from(self.get_prop("scene-image").expect("get scene-image")).expect("string")
-    }
-    pub fn set_scene_destination(&self, value: slint::SharedString) {
-        self.prop("scene-destination", Value::String(value.into())).expect("set scene-destination");
-    }
-    pub fn get_scene_destination(&self) -> slint::SharedString {
-        slint::SharedString::try_from(self.get_prop("scene-destination").expect("get scene-destination")).expect("string")
+    pub fn invoke_scenes_render(&self, scene: i32, heading: slint::SharedString, subtitle: slint::SharedString, items: slint::SharedString, portrait: bool, image: slint::SharedString, destination: slint::SharedString) {
+        let r = self.inv_root("scenes-render", &[Value::Number(scene as f64), Value::String(heading.into()), Value::String(subtitle.into()), Value::String(items.into()), Value::Bool(portrait), Value::String(image.into()), Value::String(destination.into())]).expect("invoke scenes-render");
+        let _ = r;
     }
     pub fn on_scenes_pick_image(&self, f: impl FnMut() + 'static) {
         let f = std::cell::RefCell::new(f);
-        self.cb_root("scenes-pick-image", move |_args: &[Value]| {
+        self.cb_root("scenes-pick-image", move |args: &[Value]| {
             let mut f = f.borrow_mut();
             let f = &mut *f;
             f();
             Value::Void
         }).expect("callback");
     }
-    /// Ask the window to render a scene exactly as its own button does.
-    /// Used by the QA hook that has no button to press; nothing else calls it.
-    pub fn invoke_scenes_render(&self, scene: i32, title: slint::SharedString, subtitle: slint::SharedString, items: slint::SharedString, portrait: bool, image: slint::SharedString, destination: slint::SharedString) {
-        let r = self.inv_root("scenes-render", &[
-            Value::Number(scene as f64),
-            Value::String(title),
-            Value::String(subtitle),
-            Value::String(items),
-            Value::Bool(portrait),
-            Value::String(image),
-            Value::String(destination),
-        ]).expect("invoke scenes-render");
+    pub fn invoke_scenes_pick_image(&self) {
+        let r = self.inv_root("scenes-pick-image", &[]).expect("invoke scenes-pick-image");
         let _ = r;
-    }
-    pub fn on_scenes_render(&self, f: impl FnMut(i32, slint::SharedString, slint::SharedString, slint::SharedString, bool, slint::SharedString, slint::SharedString) + 'static) {
-        let f = std::cell::RefCell::new(f);
-        self.cb_root("scenes-render", move |args: &[Value]| {
-            let mut f = f.borrow_mut();
-            let f = &mut *f;
-            let scene = i32::try_from(args[0].clone()).expect("int");
-            let title = slint::SharedString::try_from(args[1].clone()).expect("string");
-            let subtitle = slint::SharedString::try_from(args[2].clone()).expect("string");
-            let items = slint::SharedString::try_from(args[3].clone()).expect("string");
-            let portrait = bool::try_from(args[4].clone()).expect("bool");
-            let image = slint::SharedString::try_from(args[5].clone()).expect("string");
-            let destination = slint::SharedString::try_from(args[6].clone()).expect("string");
-            f(scene, title, subtitle, items, portrait, image, destination);
-            Value::Void
-        }).expect("callback");
     }
     pub fn on_shotcraft_render(&self, f: impl FnMut(slint::SharedString, slint::SharedString, slint::SharedString) + 'static) {
         let f = std::cell::RefCell::new(f);
@@ -1838,35 +1864,6 @@ impl App {
         let r = self.inv_root("open-settings", &[]).expect("invoke open-settings");
         let _ = r;
     }
-    pub fn on_automatic_edit(&self, f: impl Fn() + 'static) {
-        let _ = self.cb_root("automatic-edit", move |_| { f(); Value::Void });
-    }
-    pub fn set_automatic_edit_busy(&self, busy: bool) {
-        let _ = self.inner.set_property("automatic-edit-busy", Value::Bool(busy));
-    }
-    pub fn invoke_reel(&self) {
-        let r = self.inv_root("reel", &[]).expect("invoke reel");
-        let _ = r;
-    }
-    pub fn on_reel(&self, f: impl Fn() + 'static) {
-        let _ = self.cb_root("reel", move |_| { f(); Value::Void });
-    }
-    pub fn set_reel_busy(&self, busy: bool) {
-        let _ = self.inner.set_property("reel-busy", Value::Bool(busy));
-    }
-    pub fn get_reel_busy(&self) -> bool {
-        bool::try_from(self.get_prop("reel-busy").expect("get reel-busy")).expect("bool")
-    }
-    /// What the reel's pill says: the action, or the plain reason it cannot
-    /// run yet.
-    pub fn set_reel_label(&self, label: &str) {
-        let _ = self
-            .inner
-            .set_property("reel-label", Value::String(label.into()));
-    }
-    pub fn set_reel_enabled(&self, enabled: bool) {
-        let _ = self.inner.set_property("reel-enabled", Value::Bool(enabled));
-    }
     pub fn on_export_clicked(&self, f: impl FnMut() + 'static) {
         let f = std::cell::RefCell::new(f);
         self.cb_root("export-clicked", move |args: &[Value]| {
@@ -1878,6 +1875,32 @@ impl App {
     }
     pub fn invoke_export_clicked(&self) {
         let r = self.inv_root("export-clicked", &[]).expect("invoke export-clicked");
+        let _ = r;
+    }
+    pub fn on_automatic_edit(&self, f: impl FnMut() + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("automatic-edit", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            f();
+            Value::Void
+        }).expect("callback");
+    }
+    pub fn invoke_automatic_edit(&self) {
+        let r = self.inv_root("automatic-edit", &[]).expect("invoke automatic-edit");
+        let _ = r;
+    }
+    pub fn on_reel(&self, f: impl FnMut() + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("reel", move |args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            f();
+            Value::Void
+        }).expect("callback");
+    }
+    pub fn invoke_reel(&self) {
+        let r = self.inv_root("reel", &[]).expect("invoke reel");
         let _ = r;
     }
     pub fn on_project_closed(&self, f: impl FnMut() + 'static) {
