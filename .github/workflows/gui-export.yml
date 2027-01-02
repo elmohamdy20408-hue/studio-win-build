@@ -28,7 +28,7 @@ on:
       fixture:
         description: Timeline fixture to open from the installed app
         type: choice
-        options: [landscape, portrait-mix, portrait-40-real, arabic-default, shader-refusal, transition-refusal, graded, music-duck]
+        options: [landscape, portrait-mix, portrait-40-real, arabic-default, shader-refusal, transition-refusal, graded, music-duck, cover]
         default: landscape
       mode:
         type: choice
@@ -540,6 +540,25 @@ jobs:
           $videoShape = "$($v[0].width)x$($v[0].height)"
           if ($coverShape -ne $videoShape) { throw "The cover is $coverShape but the video is $videoShape" }
           "cover $coverShape, video $videoShape" | Tee-Object out\cover.txt
+          if ($env:QA_FIXTURE -eq 'cover') {
+            # The cover must be the frame at the second the project chose, and
+            # not the quarter-in frame it would otherwise have taken: the two
+            # are compared as pictures, so a cover that only happens to be the
+            # right size cannot pass.
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 2.0 -i $f.FullName -frames:v 1 -y out\frame-chosen.png
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1.0 -i $f.FullName -frames:v 1 -y out\frame-default.png
+            function Agreement([string]$a, [string]$b) {
+              $lines = & "$env:STUDIO_INSTALLED\ffmpeg.exe" -hide_banner -i $a -i $b -lavfi psnr -f null - 2>&1
+              $found = @($lines | Select-String 'average:')
+              if ($found.Count -eq 0) { throw "Could not compare $a with $b" }
+              return [double]((($found[-1].Line -split 'average:')[1]) -split ' ')[0]
+            }
+            $chosen = Agreement out\cover.jpg out\frame-chosen.png
+            $default = Agreement out\cover.jpg out\frame-default.png
+            "cover against the chosen second $chosen dB, against the default second $default dB" | Tee-Object out\cover-match.txt
+            if ($chosen -lt 35) { throw "The cover is not the frame at the chosen second: $chosen dB" }
+            if ($default -ge 35) { throw "The cover is the default frame, not the chosen one: $default dB" }
+          }
           if ($env:QA_FIXTURE -eq 'music-duck') {
             # The bed is the only sound at 220 Hz, and the footage's own tone
             # is 440 Hz, so a band around 220 measures the bed by itself: while
