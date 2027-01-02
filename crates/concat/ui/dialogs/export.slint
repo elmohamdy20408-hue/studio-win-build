@@ -94,6 +94,9 @@ export struct ExportData {
     /// export's own choice, a quarter of the way in.
     cover-frames: [image],
     cover-choice: int,
+    /// The second the project's cover comes from, or -1 when the export
+    /// picks its own, a quarter of the way in.
+    cover-second: float,
     /// nothing on the timeline to export
     empty: bool,
 }
@@ -154,6 +157,10 @@ component PreviewSection inherits DialogSection {
     in property <bool> see-through;
 
     callback seek(seconds: float);
+    /// Make the frame under the scrubber the cover.
+    callback cover-here();
+
+    in property <float> cover-second;
 
     title: I18n.t("common.preview");
 
@@ -183,6 +190,31 @@ component PreviewSection inherits DialogSection {
             height: 100%;
             source: root.frame;
             image-fit: contain;
+        }
+    }
+
+    // The cover, chosen at the size the preview draws it: the scrubber picks
+    // the frame, the picture shows it large enough to judge, and this takes
+    // it. A row of thumbnails could not be made big enough to choose from
+    // inside the sheet's column, and a cover chosen by guess is worse than
+    // the automatic one because it costs a decision and returns nothing.
+    HorizontalLayout {
+        spacing: 8px;
+
+        Text {
+            text: root.cover-second >= 0
+                ? I18n.t("export.coverAt") + " " + Fmt.short-duration(root.cover-second)
+                : I18n.t("export.coverAuto");
+            color: Theme.fg-dim;
+            font-size: Theme.fs-sm;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+
+        Button {
+            label: I18n.t("export.coverUse");
+            clicked => { root.cover-here(); }
         }
     }
 
@@ -690,6 +722,8 @@ export component ExportDialog inherits Rectangle {
     callback reveal();
     callback again();
     callback cover-chosen(index: int);
+    /// Make the frame under the scrubber the cover.
+    callback cover-here();
 
     property <bool> running: root.data.phase == ExportPhase.running;
     /// How many columns the width holds. Three groups a column wide need
@@ -815,10 +849,6 @@ export component ExportDialog inherits Rectangle {
                             name-edited(name) => { root.name-edited(name); }
                             browse => { root.browse(); }
                         }
-                        if !root.running && root.data.cover-frames.length > 0: CoverSection {
-                            data: root.data;
-                            cover-chosen(index) => { root.cover-chosen(index); }
-                        }
                         if !root.running: OutputSection {
                             data: root.data;
                             bitrate-changed(mbps) => { root.bitrate-changed(mbps); }
@@ -844,7 +874,9 @@ export component ExportDialog inherits Rectangle {
                                 duration: root.duration-seconds;
                                 frame-rate: root.frame-rate;
                                 see-through: root.data.see-through;
+                                cover-second: root.data.cover-second;
                                 seek(seconds) => { root.seek(seconds); }
+                                cover-here() => { root.cover-here(); }
                             }
                             SummarySection { data: root.data; }
                             DestinationSection {
@@ -858,10 +890,6 @@ export component ExportDialog inherits Rectangle {
                         VerticalLayout {
                             alignment: start;
                             horizontal-stretch: 1;
-                            if root.data.cover-frames.length > 0: CoverSection {
-                                data: root.data;
-                                cover-chosen(index) => { root.cover-chosen(index); }
-                            }
                             OutputSection {
                                 first: true;
                                 data: root.data;
@@ -889,7 +917,9 @@ export component ExportDialog inherits Rectangle {
                                 duration: root.duration-seconds;
                                 frame-rate: root.frame-rate;
                                 see-through: root.data.see-through;
+                                cover-second: root.data.cover-second;
                                 seek(seconds) => { root.seek(seconds); }
+                                cover-here() => { root.cover-here(); }
                             }
                             SummarySection { data: root.data; }
                         }
@@ -897,10 +927,6 @@ export component ExportDialog inherits Rectangle {
                         VerticalLayout {
                             alignment: start;
                             horizontal-stretch: 1;
-                            if root.data.cover-frames.length > 0: CoverSection {
-                                data: root.data;
-                                cover-chosen(index) => { root.cover-chosen(index); }
-                            }
                             OutputSection {
                                 first: true;
                                 data: root.data;
