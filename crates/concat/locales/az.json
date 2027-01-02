@@ -946,5 +946,8 @@
   "voices.stylesHint": "Üslub üzərinə effektlər qoyulmuş səsdir. Onunla yazmaq üçün birini seçin: effektlər nitq klipinə tətbiq olunur və orada onları dəyişə bilərsiniz.",
   "voices.voices": "Səslər",
   "voices.yours": "Sizin səsləriniz",
+  "export.coverUse": "Bu kadrı istifadə et",
+  "export.coverAuto": "Avtomatik kadr",
+  "export.coverAt": "Üz qabığı buradan",
   "export.cover": "Üz qabığı"
 }
