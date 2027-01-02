@@ -224,6 +224,12 @@ impl Session {
         self.apply(Command::SetTimelineVideo { timeline_id, video })
     }
 
+    /// Takes the cover frame from this second of the timeline, or lets the
+    /// export choose when `at` is None.
+    pub fn set_cover(&mut self, at: Option<f64>) -> Result<EditorView, String> {
+        self.apply(Command::SetCover { at })
+    }
+
     /// The edit as it stands.
     pub fn project(&self) -> &Project {
         self.editor.project()
