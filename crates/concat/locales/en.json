@@ -1243,5 +1243,6 @@
   "templates.writesTo": "Writes to",
   "trackHeader.unrecognized": "Unrecognized metadata is preserved until replaced or cleared.",
   "trackHeader.noRouting": "No automatic routing. Duplicate labels are allowed.",
-  "inspector.percentOfHeight": "% of height"
+  "inspector.percentOfHeight": "% of height",
+  "export.cover": "Cover"
 }
