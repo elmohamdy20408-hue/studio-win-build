@@ -539,10 +539,13 @@ jobs:
               if ($found.Count -eq 0) { throw "Could not measure detail in $where" }
               return [double](($found[-1].Line -split '=')[-1])
             }
-            $inside = Detail '540:540:690:270'
-            $outside = Detail '540:540:100:270'
+            # Strictly inside the cover and well away from its edge, against a
+            # band of the same size that carries two bar boundaries: the
+            # cover's own edge would otherwise be counted as detail.
+            $inside = Detail '400:400:780:340'
+            $outside = Detail '400:400:1400:340'
             "hide detail inside $inside, outside $outside" | Tee-Object out\hide-detail.txt
-            if ($inside -ge ($outside * 0.6)) { throw "The cover did not reach the export: detail $inside inside against $outside outside" }
+            if ($inside -ge ($outside * 0.5)) { throw "The cover did not reach the export: detail $inside inside against $outside outside" }
             & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1 -i $f.FullName -frames:v 1 -y out\hide-frame.png
           }
           # The cover the app writes beside the export: same stem, so it sorts
