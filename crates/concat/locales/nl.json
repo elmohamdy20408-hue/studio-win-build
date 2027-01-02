@@ -946,5 +946,8 @@
   "voices.stylesHint": "Een stijl is een stem met effecten. Kies er een om erin te schrijven: de effecten komen op de spraakclip, waar je ze kunt aanpassen.",
   "voices.voices": "Stemmen",
   "voices.yours": "Jouw stemmen",
+  "export.coverUse": "Dit beeld gebruiken",
+  "export.coverAuto": "Automatisch beeld",
+  "export.coverAt": "Omslag vanaf",
   "export.cover": "Omslag"
 }
