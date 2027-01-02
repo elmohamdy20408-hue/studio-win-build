@@ -3256,11 +3256,6 @@ pub struct CustomFont {
     pub path: String,
 }
 
-/// The edit: everything the document stores except the app-level settings
-/// (name, output format) that the host manages around it.
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 /// How the music bed steps back under a voice.
 ///
 /// A mixing decision, so it belongs to the project and is saved with it: the
@@ -3289,6 +3284,11 @@ impl Default for Ducking {
     }
 }
 
+/// The edit: everything the document stores except the app-level settings
+/// (name, output format) that the host manages around it.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Project {
     /// The bin: every imported file, shared by all timelines.
     #[serde(default, deserialize_with = "wire::list")]
