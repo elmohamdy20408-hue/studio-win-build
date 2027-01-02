@@ -74,44 +74,6 @@ def seconds(text):
         return None
     return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
 
-def write_pack(path, notes, verdict):
-    """What a person needs to hand the file on, written beside it.
-
-    A sheet a client or a channel can be given with the file - its length, its
-    shape, its sound and the check's own sentence - and one frame from it as a
-    poster, because a video handed over without a still gets a black rectangle
-    wherever it is listed. Written only for a file that passed: a pack around a
-    broken export would carry the fault to whoever received it.
-    """
-    folder = os.path.dirname(os.path.abspath(path))
-    stem = os.path.splitext(os.path.basename(path))[0]
-    sheet = os.path.join(folder, stem + ".txt")
-    poster = os.path.join(folder, stem + "-poster.jpg")
-    megabytes = notes.get("bytes", 0) / (1024 * 1024)
-    lines = [
-        "الملف: " + os.path.basename(path),
-        f"المدة: {notes.get('duration', 0):.2f} ثانية",
-        f"المقاس: {notes.get('width')}×{notes.get('height')}",
-        f"الإطارات: {notes.get('fps', 0):g} إطار/ثانية",
-        f"الحجم: {megabytes:.1f} ميجابايت",
-        f"معدل البت: {notes.get('mbps', 0):.1f} ميجابت/ثانية",
-        "الصوت: " + ("موجود" if notes.get("audio_peak_db") is not None else "مفيش"),
-        "الفحص: " + verdict,
-    ]
-    with open(sheet, "wb") as handle:
-        handle.write("\n".join(lines).encode("utf-8") + b"\n")
-    # A frame a quarter of the way in, or a second, whichever comes first: the
-    # first frame is often a fade from black.
-    at = min(1.0, max(0.0, notes.get("duration", 0) * 0.25))
-    ffmpeg = tool("ffmpeg")
-    made = run([ffmpeg, "-v", "error", "-ss", f"{at:.3f}", "-i", path,
-                "-frames:v", "1", "-q:v", "3", "-y", poster])
-    return {
-        "sheet": sheet,
-        "poster": poster if made.returncode == 0 and os.path.isfile(poster) else "",
-    }
-
-
 def main():
     ap = argparse.ArgumentParser(prog="qc.py")
     ap.add_argument("--file", required=True)
@@ -132,6 +94,7 @@ def main():
     DIRS[:] = [os.path.abspath(folder) for folder in a.tools_dir]
 
     faults, notes = [], {}
+    packed = {}
     path = a.file
     if not os.path.isfile(path):
         faults.append("الملف مش موجود: " + path)
@@ -189,8 +152,26 @@ def main():
                               + " - مفيش كلام مسموع")
 
         if duration:
-            black = run([ffmpeg, "-v", "info", "-i", path, "-vf",
-                         f"blackdetect=d={a.max_black}:pix_th=0.10", "-an", "-f", "null", "-"])
+            # One decode does both jobs: the pass that looks for black frames
+            # also writes the cover, a quarter of the way in or a second in,
+            # whichever comes first - the first frame is often a fade from
+            # black. Taken from the file itself, so a vertical export gets a
+            # vertical cover rather than a crop of one.
+            at = min(1.0, max(0.0, duration * 0.25))
+            frame = max(0, int(round(at * (notes.get("fps") or 30.0))))
+            cover = os.path.splitext(os.path.abspath(path))[0] + "-cover.jpg"
+            if a.pack:
+                graph = (f"[0:v]split=2[bl][co];"
+                         f"[bl]blackdetect=d={a.max_black}:pix_th=0.10[bd];"
+                         f"[co]select='eq(n\\,{frame})'[img]")
+                black = run([ffmpeg, "-v", "info", "-i", path, "-filter_complex", graph,
+                             "-map", "[bd]", "-an", "-f", "null", "-",
+                             "-map", "[img]", "-frames:v", "1", "-q:v", "3", "-y", cover])
+                if black.returncode == 0 and os.path.isfile(cover):
+                    packed["cover"] = cover
+            else:
+                black = run([ffmpeg, "-v", "info", "-i", path, "-vf",
+                             f"blackdetect=d={a.max_black}:pix_th=0.10", "-an", "-f", "null", "-"])
             spans = re.findall(r"black_start:(\d+(?:\.\d+)?)\s+black_end:(\d+(?:\.\d+)?)", black.stderr or "")
             # a black tail after the last frame is not a fault; black in the middle is
             bad = [(float(s), float(e)) for s, e in spans if float(s) > 0.05 and float(e) < duration - 0.1]
@@ -206,10 +187,6 @@ def main():
                  f"الصوت موجود، مفيش فريمات سودة، {notes.get('mbps', 0):.1f} ميجابت/ثانية.")]
     else:
         said = ["مشكلة: " + fault for fault in faults]
-
-    packed = {}
-    if ok and a.pack:
-        packed = write_pack(path, notes, said[0])
 
     if a.json:
         emit(json.dumps({"ok": ok, "file": path, "measured": notes,
