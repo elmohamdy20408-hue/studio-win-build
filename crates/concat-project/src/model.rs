@@ -3263,6 +3263,7 @@ pub struct CustomFont {
 /// times are how long the step back and the return take. Twelve decibels,
 /// a quarter second down and four tenths back, unless the project says
 /// otherwise - which is the setting most music beds want.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Ducking {
