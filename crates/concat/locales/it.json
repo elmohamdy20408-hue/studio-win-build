@@ -946,5 +946,8 @@
   "voices.stylesHint": "Uno stile è una voce con effetti. Scegline uno per scrivere con esso: gli effetti vanno sulla clip vocale, dove puoi cambiarli.",
   "voices.voices": "Voci",
   "voices.yours": "Le tue voci",
+  "export.coverUse": "Usa questo fotogramma",
+  "export.coverAuto": "Fotogramma automatico",
+  "export.coverAt": "Copertina da",
   "export.cover": "Copertina"
 }
