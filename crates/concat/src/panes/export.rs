@@ -40,6 +40,8 @@ pub enum ExportMsg {
     HdrChanged(bool),
     /// The target bitrate field, in Mbps: the bitrate becomes a custom one.
     BitrateChanged(f32),
+    /// A cover frame pressed in the strip: its index in the stills offered.
+    CoverChosen(i32),
     /// Back to the form after a finished or failed render.
     Again,
     /// Pick the destination folder.
@@ -91,6 +93,11 @@ pub struct ExportPane {
     pub written: String,
     /// When the render started, for a real ETA.
     started_at: Option<std::time::Instant>,
+    /// The stills offered as the cover, and the second of the timeline each
+    /// was taken from. Loaded when the sheet opens, from the timeline itself
+    /// rather than from the file, because the file does not exist yet.
+    cover_frames: Vec<slint::Image>,
+    cover_times: Vec<f64>,
 }
 
 impl Default for ExportPane {
@@ -119,6 +126,8 @@ impl Default for ExportPane {
             message: String::new(),
             written: String::new(),
             started_at: None,
+            cover_frames: Vec::new(),
+            cover_times: Vec::new(),
         }
     }
 }
@@ -139,6 +148,7 @@ impl ExportPane {
                 self.resolution = Self::own_rung(studio);
                 self.rate = 0;
                 self.follow_canvas(studio);
+                self.load_covers(studio);
             }
             ExportMsg::Close => self.open = false,
             ExportMsg::NameEdited(name) => self.name = name,
@@ -159,6 +169,13 @@ impl ExportPane {
                 if mbps.is_finite() {
                     self.bitrate = ((mbps * 1000.0).round() as u32).clamp(500, 400_000);
                     self.custom = true;
+                }
+            }
+            // The cover is the frame they pressed: its second goes into the
+            // project, and the export takes its cover from there.
+            ExportMsg::CoverChosen(index) => {
+                if let Some(at) = self.cover_times.get(index.max(0) as usize).copied() {
+                    studio.apply(concat_project::Command::SetCover { at: Some(at) });
                 }
             }
             ExportMsg::Again => {
@@ -264,6 +281,47 @@ impl ExportPane {
                 self.phase = ExportPhase::Failed;
                 self.message = error.clone();
                 studio.notify(&tf("export.exportFailed", &[&error]), true);
+            }
+        }
+    }
+
+    /// Six stills across the timeline, for the cover strip.
+    ///
+    /// Taken from the project's own media at the second each tile stands for,
+    /// at a thumbnail's size, so the strip is a look at the cut rather than a
+    /// render of it. A moment with no picture under it - a gap, a sound-only
+    /// clip - is skipped rather than offered as a black tile.
+    fn load_covers(&mut self, studio: &Studio) {
+        self.cover_frames.clear();
+        self.cover_times.clear();
+        let duration = studio.duration().max(0.0);
+        if duration <= 0.0 {
+            return;
+        }
+        const COUNT: usize = 6;
+        let project = studio.project();
+        for step in 0..COUNT {
+            let at = duration * (step as f64 + 0.5) / COUNT as f64;
+            let found = project
+                .active()
+                .clips
+                .iter()
+                .find(|clip| clip.start <= at && at < clip.start + clip.duration)
+                .and_then(|clip| {
+                    project
+                        .media
+                        .iter()
+                        .find(|media| media.id == clip.media_id)
+                        .map(|media| (clip, media))
+                });
+            let Some((clip, media)) = found else { continue };
+            if media.kind != concat_project::model::MediaKind::Video {
+                continue;
+            }
+            let source = clip.source_start + (at - clip.start);
+            if let Ok(frame) = concat_host::media::still_at(&media.path, source, 200) {
+                self.cover_frames.push(crate::host::image_of(&frame));
+                self.cover_times.push(at);
             }
         }
     }
@@ -718,6 +776,18 @@ impl ExportPane {
             },
             message: self.message.as_str().into(),
             done_size: bytes(self.size_bytes(studio)).into(),
+            cover_frames: ModelRc::new(VecModel::from(self.cover_frames.clone())),
+            // The tile whose second the project chose, or none: -1 lets the
+            // strip show no ring, which is the export's own choice.
+            cover_choice: studio
+                .project()
+                .cover_at
+                .and_then(|at| {
+                    self.cover_times
+                        .iter()
+                        .position(|second| (second - at).abs() < 0.25)
+                })
+                .map_or(-1, |index| index as i32),
             empty: clips == 0,
         }
     }
