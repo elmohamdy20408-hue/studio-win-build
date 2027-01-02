@@ -946,5 +946,8 @@
   "voices.stylesHint": "Gaya adalah suara dengan efek. Pilih satu untuk menulis dengannya: efeknya dipasang di klip ucapan, tempat kamu bisa mengubahnya.",
   "voices.voices": "Suara narator",
   "voices.yours": "Suaramu",
+  "export.coverUse": "Pakai bingkai ini",
+  "export.coverAuto": "Bingkai otomatis",
+  "export.coverAt": "Sampul dari",
   "export.cover": "Sampul"
 }
