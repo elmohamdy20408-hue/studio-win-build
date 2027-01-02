@@ -41,6 +41,10 @@ pub fn check(path: &Path, seconds: f64, fps: f64, width: u32, height: u32) -> St
     {
         command.arg("--tools-dir").arg(folder);
     }
+    // The handoff pack, written by the same tool that measures the file: a
+    // sheet and a poster frame beside the export, only for a file that
+    // passed, so a broken file is never wrapped up as if it were finished.
+    command.arg("--pack");
     command.arg("--json");
     let output = match command.output() {
         Ok(output) => output,
@@ -70,8 +74,18 @@ pub fn check(path: &Path, seconds: f64, fps: f64, width: u32, height: u32) -> St
         })
         .unwrap_or_default();
     if lines.is_empty() {
-        "مشكلة: الفحص مرجعش إجابة".to_owned()
-    } else {
-        lines.join(" · ")
+        return "مشكلة: الفحص مرجعش إجابة".to_owned();
     }
+    let mut said = lines.join(" · ");
+    let packed = parsed
+        .get("pack")
+        .and_then(|pack| pack.get("sheet"))
+        .and_then(|sheet| sheet.as_str())
+        .unwrap_or("");
+    if !packed.is_empty() {
+        // One line still: the sentence the person reads, then where the rest
+        // of what they hand on is.
+        said.push_str(" والحزمة جنب الملف.");
+    }
+    said
 }
