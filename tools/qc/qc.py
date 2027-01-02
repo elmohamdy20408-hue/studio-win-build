@@ -84,6 +84,8 @@ def main():
     ap.add_argument("--min-bitrate", type=float, default=0.4, help="megabits per second")
     ap.add_argument("--max-black", type=float, default=0.4, help="longest acceptable black run, seconds")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--cover-at", type=float,
+                    help="the second the cover is taken from, when a person picked one")
     ap.add_argument("--pack", action="store_true",
                     help="write the handoff sheet and a poster frame beside a file that passes")
     ap.add_argument("--tools-dir", action="append", default=[],
@@ -158,6 +160,10 @@ def main():
             # black. Taken from the file itself, so a vertical export gets a
             # vertical cover rather than a crop of one.
             at = min(1.0, max(0.0, duration * 0.25))
+            if a.cover_at is not None:
+                # The frame they chose, held inside the file: the last frame
+                # is not a cover and a second past the end is not a frame.
+                at = min(max(0.0, a.cover_at), max(0.0, duration - 0.05))
             frame = max(0, int(round(at * (notes.get("fps") or 30.0))))
             cover = os.path.splitext(os.path.abspath(path))[0] + "-cover.jpg"
             if a.pack:
