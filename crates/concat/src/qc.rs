@@ -15,7 +15,14 @@ use std::process::Command;
 /// A pass is one short line. A fault is the specific fault and where. If the
 /// check itself cannot run, that is said plainly rather than reported as a pass:
 /// a file nobody measured is not a sound file.
-pub fn check(path: &Path, seconds: f64, fps: f64, width: u32, height: u32) -> String {
+pub fn check(
+    path: &Path,
+    seconds: f64,
+    fps: f64,
+    width: u32,
+    height: u32,
+    cover_at: Option<f64>,
+) -> String {
     let script = concat_ui::resources::resource_path("tools/qc/qc.py");
     let python = crate::python::executable();
     let mut command = Command::new(&python);
@@ -45,6 +52,11 @@ pub fn check(path: &Path, seconds: f64, fps: f64, width: u32, height: u32) -> St
     // sheet and a poster frame beside the export, only for a file that
     // passed, so a broken file is never wrapped up as if it were finished.
     command.arg("--pack");
+    // The frame the person picked, when they picked one; without it the
+    // check takes the quarter-in frame the export has always used.
+    if let Some(at) = cover_at.filter(|at| at.is_finite() && *at >= 0.0) {
+        command.arg("--cover-at").arg(format!("{at:.3}"));
+    }
     command.arg("--json");
     let output = match command.output() {
         Ok(output) => output,
