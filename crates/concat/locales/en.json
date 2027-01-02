@@ -1244,5 +1244,8 @@
   "trackHeader.unrecognized": "Unrecognized metadata is preserved until replaced or cleared.",
   "trackHeader.noRouting": "No automatic routing. Duplicate labels are allowed.",
   "inspector.percentOfHeight": "% of height",
+  "export.coverUse": "Use this frame",
+  "export.coverAuto": "Automatic frame",
+  "export.coverAt": "Cover from",
   "export.cover": "Cover"
 }
