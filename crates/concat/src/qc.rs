@@ -1,0 +1,68 @@
+//! هل الملف اللي التصدير كتبه سليم؟
+//!
+//! The check runs after the export, on the file itself: its length against the
+//! timeline, its rate and size, whether there is sound and whether that sound
+//! is silence, black frames where there should be picture, and a bitrate so low
+//! the encoder gave up. The measuring lives in `tools/qc/qc.py` so the command
+//! line can run the same check on the same file; this only runs it and carries
+//! its answer back as the one line a person reads.
+
+use std::path::Path;
+use std::process::Command;
+
+/// The sentence to show for `path`, measured against what the export promised.
+///
+/// A pass is one short line. A fault is the specific fault and where. If the
+/// check itself cannot run, that is said plainly rather than reported as a pass:
+/// a file nobody measured is not a sound file.
+pub fn check(path: &Path, seconds: f64, fps: f64, width: u32, height: u32) -> String {
+    let script = concat_ui::resources::resource_path("tools/qc/qc.py");
+    let python = crate::python::executable();
+    let mut command = Command::new(&python);
+    command
+        .arg("-I")
+        .arg(&script)
+        .arg("--file")
+        .arg(path)
+        .arg("--expected-size")
+        .arg(format!("{width}x{height}"))
+        .arg("--json");
+    if seconds > 0.0 {
+        command.arg("--expected-duration").arg(format!("{seconds:.3}"));
+    }
+    if fps > 0.0 {
+        command.arg("--expected-fps").arg(format!("{fps:.3}"));
+    }
+    let output = match command.output() {
+        Ok(output) => output,
+        Err(error) => return format!("مشكلة: مش قدرت أفحص الملف: {error}"),
+    };
+    let said = String::from_utf8_lossy(&output.stdout);
+    let parsed: serde_json::Value = match serde_json::from_str(said.trim()) {
+        Ok(value) => value,
+        Err(_) => {
+            let why = String::from_utf8_lossy(&output.stderr);
+            let why = why.trim();
+            return if why.is_empty() {
+                "مشكلة: الفحص مرجعش إجابة".to_owned()
+            } else {
+                format!("مشكلة: الفحص وقف: {why}")
+            };
+        }
+    };
+    let lines: Vec<String> = parsed
+        .get("said")
+        .and_then(|value| value.as_array())
+        .map(|lines| {
+            lines
+                .iter()
+                .filter_map(|line| line.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    if lines.is_empty() {
+        "مشكلة: الفحص مرجعش إجابة".to_owned()
+    } else {
+        lines.join(" · ")
+    }
+}
