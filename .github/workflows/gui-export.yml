@@ -528,15 +528,18 @@ jobs:
           # The handoff pack the app writes beside the export: a sheet and a
           # poster frame, and the sheet's own line is checked, not just its
           # presence.
-          $packSheet = Join-Path "$env:USERPROFILE\Movies" 'Export Test.txt'
-          $packPoster = Join-Path "$env:USERPROFILE\Movies" 'Export Test-poster.jpg'
-          if (-not (Test-Path $packSheet) -or -not (Test-Path $packPoster)) { throw 'The export wrote no handoff pack beside the file' }
-          Copy-Item $packSheet out\pack-sheet.txt
-          Copy-Item $packPoster out\pack-poster.jpg
-          $sheet = Get-Content $packSheet -Raw -Encoding UTF8
-          foreach ($wanted in @('المدة:', 'المقاس:', 'الإطارات:', 'الحجم:', 'الفحص:')) {
-            if ($sheet -notmatch [regex]::Escape($wanted)) { throw "The pack sheet is missing $wanted" }
-          }
+          # The cover the app writes beside the export: same stem, so it sorts
+          # with the video, and the video's own shape, so a vertical export
+          # gets a vertical cover rather than a crop of one.
+          $cover = Join-Path "$env:USERPROFILE\Movies" 'Export Test-cover.jpg'
+          if (-not (Test-Path $cover)) { throw 'The export wrote no cover beside the file' }
+          Copy-Item $cover out\cover.jpg
+          $coverShape = & "$env:STUDIO_INSTALLED\ffprobe.exe" -v error -show_entries stream=width,height -of csv=p=0 $cover
+          if ($LASTEXITCODE -ne 0) { throw 'The cover is not an image ffprobe can read' }
+          $coverShape = ($coverShape -split ',')[0..1] -join 'x'
+          $videoShape = "$($v[0].width)x$($v[0].height)"
+          if ($coverShape -ne $videoShape) { throw "The cover is $coverShape but the video is $videoShape" }
+          "cover $coverShape, video $videoShape" | Tee-Object out\cover.txt
           if ($env:QA_FIXTURE -eq 'music-duck') {
             # The bed is the only sound at 220 Hz, and the footage's own tone
             # is 440 Hz, so a band around 220 measures the bed by itself: while
