@@ -219,8 +219,18 @@ impl ExportPane {
                 let (width, height) = self.size(studio);
                 let (num, den) = self.rate(studio);
                 let fps = if den > 0 { num as f64 / den as f64 } else { 0.0 };
+                let cover_at = studio.project().cover_at;
                 spawn(
-                    move || crate::qc::check(std::path::Path::new(&checked), seconds, fps, width, height),
+                    move || {
+                        crate::qc::check(
+                            std::path::Path::new(&checked),
+                            seconds,
+                            fps,
+                            width,
+                            height,
+                            cover_at,
+                        )
+                    },
                     |studio, _, _, said| {
                         log::info!("export qc: {said}");
                         let fault = said.starts_with("مشكلة");
