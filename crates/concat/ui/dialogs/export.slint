@@ -90,6 +90,10 @@ export struct ExportData {
     /// why it failed, when it did
     message: string,
     done-size: string,
+    /// The frames offered as the cover, and which one is chosen; -1 is the
+    /// export's own choice, a quarter of the way in.
+    cover-frames: [image],
+    cover-choice: int,
     /// nothing on the timeline to export
     empty: bool,
 }
@@ -291,6 +295,47 @@ component DestinationSection inherits DialogSection {
         font-family: Theme.font-technical;
         font-size: Theme.fs-sm;
         overflow: elide;
+    }
+}
+
+// The cover: the frame handed over as the picture of the file.
+//
+// A strip of stills from the timeline with one marked. Pressing another takes
+// its second as the cover, so the choice is made by looking rather than by
+// typing a time.
+component CoverSection inherits DialogSection {
+    in property <ExportData> data;
+
+    callback cover-chosen(index: int);
+
+    title: I18n.t("export.cover");
+
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+
+        for frame[i] in root.data.cover-frames: Rectangle {
+            width: 72px;
+            height: 48px;
+            border-radius: Theme.r-sm;
+            clip: true;
+            background: Theme.field;
+            border-width: root.data.cover-choice == i ? 2px : 1px;
+            border-color: root.data.cover-choice == i ? Theme.accent : Theme.line;
+
+            Image {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                source: frame;
+                image-fit: cover;
+            }
+
+            TouchArea {
+                clicked => { root.cover-chosen(i); }
+            }
+        }
     }
 }
 
@@ -620,6 +665,7 @@ export component ExportDialog inherits Rectangle {
     callback cancel();
     callback reveal();
     callback again();
+    callback cover-chosen(index: int);
 
     property <bool> running: root.data.phase == ExportPhase.running;
     /// How many columns the width holds. Three groups a column wide need
@@ -745,6 +791,10 @@ export component ExportDialog inherits Rectangle {
                             name-edited(name) => { root.name-edited(name); }
                             browse => { root.browse(); }
                         }
+                        if !root.running && root.data.cover-frames.length > 0: CoverSection {
+                            data: root.data;
+                            cover-chosen(index) => { root.cover-chosen(index); }
+                        }
                         if !root.running: OutputSection {
                             data: root.data;
                             bitrate-changed(mbps) => { root.bitrate-changed(mbps); }
@@ -784,6 +834,10 @@ export component ExportDialog inherits Rectangle {
                         VerticalLayout {
                             alignment: start;
                             horizontal-stretch: 1;
+                            if root.data.cover-frames.length > 0: CoverSection {
+                                data: root.data;
+                                cover-chosen(index) => { root.cover-chosen(index); }
+                            }
                             OutputSection {
                                 first: true;
                                 data: root.data;
@@ -819,6 +873,10 @@ export component ExportDialog inherits Rectangle {
                         VerticalLayout {
                             alignment: start;
                             horizontal-stretch: 1;
+                            if root.data.cover-frames.length > 0: CoverSection {
+                                data: root.data;
+                                cover-chosen(index) => { root.cover-chosen(index); }
+                            }
                             OutputSection {
                                 first: true;
                                 data: root.data;
