@@ -311,12 +311,15 @@ component CoverSection inherits DialogSection {
     title: I18n.t("export.cover");
 
     HorizontalLayout {
-        spacing: 6px;
+        spacing: 4px;
         alignment: start;
 
         for frame[i] in root.data.cover-frames: Rectangle {
-            width: 72px;
-            height: 48px;
+            // Six across the widest column, and narrower than the gap the
+            // strip has room for: a tile cut off at the edge reads as a
+            // seventh one that is missing.
+            width: 60px;
+            height: 40px;
             border-radius: Theme.r-sm;
             clip: true;
             background: Theme.field;
