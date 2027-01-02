@@ -525,6 +525,18 @@ jobs:
           & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -xerror -i $f.FullName -map 0:v -map 0:a -f null -
           if ($LASTEXITCODE -ne 0) { throw "Could not decode both streams" }
           Copy-Item $f.FullName out\gui-export.mp4
+          # The handoff pack the app writes beside the export: a sheet and a
+          # poster frame, and the sheet's own line is checked, not just its
+          # presence.
+          $packSheet = Join-Path "$env:USERPROFILE\Movies" 'Export Test.txt'
+          $packPoster = Join-Path "$env:USERPROFILE\Movies" 'Export Test-poster.jpg'
+          if (-not (Test-Path $packSheet) -or -not (Test-Path $packPoster)) { throw 'The export wrote no handoff pack beside the file' }
+          Copy-Item $packSheet out\pack-sheet.txt
+          Copy-Item $packPoster out\pack-poster.jpg
+          $sheet = Get-Content $packSheet -Raw -Encoding UTF8
+          foreach ($wanted in @('المدة:', 'المقاس:', 'الإطارات:', 'الحجم:', 'الفحص:')) {
+            if ($sheet -notmatch [regex]::Escape($wanted)) { throw "The pack sheet is missing $wanted" }
+          }
           if ($env:QA_FIXTURE -eq 'music-duck') {
             # The bed is the only sound at 220 Hz, and the footage's own tone
             # is 440 Hz, so a band around 220 measures the bed by itself: while
