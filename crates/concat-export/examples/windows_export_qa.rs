@@ -44,6 +44,7 @@ fn main() {
     for mode in ["gpu", "cpu"] {
         let output = dir.join(format!("{mode}.mp4"));
         let request = ExportRequest {
+            ducking: Default::default(),
             output: output.to_string_lossy().into_owned(),
             width,
             height,
