@@ -3310,6 +3310,11 @@ pub struct Project {
     /// How the music bed steps back under a voice; see [`Ducking`].
     #[serde(default)]
     pub ducking: Ducking,
+    /// The second of the timeline the cover is taken from, when a person
+    /// picked one. Absent means the export chooses: a quarter of the way in,
+    /// or a second in, whichever comes first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover_at: Option<f64>,
     /// Top-level fields this build does not know, kept so they round-trip.
     #[serde(flatten, default, skip_serializing_if = "Map::is_empty")]
     pub extra: Map<String, Value>,
@@ -3364,6 +3369,7 @@ impl Project {
             })],
             active_timeline_id: "TL1".to_owned(),
             ducking: Ducking::default(),
+            cover_at: None,
         }
     }
 
