@@ -28,7 +28,7 @@ on:
       fixture:
         description: Timeline fixture to open from the installed app
         type: choice
-        options: [landscape, portrait-mix, portrait-40-real, arabic-default, shader-refusal, transition-refusal, graded]
+        options: [landscape, portrait-mix, portrait-40-real, arabic-default, shader-refusal, transition-refusal, graded, music-duck]
         default: landscape
       mode:
         type: choice
@@ -127,6 +127,12 @@ jobs:
           if ($env:QA_FIXTURE -eq 'portrait-mix') {
             & "$installed\ffmpeg.exe" -v error -f lavfi -i "color=blue:size=1080x1920:rate=30:duration=3" -c:v libopenh264 -pix_fmt yuv420p -y $overlay
             if ($LASTEXITCODE -ne 0) { throw "Fixture overlay failed" }
+          }
+          if ($env:QA_FIXTURE -eq 'music-duck') {
+            # The bed, at 220 Hz, so a band around it measures the bed alone
+            # while the footage's own tone sits at 440 Hz above it.
+            & "$installed\ffmpeg.exe" -v error -f lavfi -i "sine=frequency=220:duration=3" -ac 2 -ar 48000 -c:a aac -b:a 192k -y $overlay
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $overlay)) { throw "Fixture music bed failed" }
           }
           }
           python .github\gui_export_project.py enable
@@ -514,6 +520,24 @@ jobs:
           & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -xerror -i $f.FullName -map 0:v -map 0:a -f null -
           if ($LASTEXITCODE -ne 0) { throw "Could not decode both streams" }
           Copy-Item $f.FullName out\gui-export.mp4
+          if ($env:QA_FIXTURE -eq 'music-duck') {
+            # The bed is the only sound at 220 Hz, and the footage's own tone
+            # is 440 Hz, so a band around 220 measures the bed by itself: while
+            # the footage plays, and after it has stopped. The export must have
+            # stepped it back by the project's 12 dB and let it back up.
+            function Bed([string]$file, [string]$from, [string]$length) {
+              $lines = & "$env:STUDIO_INSTALLED\ffmpeg.exe" -hide_banner -nostats -ss $from -t $length -i $file -vn -af "highpass=f=180,lowpass=f=270,volumedetect" -f null - 2>&1
+              $found = @($lines | Select-String 'mean_volume:')
+              if ($found.Count -eq 0) { throw "Could not measure the bed in $file at $from" }
+              return [double]((($found[-1].Line -split 'mean_volume: ')[1]) -replace ' dB','')
+            }
+            $under = Bed $f.FullName '0.4' '0.9'
+            $after = Bed $f.FullName '1.9' '0.9'
+            $drop = $after - $under
+            "bed under the footage $under dB, after it $after dB, drop $drop dB" | Tee-Object out\ducking.txt
+            if ($drop -lt 10.5 -or $drop -gt 13.5) { throw "The bed did not step back 12 dB, it moved $drop dB" }
+            if (-not (Select-String -Path out\stderr.txt -SimpleMatch 'export qc:')) { throw 'The app wrote no check line for the export' }
+          }
           if ($env:QA_FIXTURE -eq 'portrait-40-real') {
             & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 20 -i $f.FullName -frames:v 1 -y out\real-40-export-frame.png
             if ($LASTEXITCODE -ne 0) { throw 'Could not capture the 40-second output proof' }
