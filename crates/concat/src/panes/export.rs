@@ -210,6 +210,23 @@ impl ExportPane {
                 self.phase = ExportPhase::Done;
                 self.progress = 1.0;
                 self.written = written.clone();
+                // The file is written; now the file is measured. The check
+                // reads what is on disk, not the settings it was asked for,
+                // so a run that thinks it succeeded and wrote a broken file
+                // is still said out loud instead of shown as a finished job.
+                let checked = written.clone();
+                let seconds = studio.duration().max(0.0) as f64;
+                let (width, height) = self.size(studio);
+                let (num, den) = self.rate(studio);
+                let fps = if den > 0 { num as f64 / den as f64 } else { 0.0 };
+                spawn(
+                    move || crate::qc::check(std::path::Path::new(&checked), seconds, fps, width, height),
+                    |studio, _, _, said| {
+                        log::info!("export qc: {said}");
+                        let fault = said.starts_with("مشكلة");
+                        studio.notify(&said, fault);
+                    },
+                );
                 // A phone moves the file to where its gallery shows it, and
                 // the sheet says "finished" once it is there.
                 let handed = platform::publish_export(written.into(), |result| {
