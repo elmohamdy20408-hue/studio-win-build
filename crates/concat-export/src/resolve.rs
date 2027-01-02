@@ -381,7 +381,15 @@ pub(crate) fn build_timeline(
         engine_clip.animation = animation_of(&clip.animation);
         engine_clip.visual_sample_hz = clip.visual_sample_hz;
         engine_clip.blend = concat_core::timeline::Blend::parse(&clip.blend);
-        engine_clip.mask = clip.mask.map(|mask| mask.engine());
+        // A mask that covers is drawn on the frame, not used as a matte: it
+        // hides what is in the picture rather than cutting the picture out.
+        // Sent to the engine as a mask it would do the opposite, and the
+        // export would come back with the covered part and a black frame
+        // around it.
+        engine_clip.mask = clip
+            .mask
+            .filter(|mask| !(mask.cover > 0.0))
+            .map(|mask| mask.engine());
         engine_clip.overscan = overscan_of(clip);
         engine_clip.transform = Transform {
             scale: clip.scale,
