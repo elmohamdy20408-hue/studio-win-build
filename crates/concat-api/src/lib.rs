@@ -473,6 +473,9 @@ impl Api {
             Request::ProjectSetVideo { path, video } => {
                 view(self.session_mut(&path)?.set_video(video).map_err(refused)?)
             }
+            Request::ProjectSetCover { path, at } => {
+                view(self.session_mut(&path)?.set_cover(at).map_err(refused)?)
+            }
             Request::EditApply { path, command } => view(self.apply(&path, *command)?),
             Request::EditUndo { path } => view(self.session_mut(&path)?.undo()),
             Request::EditRedo { path } => view(self.session_mut(&path)?.redo()),
