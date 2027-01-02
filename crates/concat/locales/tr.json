@@ -946,5 +946,8 @@
   "voices.stylesHint": "Stil, efekt uygulanmış bir sestir. Onunla yazmak için birini seçin: efektler konuşma klibine eklenir, orada değiştirebilirsiniz.",
   "voices.voices": "Ses tonları",
   "voices.yours": "Sizin sesleriniz",
+  "export.coverUse": "Bu kareyi kullan",
+  "export.coverAuto": "Otomatik kare",
+  "export.coverAt": "Kapak şuradan",
   "export.cover": "Kapak"
 }
