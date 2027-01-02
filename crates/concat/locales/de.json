@@ -946,5 +946,8 @@
   "voices.stylesHint": "Ein Stil ist eine Stimme mit Effekten. Wähle einen, um in ihm zu schreiben: Die Effekte landen auf dem Sprachclip, wo du sie ändern kannst.",
   "voices.voices": "Stimmen",
   "voices.yours": "Deine Stimmen",
+  "export.coverUse": "Dieses Bild verwenden",
+  "export.coverAuto": "Automatisches Bild",
+  "export.coverAt": "Titelbild ab",
   "export.cover": "Titelbild"
 }
