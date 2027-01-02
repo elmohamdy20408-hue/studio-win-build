@@ -946,5 +946,8 @@
   "voices.stylesHint": "סגנון הוא קול עם אפקטים. בחרו אחד כדי לכתוב בו: האפקטים נוספים לקליפ הדיבור, ושם אפשר לשנות אותם.",
   "voices.voices": "קולות",
   "voices.yours": "הקולות שלכם",
+  "export.coverUse": "השתמש בפריים הזה",
+  "export.coverAuto": "פריים אוטומטי",
+  "export.coverAt": "כריכה מ-",
   "export.cover": "כריכה"
 }
