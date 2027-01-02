@@ -23,25 +23,25 @@ pub fn check(path: &Path, seconds: f64, fps: f64, width: u32, height: u32) -> St
     // writes Arabic as \u0645 escapes - the sentence reaches the window
     // unreadable. The app's own folder is named outright, because an installed
     // copy has nothing called ffprobe on PATH: it ships one beside the exe.
-    command.arg("-I").arg("-X").arg("utf8");
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(folder) = exe.parent()
-    {
-        command.arg("--tools-dir").arg(folder);
-    }
+    // Everything after the script path is the script's, never python's.
+    command.arg("-I").arg("-X").arg("utf8").arg(&script);
     command
-        .arg(&script)
         .arg("--file")
         .arg(path)
         .arg("--expected-size")
-        .arg(format!("{width}x{height}"))
-        .arg("--json");
+        .arg(format!("{width}x{height}"));
     if seconds > 0.0 {
         command.arg("--expected-duration").arg(format!("{seconds:.3}"));
     }
     if fps > 0.0 {
         command.arg("--expected-fps").arg(format!("{fps:.3}"));
     }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(folder) = exe.parent()
+    {
+        command.arg("--tools-dir").arg(folder);
+    }
+    command.arg("--json");
     let output = match command.output() {
         Ok(output) => output,
         Err(error) => return format!("مشكلة: مش قدرت أفحص الملف: {error}"),
