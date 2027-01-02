@@ -946,5 +946,8 @@
   "voices.stylesHint": "Um estilo é uma voz com efeitos. Escolha um para escrever com ele: os efeitos vão para o clipe de fala, onde você pode mudá-los.",
   "voices.voices": "Vozes",
   "voices.yours": "Suas vozes",
+  "export.coverUse": "Usar este quadro",
+  "export.coverAuto": "Quadro automático",
+  "export.coverAt": "Capa a partir de",
   "export.cover": "Cover"
 }
