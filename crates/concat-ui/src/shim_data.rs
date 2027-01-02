@@ -2158,9 +2158,9 @@ pub struct ExportData {
     pub stage: slint::SharedString,
     pub eta: slint::SharedString,
     pub message: slint::SharedString,
-    pub done_size: slint::SharedString,
     pub cover_frames: slint::ModelRc<slint::Image>,
     pub cover_choice: i32,
+    pub done_size: slint::SharedString,
     pub empty: bool,
 }
 impl From<ExportData> for Value {
@@ -2202,9 +2202,9 @@ impl From<ExportData> for slint_interpreter::Struct {
             ("stage".into(), Value::String(v.stage.into())),
             ("eta".into(), Value::String(v.eta.into())),
             ("message".into(), Value::String(v.message.into())),
-            ("done-size".into(), Value::String(v.done_size.into())),
             ("cover-frames".into(), Value::Model(slint::ModelRc::new(slint::MapModel::new(v.cover_frames, |item| Into::<Value>::into(item))))),
             ("cover-choice".into(), Value::Number(v.cover_choice as f64)),
+            ("done-size".into(), Value::String(v.done_size.into())),
             ("empty".into(), Value::Bool(v.empty)),
         ])
     }
@@ -2244,8 +2244,8 @@ impl From<slint_interpreter::Struct> for ExportData {
                 "stage" => v.stage = slint::SharedString::try_from(val.clone()).expect("string"),
                 "eta" => v.eta = slint::SharedString::try_from(val.clone()).expect("string"),
                 "message" => v.message = slint::SharedString::try_from(val.clone()).expect("string"),
-                "done-size" => v.done_size = slint::SharedString::try_from(val.clone()).expect("string"),
                 "cover-choice" => v.cover_choice = f64::try_from(val.clone()).expect("number") as i32,
+                "done-size" => v.done_size = slint::SharedString::try_from(val.clone()).expect("string"),
                 "empty" => v.empty = bool::try_from(val.clone()).expect("bool"),
                 _ => {}
             }
