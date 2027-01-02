@@ -3043,6 +3043,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: bool) -> Result<(), slint::
     app.on_export_cover_chosen(on_window!(|state, index: i32| {
         state.handle(Msg::Export(ExportMsg::CoverChosen(index)));
     }));
+    app.on_export_cover_here(on_window!(|state| {
+        state.handle(Msg::Export(ExportMsg::CoverHere));
+    }));
     app.on_export_browse(on_window!(|state| {
         state.handle(Msg::Export(ExportMsg::Browse));
     }));
