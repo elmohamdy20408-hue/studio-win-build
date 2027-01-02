@@ -1220,6 +1220,19 @@ impl App {
         let r = self.inv_root("export-browse", &[]).expect("invoke export-browse");
         let _ = r;
     }
+    pub fn on_export_cover_here(&self, f: impl FnMut() + 'static) {
+        let f = std::cell::RefCell::new(f);
+        self.cb_root("export-cover-here", move |_args: &[Value]| {
+            let mut f = f.borrow_mut();
+            let f = &mut *f;
+            f();
+            Value::Void
+        }).expect("callback");
+    }
+    pub fn invoke_export_cover_here(&self) {
+        let r = self.inv_root("export-cover-here", &[]).expect("invoke export-cover-here");
+        let _ = r;
+    }
     pub fn on_export_cover_chosen(&self, f: impl FnMut(i32) + 'static) {
         let f = std::cell::RefCell::new(f);
         self.cb_root("export-cover-chosen", move |args: &[Value]| {
