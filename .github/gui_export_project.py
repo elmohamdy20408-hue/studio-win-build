@@ -89,6 +89,25 @@ def main():
             # apart by comparing the cover with frames taken at each second.
             call('project.setCover', path=str(PROJECT), at=2.0)
             print('Cover fixture: the cover comes from 2.0 s')
+        if len(sys.argv) > 4 and sys.argv[4] == 'hide':
+            # A part of the picture covered: a rectangle across the middle of
+            # the frame, blurred hard enough that what is under it cannot be
+            # read. The numbers go through the same updateClip the interface
+            # uses, so the document on disk is what a person's project would
+            # be, and the check below reads them back out of it.
+            call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': clip, 'patch': {'mask': {
+                'shape': 'rectangle',
+                'x': 0.0,
+                'y': 0.0,
+                'width': 0.5,
+                'height': 0.5,
+                'rotation': 0.0,
+                'roundness': 0.0,
+                'feather': 0.0,
+                'invert': False,
+                'cover': 0.12,
+            }}})
+            print('Hide fixture: a blurred rectangle over the middle of the picture')
         if len(sys.argv) > 4 and sys.argv[4] == 'shader-refusal':
             call('edit.apply', path=str(PROJECT), command={'op': 'updateClip', 'clipId': clip, 'patch': {'videoEffects': [{'id': 'concat.mono', 'params': {}}]}})
             print('CPU refusal fixture: enabled concat.mono shader')
@@ -113,6 +132,11 @@ def main():
         if ducking != wanted:
             raise RuntimeError(f'the saved project does not carry the ducking defaults: {ducking!r}')
         print(f'Saved project carries ducking {ducking}')
+        if len(sys.argv) > 4 and sys.argv[4] == 'hide':
+            cover = ((saved.get('timelines') or [{}])[0].get('clips') or [{}])[0].get('mask', {}).get('cover')
+            if cover != 0.12:
+                raise RuntimeError(f'the saved project does not carry the cover: {cover!r}')
+            print(f'Saved project carries cover {cover}')
         print(f'Prepared and saved fixture {PROJECT}; timeline clip {clip}')
 
 
