@@ -1017,6 +1017,12 @@ pub struct ClipMask {
     /// Keeps the outside of the shape instead of the inside.
     #[serde(skip_serializing_if = "is_false")]
     pub invert: bool,
+    /// Covers what the shape keeps, so that what is inside it cannot be read:
+    /// how far the blur reaches, as a fraction of the picture's shorter side.
+    /// Zero, and absent from a document, is a mask that cuts the background
+    /// away rather than one that hides what is in the picture.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub cover: f64,
 }
 
 impl Default for ClipMask {
@@ -1033,6 +1039,9 @@ impl ClipMask {
     pub const MAX_SIZE: f64 = 4.0;
     /// How far off the picture's centre a mask may be moved, in its sides.
     pub const MAX_OFFSET: f64 = 2.0;
+    /// The strongest a cover may be, as a fraction of the shorter side. Half
+    /// the picture is past the point where anything can be read through it.
+    pub const MAX_COVER: f64 = 0.5;
 
     /// A mask of `shape` at the size and place a new one starts from: in
     /// the middle, two thirds of the shorter side across - a band a third
@@ -1054,6 +1063,7 @@ impl ClipMask {
             roundness: 0.0,
             feather: 0.0,
             invert: false,
+            cover: 0.0,
         }
     }
 
@@ -1113,6 +1123,11 @@ impl ClipMask {
     pub fn tidy(self) -> ClipMask {
         let fresh = ClipMask::of(self.shape);
         let mut out = self;
+        out.cover = if self.cover.is_finite() {
+            self.cover.clamp(0.0, Self::MAX_COVER)
+        } else {
+            0.0
+        };
         for property in KeyProperty::MASK {
             let value = self.get(property).filter(|value| value.is_finite());
             let value = value.or_else(|| fresh.get(property)).unwrap_or(0.0);
