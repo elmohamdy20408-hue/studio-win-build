@@ -1549,6 +1549,115 @@ mod tests {
         }
     }
 
+    /// A 48 kHz stereo WAV of a tone that sounds only between `from` and `to`.
+    fn write_tone(path: &std::path::Path, seconds: f64, from: f64, to: f64, hz: f64) {
+        let rate = 48_000usize;
+        let frames = (seconds * rate as f64).round() as usize;
+        let mut samples: Vec<i16> = Vec::with_capacity(frames * 2);
+        for frame in 0..frames {
+            let at = frame as f64 / rate as f64;
+            let level = if at >= from && at < to {
+                (at * hz * std::f64::consts::TAU).sin() * 8000.0
+            } else {
+                0.0
+            };
+            let value = level as i16;
+            samples.push(value);
+            samples.push(value);
+        }
+        let bytes = (samples.len() * 2) as u32;
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + bytes).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&(rate as u32).to_le_bytes());
+        wav.extend_from_slice(&((rate * 4) as u32).to_le_bytes());
+        wav.extend_from_slice(&4u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&bytes.to_le_bytes());
+        for sample in &samples {
+            wav.extend_from_slice(&sample.to_le_bytes());
+        }
+        std::fs::write(path, wav).expect("writes the tone");
+    }
+
+    /// The RMS of a 16-bit stereo WAV between two seconds, in dBFS.
+    fn level_between(path: &std::path::Path, from: f64, to: f64) -> f64 {
+        let bytes = std::fs::read(path).expect("reads the mix");
+        let data = bytes
+            .windows(4)
+            .position(|chunk| chunk == b"data")
+            .expect("a data chunk")
+            + 4;
+        let length = u32::from_le_bytes(bytes[data..data + 4].try_into().expect("a length")) as usize;
+        let samples: Vec<i16> = bytes[data + 4..data + 4 + length]
+            .chunks_exact(2)
+            .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        let rate = 48_000.0;
+        let first = ((from * rate) as usize).min(samples.len() / 2);
+        let last = ((to * rate) as usize).min(samples.len() / 2);
+        let window = &samples[first * 2..last * 2];
+        let sum: f64 = window
+            .iter()
+            .map(|&sample| (f64::from(sample) / 32768.0).powi(2))
+            .sum();
+        let rms = (sum / window.len().max(1) as f64).sqrt();
+        20.0 * rms.max(1e-12).log10()
+    }
+
+    #[test]
+    fn ducking_in_the_mix_steps_the_bed_down_and_back_up() {
+        let folder = std::env::temp_dir().join(format!("concat-ducking-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder for the test's files");
+        let bed = folder.join("bed.wav");
+        let voice = folder.join("voice.wav");
+        // The bed runs the whole three seconds. The voice speaks inside its
+        // span but with a gap in the middle, so the bed can be measured alone
+        // while the span is still open - which is the whole point of ducking
+        // on a span rather than on the voice's own level.
+        write_tone(&bed, 3.0, 0.0, 3.0, 220.0);
+        write_tone(&voice, 3.0, 1.0, 1.2, 330.0);
+        let mut music = clip(bed.to_str().expect("a path"));
+        music.duration = 3.0;
+        let mut speech = clip(voice.to_str().expect("a path"));
+        speech.duration = 3.0;
+
+        let flat = folder.join("flat.wav");
+        mix_to_file_ducked(&[music.clone(), speech.clone()], &[], None, 3.0, &flat)
+            .expect("mixes without ducking");
+        let ducked = folder.join("ducked.wav");
+        let duck = Ducking::new(vec![true, false], vec![(1.0, 2.0)]);
+        mix_to_file_ducked(
+            &[music, speech],
+            &[],
+            Some(&duck),
+            3.0,
+            &ducked,
+        )
+        .expect("mixes with ducking");
+
+        // Before the voice, and after it has gone, the two mixes are the same
+        // sound: the drop is the ducking's, not the mixer's.
+        let before = level_between(&ducked, 0.3, 0.9) - level_between(&flat, 0.3, 0.9);
+        let after = level_between(&ducked, 2.5, 2.9) - level_between(&flat, 2.5, 2.9);
+        assert!(before.abs() < 0.2, "the bed moved before the voice: {before} dB");
+        assert!(after.abs() < 0.5, "the bed had not come back: {after} dB");
+        // Inside the span, with the voice silent in its gap, the bed alone is
+        // 12 dB down - the depth that was asked for.
+        let under = level_between(&flat, 1.35, 1.65) - level_between(&ducked, 1.35, 1.65);
+        assert!(
+            (under - Ducking::DEPTH).abs() < 0.6,
+            "the bed dropped {under} dB, not {}",
+            Ducking::DEPTH,
+        );
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
     #[test]
     fn ducking_drops_the_bed_under_the_voice_and_lifts_it_after() {
         let duck = Ducking::new(vec![true, false], vec![(1.0, 2.0)]);
