@@ -122,20 +122,21 @@ def main():
                 faults.append(f"فريمات سودة من {start:.2f} لـ {end:.2f} ثانية - المفروض يكون فيه صورة")
 
     ok = not faults
-    if a.json:
-        print(json.dumps({"ok": ok, "file": path, "measured": notes, "faults": faults}, ensure_ascii=False))
-        return 0 if ok else 1
-
     if ok:
-        said = (f"الملف سليم: {notes.get('duration', 0):.2f} ثانية، "
-                f"{notes.get('width')}×{notes.get('height')}، "
-                f"{notes.get('fps', 0):g} إطار/ثانية، "
-                f"الصوت موجود، مفيش فريمات سودة، {notes.get('mbps', 0):.1f} ميجابت/ثانية.")
-        print(said)
-        return 0
-    for fault in faults:
-        print("مشكلة: " + fault)
-    return 1
+        said = [(f"الملف سليم: {notes.get('duration', 0):.2f} ثانية، "
+                 f"{notes.get('width')}×{notes.get('height')}، "
+                 f"{notes.get('fps', 0):g} إطار/ثانية، "
+                 f"الصوت موجود، مفيش فريمات سودة، {notes.get('mbps', 0):.1f} ميجابت/ثانية.")]
+    else:
+        said = ["مشكلة: " + fault for fault in faults]
+
+    if a.json:
+        print(json.dumps({"ok": ok, "file": path, "measured": notes,
+                          "faults": faults, "said": said}, ensure_ascii=False))
+        return 0 if ok else 1
+    for line in said:
+        print(line)
+    return 0 if ok else 1
 
 if __name__ == "__main__":
     sys.exit(main())
