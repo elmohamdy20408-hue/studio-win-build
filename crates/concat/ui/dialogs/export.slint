@@ -314,17 +314,18 @@ component CoverSection inherits DialogSection {
         spacing: 4px;
         alignment: start;
 
+        // Four across the column rather than six: a cover is chosen by
+        // looking, and a row of postage stamps is a guess. The ring is drawn
+        // inside the tile so the chosen one does not change size and shove
+        // the row sideways.
         for frame[i] in root.data.cover-frames: Rectangle {
-            // Six across the widest column, and narrower than the gap the
-            // strip has room for: a tile cut off at the edge reads as a
-            // seventh one that is missing.
-            width: 60px;
-            height: 40px;
+            width: 112px;
+            height: 64px;
             border-radius: Theme.r-sm;
             clip: true;
             background: Theme.field;
-            border-width: root.data.cover-choice == i ? 2px : 1px;
-            border-color: root.data.cover-choice == i ? Theme.accent : Theme.line;
+            border-width: 1px;
+            border-color: Theme.line;
 
             Image {
                 x: 1px;
@@ -333,6 +334,17 @@ component CoverSection inherits DialogSection {
                 height: parent.height - 2px;
                 source: frame;
                 image-fit: cover;
+            }
+
+            if root.data.cover-choice == i: Rectangle {
+                x: 2px;
+                y: 2px;
+                width: parent.width - 4px;
+                height: parent.height - 4px;
+                border-radius: Theme.r-sm;
+                border-width: 2px;
+                border-color: Theme.accent;
+                background: Colors.transparent;
             }
 
             TouchArea {
