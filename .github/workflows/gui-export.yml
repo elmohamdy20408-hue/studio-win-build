@@ -548,16 +548,19 @@ jobs:
             # By frame index, not by timestamp: the fixture's picture moves every
             # frame, so two seeks to the same second can land either side of a
             # cut and read as different pictures. Frame 60 is 2.0 s at 30 fps.
-            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -i $f.FullName -vf "select='eq(n\,60)'" -frames:v 1 -y out\frame-chosen.png
-            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -i $f.FullName -vf "select='eq(n\,30)'" -frames:v 1 -y out\frame-default.png
+            # As JPEG at the cover's own quality: the cover is a JPEG, and a
+            # PNG of the same frame differs from it by the encoder alone -
+            # 22 dB on this picture - which would drown the comparison.
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -i $f.FullName -vf "select='eq(n\,60)'" -frames:v 1 -q:v 3 -y out\frame-chosen.jpg
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -i $f.FullName -vf "select='eq(n\,30)'" -frames:v 1 -q:v 3 -y out\frame-default.jpg
             function Agreement([string]$a, [string]$b) {
               $lines = & "$env:STUDIO_INSTALLED\ffmpeg.exe" -hide_banner -i $a -i $b -lavfi psnr -f null - 2>&1
               $found = @($lines | Select-String 'average:')
               if ($found.Count -eq 0) { throw "Could not compare $a with $b" }
               return [double]((($found[-1].Line -split 'average:')[1]) -split ' ')[0]
             }
-            $chosen = Agreement out\cover.jpg out\frame-chosen.png
-            $default = Agreement out\cover.jpg out\frame-default.png
+            $chosen = Agreement out\cover.jpg out\frame-chosen.jpg
+            $default = Agreement out\cover.jpg out\frame-default.jpg
             "cover against the chosen second $chosen dB, against the default second $default dB" | Tee-Object out\cover-match.txt
             if ($chosen -lt 35) { throw "The cover is not the frame at the chosen second: $chosen dB" }
             if ($default -ge 35) { throw "The cover is the default frame, not the chosen one: $default dB" }
