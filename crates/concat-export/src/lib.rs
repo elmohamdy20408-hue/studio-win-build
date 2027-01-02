@@ -1965,6 +1965,7 @@ fn render_picture(
         chains,
         reveal_maps,
         cutouts,
+        covers,
         stabilized,
         highlight: _,
         backdrops,
@@ -2096,6 +2097,13 @@ fn render_picture(
                         .get(&layer.clip)
                         .and_then(|job| job.cut(&frame, layer.source_time))
                         .map_or(frame, std::sync::Arc::new);
+                    // The hide, on the picture as it is seen: the same frame
+                    // the monitor draws, so the export cannot show what the
+                    // monitor hid.
+                    let frame = match covers.get(&layer.clip) {
+                        Some(job) => std::sync::Arc::new(job.cover(&frame, time.as_f64())),
+                        None => frame,
+                    };
                     layers.push(filled(
                         layer,
                         frame,
@@ -2164,6 +2172,10 @@ fn render_picture(
                         .and_then(|job| job.cut(&frame, layer.source_time))
                     {
                         Some(cut) => cut,
+                        None => frame,
+                    };
+                    let frame = match covers.get(&layer.clip) {
+                        Some(job) => job.cover(&frame, time.as_f64()),
                         None => frame,
                     };
                     layers.push(filled(
@@ -3300,6 +3312,7 @@ pub fn preview_sources_of(
         chains,
         reveal_maps,
         cutouts,
+        covers,
         stabilized,
         highlight,
         backdrops,
@@ -3344,6 +3357,12 @@ pub fn preview_sources_of(
                     }
                 }) {
                     Some(drawn) => std::sync::Arc::new(drawn),
+                    None => frame,
+                };
+                // What the mask covers is covered here too, so the monitor
+                // shows him the hide the export will write.
+                let frame = match covers.get(&layer.clip) {
+                    Some(job) => std::sync::Arc::new(job.cover(&frame, time.as_f64())),
                     None => frame,
                 };
                 layers.push(filled(
