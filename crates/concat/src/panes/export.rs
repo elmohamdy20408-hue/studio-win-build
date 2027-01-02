@@ -298,7 +298,10 @@ impl ExportPane {
         if duration <= 0.0 {
             return;
         }
-        const COUNT: usize = 6;
+        // Four, not six: the tiles are twice the size and there is room for
+        // four across the sheet's column, and four frames that can be told
+        // apart beat six that cannot.
+        const COUNT: usize = 4;
         let project = studio.project();
         for step in 0..COUNT {
             let at = duration * (step as f64 + 0.5) / COUNT as f64;
