@@ -530,22 +530,21 @@ jobs:
           # presence.
           if ($env:QA_FIXTURE -eq 'hide') {
             # A hide has to be in the exported picture, not only in the
-            # document: the middle of the frame, which the mask covers, must
-            # carry far less edge than the same band outside it. Detail is the
-            # mean luma of a Sobel pass, so a blur is a number, not a look.
-            function Detail([string]$where) {
+            # document. A blur leaves no hard edge, so the sharpest edge is
+            # the measure: the Sobel pass's brightest value strictly inside
+            # the cover against the same band of bars outside it, which
+            # carries the magenta and cyan boundary at 1600.
+            function Edge([string]$where) {
               $lines = & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1 -i $f.FullName -frames:v 1 -vf "crop=$where,format=gray,sobel,signalstats,metadata=print:file=-" -f null - 2>&1
-              $found = @($lines | Select-String 'lavfi\.signalstats\.YAVG=')
-              if ($found.Count -eq 0) { throw "Could not measure detail in $where" }
+              $found = @($lines | Select-String 'lavfi\.signalstats\.YMAX=')
+              if ($found.Count -eq 0) { throw "Could not measure the edges in $where" }
               return [double](($found[-1].Line -split '=')[-1])
             }
-            # Strictly inside the cover and well away from its edge, against a
-            # band of the same size that carries two bar boundaries: the
-            # cover's own edge would otherwise be counted as detail.
-            $inside = Detail '400:400:780:340'
-            $outside = Detail '400:400:1400:340'
-            "hide detail inside $inside, outside $outside" | Tee-Object out\hide-detail.txt
-            if ($inside -ge ($outside * 0.5)) { throw "The cover did not reach the export: detail $inside inside against $outside outside" }
+            $inside = Edge '400:400:780:340'
+            $outside = Edge '400:400:1400:340'
+            "hide sharpest edge inside $inside, outside $outside" | Tee-Object out\hide-detail.txt
+            if ($outside -lt 100) { throw "The band outside the cover carries no hard edge to compare against: $outside" }
+            if ($inside -ge ($outside / 4)) { throw "The cover did not reach the export: sharpest edge $inside inside against $outside outside" }
             & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1 -i $f.FullName -frames:v 1 -y out\hide-frame.png
           }
           # The cover the app writes beside the export: same stem, so it sorts
