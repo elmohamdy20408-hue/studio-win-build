@@ -425,6 +425,7 @@ export component App inherits Window {
     callback export-browse();
     callback export-rate-changed(index: int);
     callback export-cover-chosen(index: int);
+    callback export-cover-here();
     callback export-codec-changed(index: int);
     callback export-ten-bit-changed(on: bool);
     callback export-hdr-changed(on: bool);
@@ -1168,6 +1169,7 @@ export component App inherits Window {
         browse => { root.export-browse(); }
         rate-changed(index) => { root.export-rate-changed(index); }
         cover-chosen(index) => { root.export-cover-chosen(index); }
+        cover-here() => { root.export-cover-here(); }
         codec-changed(index) => { root.export-codec-changed(index); }
         ten-bit-changed(on) => { root.export-ten-bit-changed(on); }
         hdr-changed(on) => { root.export-hdr-changed(on); }
