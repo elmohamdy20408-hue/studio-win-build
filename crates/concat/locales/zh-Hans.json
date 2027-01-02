@@ -946,5 +946,8 @@
   "voices.stylesHint": "风格就是加了效果的嗓音。选一个用它来写：效果会加在语音片段上，之后可以修改。",
   "voices.voices": "嗓音",
   "voices.yours": "你的嗓音",
+  "export.coverUse": "使用此帧",
+  "export.coverAuto": "自动帧",
+  "export.coverAt": "封面取自",
   "export.cover": "Cover"
 }
