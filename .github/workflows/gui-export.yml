@@ -116,7 +116,12 @@ jobs:
             '(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org. Cropped and re-edited for this benchmark. CC BY 3.0: https://creativecommons.org/licenses/by/3.0/' | Set-Content out\footage-attribution.txt
           } else {
           $sourceDuration = if ($env:QA_FIXTURE -eq "portrait-mix") { "3.5" } else { "3" }
-          & "$installed\ffmpeg.exe" -v error -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=$sourceDuration" -f lavfi -i "sine=frequency=440:duration=$sourceDuration" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
+          # The footage's own tone sits at 4 kHz in the ducking fixture and at
+          # 440 Hz everywhere else: the bed is measured in a band around
+          # 220 Hz, and a tone four octaves above it cannot leak into that
+          # band and pass for the bed.
+          $sourceTone = if ($env:QA_FIXTURE -eq "music-duck") { "4000" } else { "440" }
+          & "$installed\ffmpeg.exe" -v error -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=$sourceDuration" -f lavfi -i "sine=frequency=$sourceTone:duration=$sourceDuration" -c:v libopenh264 -b:v 6M -pix_fmt yuv420p -c:a aac -shortest -y $clip
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clip)) { throw "Fixture clip failed" }
           if ($env:QA_FIXTURE -eq 'graded') {
             # Flat grey, so a grade that reaches the picture cannot hide
