@@ -19,8 +19,17 @@ pub fn check(path: &Path, seconds: f64, fps: f64, width: u32, height: u32) -> St
     let script = concat_ui::resources::resource_path("tools/qc/qc.py");
     let python = crate::python::executable();
     let mut command = Command::new(&python);
+    // `-X utf8`: a Windows console hands Python an ASCII stdout, and it then
+    // writes Arabic as \u0645 escapes - the sentence reaches the window
+    // unreadable. The app's own folder is named outright, because an installed
+    // copy has nothing called ffprobe on PATH: it ships one beside the exe.
+    command.arg("-I").arg("-X").arg("utf8");
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(folder) = exe.parent()
+    {
+        command.arg("--tools-dir").arg(folder);
+    }
     command
-        .arg("-I")
         .arg(&script)
         .arg("--file")
         .arg(path)
