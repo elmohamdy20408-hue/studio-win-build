@@ -188,6 +188,7 @@ const WRITER_OWNED: &[&str] = &[
     "timelines",
     "activeTimelineId",
     "ducking",
+    "coverAt",
 ];
 
 /// Rebuilds a project from a document. Returns None only when there is
@@ -417,6 +418,9 @@ pub fn to_document(settings: &DocumentSettings, project: &Project) -> Value {
         "ducking".into(),
         serde_json::to_value(project.ducking).expect("serialises"),
     );
+    if let Some(at) = project.cover_at {
+        document.insert("coverAt".into(), json!(at));
+    }
     // Whatever a newer or a different build put at the top level, back
     // where it was; never over a field this writer owns.
     for (key, value) in &project.extra {
