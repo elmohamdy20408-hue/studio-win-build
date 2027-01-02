@@ -1204,9 +1204,23 @@ pub fn render_on(
         } else {
             reporter.cancelled()?;
             reporter.emit(0, total_frames, "mixing audio");
-            let mix: Vec<AudioClip> = sound.iter().flat_map(|clip| audio_pieces(clip)).collect();
+            let mut mix: Vec<AudioClip> = Vec::new();
+            let mut stepped: Vec<bool> = Vec::new();
+            for clip in &sound {
+                let pieces = audio_pieces(clip);
+                // A clip that is sound only is the music bed, and the music
+                // bed is what steps back: the picture's own sound is the
+                // voice it steps back under. `audio_pieces` may hand back
+                // more than one piece for a clip (the voice and the rest of
+                // a separated recording), so the flag is repeated for each.
+                for _ in &pieces {
+                    stepped.push(clip.kind == ClipKind::Audio);
+                }
+                mix.extend(pieces);
+            }
             let buses = audio_buses(&resolved);
-            audio::mix_to_file_with(&mix, &buses, timeline_end.as_f64(), &mixed)
+            let duck = ducking(&sound, stepped);
+            audio::mix_to_file_ducked(&mix, &buses, duck.as_ref(), timeline_end.as_f64(), &mixed)
                 .map_err(|error| error.to_string())?;
 
             reporter.cancelled()?;
@@ -1306,7 +1320,24 @@ fn track_slice(track: &AnimTrack, x0: f64, x1: f64) -> AnimTrack {
 /// the order of their lanes from the bottom up and then of their starts,
 /// so two that overlap are heard as the lanes stack them. Playback and
 /// the export both read them from here.
-pub fn audio_buses(clips: &[ExportClip]) -> Vec<audio::AudioBus> {
+pub /// Which clips step back under the rest, and where the rest is speaking.
+///
+/// The rule is the one a person would state: a clip that is sound only - the
+/// music bed - drops while footage with sound is playing, and comes back in
+/// the gaps. A timeline with no footage sound has nothing to duck under, and
+/// a timeline with no music has nothing to duck, so either way nothing moves.
+fn ducking(sound: &[ExportClip], stepped: Vec<bool>) -> Option<audio::Ducking> {
+    let spans: Vec<(f64, f64)> = sound
+        .iter()
+        .filter(|clip| clip.kind != ClipKind::Audio)
+        .filter(|clip| !clip.muted && clip.duration > 0.0)
+        .map(|clip| (clip.start, clip.start + clip.duration))
+        .collect();
+    let duck = audio::Ducking::new(stepped, spans);
+    duck.audible().then_some(duck)
+}
+
+fn audio_buses(clips: &[ExportClip]) -> Vec<audio::AudioBus> {
     let mut layers: Vec<&ExportClip> = clips
         .iter()
         .filter(|clip| clip.kind == ClipKind::SoundLayer && !clip.muted)
