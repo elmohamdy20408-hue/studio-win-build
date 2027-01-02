@@ -74,6 +74,44 @@ def seconds(text):
         return None
     return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
 
+def write_pack(path, notes, verdict):
+    """What a person needs to hand the file on, written beside it.
+
+    A sheet a client or a channel can be given with the file - its length, its
+    shape, its sound and the check's own sentence - and one frame from it as a
+    poster, because a video handed over without a still gets a black rectangle
+    wherever it is listed. Written only for a file that passed: a pack around a
+    broken export would carry the fault to whoever received it.
+    """
+    folder = os.path.dirname(os.path.abspath(path))
+    stem = os.path.splitext(os.path.basename(path))[0]
+    sheet = os.path.join(folder, stem + ".txt")
+    poster = os.path.join(folder, stem + "-poster.jpg")
+    megabytes = notes.get("bytes", 0) / (1024 * 1024)
+    lines = [
+        "الملف: " + os.path.basename(path),
+        f"المدة: {notes.get('duration', 0):.2f} ثانية",
+        f"المقاس: {notes.get('width')}×{notes.get('height')}",
+        f"الإطارات: {notes.get('fps', 0):g} إطار/ثانية",
+        f"الحجم: {megabytes:.1f} ميجابايت",
+        f"معدل البت: {notes.get('mbps', 0):.1f} ميجابت/ثانية",
+        "الصوت: " + ("موجود" if notes.get("audio_peak_db") is not None else "مفيش"),
+        "الفحص: " + verdict,
+    ]
+    with open(sheet, "wb") as handle:
+        handle.write("\n".join(lines).encode("utf-8") + b"\n")
+    # A frame a quarter of the way in, or a second, whichever comes first: the
+    # first frame is often a fade from black.
+    at = min(1.0, max(0.0, notes.get("duration", 0) * 0.25))
+    ffmpeg = tool("ffmpeg")
+    made = run([ffmpeg, "-v", "error", "-ss", f"{at:.3f}", "-i", path,
+                "-frames:v", "1", "-q:v", "3", "-y", poster])
+    return {
+        "sheet": sheet,
+        "poster": poster if made.returncode == 0 and os.path.isfile(poster) else "",
+    }
+
+
 def main():
     ap = argparse.ArgumentParser(prog="qc.py")
     ap.add_argument("--file", required=True)
@@ -84,6 +122,8 @@ def main():
     ap.add_argument("--min-bitrate", type=float, default=0.4, help="megabits per second")
     ap.add_argument("--max-black", type=float, default=0.4, help="longest acceptable black run, seconds")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--pack", action="store_true",
+                    help="write the handoff sheet and a poster frame beside a file that passes")
     ap.add_argument("--tools-dir", action="append", default=[],
                     help="a folder to look in for ffmpeg and ffprobe, before the walk up from here")
     a = ap.parse_args()
@@ -128,6 +168,7 @@ def main():
         size_bytes = int(fmt.get("size") or os.path.getsize(path))
         mbps = (size_bytes * 8 / 1e6 / duration) if duration else 0.0
         notes["mbps"] = round(mbps, 2)
+        notes["bytes"] = size_bytes
         if duration and mbps < a.min_bitrate:
             faults.append(f"معدل البت {mbps:.2f} ميجابت/ثانية - ده معناه إن الإنكودر استسلم")
 
@@ -166,9 +207,13 @@ def main():
     else:
         said = ["مشكلة: " + fault for fault in faults]
 
+    packed = {}
+    if ok and a.pack:
+        packed = write_pack(path, notes, said[0])
+
     if a.json:
         emit(json.dumps({"ok": ok, "file": path, "measured": notes,
-                         "faults": faults, "said": said}, ensure_ascii=False))
+                         "faults": faults, "said": said, "pack": packed}, ensure_ascii=False))
         return 0 if ok else 1
     for line in said:
         emit(line)
