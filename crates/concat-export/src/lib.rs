@@ -1326,7 +1326,7 @@ fn track_slice(track: &AnimTrack, x0: f64, x1: f64) -> AnimTrack {
 /// the gaps. A timeline with no footage sound has nothing to duck under, and
 /// a timeline with no music has nothing to duck, so either way nothing moves.
 fn ducking(
-    sound: &[ExportClip],
+    sound: &[&ExportClip],
     stepped: Vec<bool>,
     settings: concat_project::model::Ducking,
 ) -> Option<audio::Ducking> {
