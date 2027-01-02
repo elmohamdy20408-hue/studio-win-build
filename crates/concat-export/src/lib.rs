@@ -556,6 +556,10 @@ pub struct ExportRequest {
         deserialize_with = "concat_project::model::rgba_array"
     )]
     pub canvas: [u8; 4],
+    /// How the music bed steps back under a voice: the project's own
+    /// numbers, and the usual ones when a request does not say.
+    #[serde(default)]
+    pub ducking: concat_project::model::Ducking,
     /// The flattened clip list to render.
     pub clips: Vec<ExportClip>,
 }
@@ -1219,7 +1223,7 @@ pub fn render_on(
                 mix.extend(pieces);
             }
             let buses = audio_buses(&resolved);
-            let duck = ducking(&sound, stepped);
+            let duck = ducking(&sound, stepped, request.ducking);
             audio::mix_to_file_ducked(&mix, &buses, duck.as_ref(), timeline_end.as_f64(), &mixed)
                 .map_err(|error| error.to_string())?;
 
@@ -1321,14 +1325,24 @@ fn track_slice(track: &AnimTrack, x0: f64, x1: f64) -> AnimTrack {
 /// music bed - drops while footage with sound is playing, and comes back in
 /// the gaps. A timeline with no footage sound has nothing to duck under, and
 /// a timeline with no music has nothing to duck, so either way nothing moves.
-fn ducking(sound: &[ExportClip], stepped: Vec<bool>) -> Option<audio::Ducking> {
+fn ducking(
+    sound: &[ExportClip],
+    stepped: Vec<bool>,
+    settings: concat_project::model::Ducking,
+) -> Option<audio::Ducking> {
     let spans: Vec<(f64, f64)> = sound
         .iter()
         .filter(|clip| clip.kind != ClipKind::Audio)
         .filter(|clip| !clip.muted && clip.duration > 0.0)
         .map(|clip| (clip.start, clip.start + clip.duration))
         .collect();
-    let duck = audio::Ducking::new(stepped, spans);
+    let duck = audio::Ducking {
+        ducked: stepped,
+        depth: settings.depth_db,
+        attack: settings.attack,
+        release: settings.release,
+        spans,
+    };
     duck.audible().then_some(duck)
 }
 
@@ -3429,6 +3443,7 @@ pub fn preview_plan(
     // build_timeline reads only the output format off the request; the shim
     // keeps one conversion path rather than a preview-flavoured copy of it.
     let shim = ExportRequest {
+            ducking: Default::default(),
         output: String::new(),
         width,
         height,
@@ -4591,6 +4606,7 @@ mod tests {
         footage.media_height = Some(64);
         let nested = root.join("Movies").join("Concat");
         let request = ExportRequest {
+            ducking: Default::default(),
             canvas: [0, 0, 0, 255],
             output: nested.join("out.mp4").to_string_lossy().into_owned(),
             width: 64,
@@ -4673,6 +4689,7 @@ mod tests {
         footage.media_height = Some(64);
         let output = dir.join("out.mp4");
         let request = ExportRequest {
+            ducking: Default::default(),
             canvas: [0, 0, 0, 255],
             output: output.to_string_lossy().into_owned(),
             width: 64,
@@ -4776,6 +4793,7 @@ mod tests {
         sound.path = tone.to_string_lossy().into_owned();
         sound.has_audio = Some(true);
         let request = |codec: VideoCodec, output: &Path| ExportRequest {
+            ducking: Default::default(),
             canvas: [0, 0, 0, 0],
             output: output.to_string_lossy().into_owned(),
             width: 64,
@@ -4858,6 +4876,7 @@ mod tests {
         faded.opacity = 0.5;
         let output = dir.join("flat.mp4");
         render(&ExportRequest {
+            ducking: Default::default(),
             clips: vec![faded],
             ..request(VideoCodec::H264, &output)
         })
@@ -5141,6 +5160,7 @@ mod tests {
         sound.media_duration = Some(10.0);
         sound.has_audio = Some(true);
         let request = ExportRequest {
+            ducking: Default::default(),
             canvas: [0, 0, 0, 255],
             output: dir.join("out.mp4").to_string_lossy().into_owned(),
             width,
