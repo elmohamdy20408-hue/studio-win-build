@@ -137,6 +137,17 @@ pub enum Request {
         video: VideoSettings,
     },
 
+    /// Takes the cover frame from this second of the timeline, or lets the
+    /// export choose when `at` is absent.
+    #[serde(rename = "project.setCover")]
+    ProjectSetCover {
+        /// The project folder.
+        path: String,
+        /// The second, or absent for the export's own choice.
+        #[serde(default)]
+        at: Option<f64>,
+    },
+
     /// Applies one edit command. The command's own notes say what each
     /// does; a refusal comes back as the sentence the window would show.
     #[serde(rename = "edit.apply")]
