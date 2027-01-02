@@ -783,9 +783,23 @@ impl ExportPane {
                 .project()
                 .cover_at
                 .and_then(|at| {
+                    // The nearest tile, within half the gap between them: a
+                    // second typed or set by another build need not be one of
+                    // the six, and a strip with nothing marked would say the
+                    // choice was never made.
+                    let gap = self
+                        .cover_times
+                        .windows(2)
+                        .map(|pair| pair[1] - pair[0])
+                        .next()
+                        .unwrap_or(0.5);
                     self.cover_times
                         .iter()
-                        .position(|second| (second - at).abs() < 0.25)
+                        .enumerate()
+                        .map(|(index, second)| (index, (second - at).abs()))
+                        .filter(|(_, away)| *away <= gap * 0.6)
+                        .min_by(|a, b| a.1.total_cmp(&b.1))
+                        .map(|(index, _)| index)
                 })
                 .map_or(-1, |index| index as i32),
             empty: clips == 0,
