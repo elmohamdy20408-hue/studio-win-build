@@ -202,6 +202,125 @@ impl AudioBus {
     }
 }
 
+/// Ducking: sound that steps back while something else is speaking.
+///
+/// Music under a voice is the case: the track is pushed down while the voice
+/// is there and comes back when it stops, with a ramp at each end so the drop
+/// is heard as the music giving way rather than as a hole punched in it.
+///
+/// The depth is a number in decibels, not a compressor's ratio, because that
+/// is the question a person asks - "how far down" - and because a ratio makes
+/// the answer depend on how loud the voice happens to be. The gain is written
+/// as an expression over the timeline's clock and run once over the sum of
+/// the ducked clips, so every ducked clip steps back together and the mix
+/// they make keeps its balance.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ducking {
+    /// Which clips step back, by index into the clips handed to the mix.
+    pub ducked: Vec<bool>,
+    /// How far they drop, in decibels.
+    pub depth: f64,
+    /// Seconds the drop takes, from the moment the speech starts.
+    pub attack: f64,
+    /// Seconds the return takes, from the moment it stops.
+    pub release: f64,
+    /// Where the speech is, in timeline seconds.
+    pub spans: Vec<(f64, f64)>,
+}
+
+impl Ducking {
+    /// The drop a project gets unless it says otherwise: the step back a
+    /// music bed takes under a voice, and long enough ramps that neither
+    /// edge is heard as a click or as a ducking machine.
+    pub const DEPTH: f64 = 12.0;
+    pub const ATTACK: f64 = 0.25;
+    pub const RELEASE: f64 = 0.4;
+
+    /// A ducking with the usual depth and ramps.
+    pub fn new(ducked: Vec<bool>, spans: Vec<(f64, f64)>) -> Self {
+        Self {
+            ducked,
+            depth: Self::DEPTH,
+            attack: Self::ATTACK,
+            release: Self::RELEASE,
+            spans,
+        }
+    }
+
+    /// Whether this changes anything: something to duck, something to duck
+    /// it under, and a drop to make.
+    pub fn audible(&self) -> bool {
+        self.depth > 0.0
+            && self.spans.iter().any(|(start, end)| end > start)
+            && self.ducked.iter().any(|&ducked| ducked)
+            && self.ducked.iter().any(|&ducked| !ducked)
+    }
+
+    /// The gain at `at` seconds into the timeline, in linear gain.
+    ///
+    /// One where nothing is speaking, `10^(-depth/20)` inside a span, and
+    /// the straight line between at each end. Spans that overlap multiply,
+    /// so two voices at once duck no further than one: the drop is the
+    /// track's, not the speech's.
+    pub fn gain_at(&self, at: f64) -> f64 {
+        let gain = 10f64.powf(-self.depth / 20.0);
+        let attack = self.attack.max(0.001);
+        let release = self.release.max(0.001);
+        let mut product = 1.0;
+        for &(start, end) in &self.spans {
+            if end <= start {
+                continue;
+            }
+            let factor = if at < start {
+                1.0
+            } else if at < start + attack {
+                1.0 + (gain - 1.0) * (at - start) / attack
+            } else if at < end {
+                gain
+            } else if at < end + release {
+                gain + (1.0 - gain) * (at - end) / release
+            } else {
+                1.0
+            };
+            product *= factor;
+        }
+        product.clamp(0.0, 1.0)
+    }
+
+    /// The same curve as an FFmpeg `volume` expression over `t`, the graph's
+    /// own clock, whose zero is the timeline's `origin` second.
+    ///
+    /// Written as a product of one factor per span rather than a nest of
+    /// conditionals, so overlapping spans behave the way [`Self::gain_at`]
+    /// says they do and the two definitions cannot drift apart.
+    pub fn expression(&self, origin: f64) -> Option<String> {
+        if !self.audible() {
+            return None;
+        }
+        let gain = 10f64.powf(-self.depth / 20.0);
+        let attack = self.attack.max(0.001);
+        let release = self.release.max(0.001);
+        let mut product = String::from("1");
+        for &(start, end) in &self.spans {
+            if end <= start {
+                continue;
+            }
+            let start = (start - origin).max(0.0);
+            let end = (end - origin).max(start);
+            let factor = format!(
+                "if(lt(t,{start:.6}),1,\
+if(lt(t,{up:.6}),1+({gain:.6}-1)*(t-{start:.6})/{attack:.6},\
+if(lt(t,{end:.6}),{gain:.6},\
+if(lt(t,{down:.6}),{gain:.6}+(1-{gain:.6})*(t-{end:.6})/{release:.6},1))))",
+                up = start + attack,
+                down = end + release
+            );
+            product = format!("({product})*({factor})");
+        }
+        Some(product)
+    }
+}
+
 /// An FFmpeg `volume` expression for a gain that changes over a clip, or
 /// Straight segments per eased one, when a gain ride is flattened for the
 /// filtergraph.
@@ -345,8 +464,18 @@ pub fn mix_graph(clips: &[AudioClip]) -> Result<String> {
 /// [`mix_graph`] with sound layers over the mix: each bus treats the sum
 /// of every clip for its span, in the order given.
 pub fn mix_graph_with(clips: &[AudioClip], buses: &[AudioBus]) -> Result<String> {
+    mix_graph_ducked(clips, buses, None)
+}
+
+/// [`mix_graph_with`], with the clips `duck` names stepping back under the
+/// rest for as long as it says. See [`Ducking`].
+pub fn mix_graph_ducked(
+    clips: &[AudioClip],
+    buses: &[AudioBus],
+    duck: Option<&Ducking>,
+) -> Result<String> {
     let heard: Vec<Heard> = clips.iter().map(Heard::whole).collect();
-    mix_graph_from(clips, &heard, 0.0, buses)
+    mix_graph_from(clips, &heard, 0.0, buses, duck)
 }
 
 /// How much of one clip an input of the mix carries, and how it landed.
@@ -441,6 +570,7 @@ fn mix_graph_from(
     heard: &[Heard],
     origin: f64,
     buses: &[AudioBus],
+    duck: Option<&Ducking>,
 ) -> Result<String> {
     let mut chains: Vec<String> = Vec::new();
 
@@ -532,16 +662,40 @@ fn mix_graph_from(
         chains.push(stage);
     }
 
-    let inputs: String = (0..clips.len())
-        .map(|index| format!("[a{index}]"))
-        .collect();
-    let mix = match clips.len() {
-        // Nothing to hear: silence, for as long as it is read, so a window
-        // with no clip in it still comes out its length.
-        0 => format!("anullsrc=r={MIX_RATE}:cl=stereo[mixed]"),
-        // amix with one input would still apply its normalisation curve.
-        1 => format!("{inputs}anull[mixed]"),
-        count => format!("{inputs}amix=inputs={count}:normalize=0[mixed]"),
+    // Ducking splits the sum in two before it is summed: the clips that step
+    // back, and the rest - the voice they step back under. The gain curve is
+    // written once over the first sum, so every ducked clip moves together,
+    // and the two are added back with no normalisation, as `amix` does here
+    // everywhere else.
+    let duck = duck.filter(|duck| duck.audible() && duck.ducked.len() == clips.len());
+    let label = |index: usize| format!("[a{index}]");
+    let (rest, stepped): (Vec<usize>, Vec<usize>) = match duck {
+        Some(duck) => (0..clips.len()).partition(|&index| !duck.ducked[index]),
+        None => ((0..clips.len()).collect(), Vec::new()),
+    };
+    let sum = |which: &[usize], to: &str| -> String {
+        let inputs: String = which.iter().map(|&index| label(index)).collect();
+        match which.len() {
+            // Nothing to hear: silence, for as long as it is read, so a window
+            // with no clip in it still comes out its length.
+            0 => format!("anullsrc=r={MIX_RATE}:cl=stereo{to}"),
+            // amix with one input would still apply its normalisation curve.
+            1 => format!("{inputs}anull{to}"),
+            count => format!("{inputs}amix=inputs={count}:normalize=0{to}"),
+        }
+    };
+    let mix = match (duck, clips.len()) {
+        (_, 0) => sum(&[], "[mixed]"),
+        (None, count) => sum(&(0..count).collect::<Vec<_>>(), "[mixed]"),
+        (Some(duck), _) => {
+            let curve = duck.expression(origin).unwrap_or_else(|| "1".to_owned());
+            format!(
+                "{};{};{}volume=volume='{curve}':eval=frame[ducked];[kept][ducked]amix=inputs=2:normalize=0[mixed]",
+                sum(&rest, "[kept]"),
+                sum(&stepped, "[stepped]"),
+                "[stepped]"
+            )
+        }
     };
 
     // The `aresample` is load-bearing, and not about sample rates.
@@ -703,6 +857,18 @@ pub fn mix_to_file_with(
     duration: f64,
     destination: &Path,
 ) -> Result<()> {
+    mix_to_file_ducked(clips, buses, None, duration, destination)
+}
+
+/// [`mix_to_file_with`], with the clips `duck` names stepping back under the
+/// rest while it speaks. See [`Ducking`].
+pub fn mix_to_file_ducked(
+    clips: &[AudioClip],
+    buses: &[AudioBus],
+    duck: Option<&Ducking>,
+    duration: f64,
+    destination: &Path,
+) -> Result<()> {
     let extension = destination
         .extension()
         .map(|extension| extension.to_string_lossy().to_ascii_lowercase());
@@ -832,6 +998,7 @@ pub fn mix_to_file_with(
     run_mix(
         clips,
         buses,
+        duck,
         (0.0, duration),
         mix_format.name(),
         Some(frame_size),
@@ -882,6 +1049,7 @@ pub fn mix_pcm(
     run_mix(
         clips,
         buses,
+        None,
         (from, to),
         "s16",
         None,
@@ -903,6 +1071,7 @@ pub fn mix_pcm(
 fn run_mix(
     clips: &[AudioClip],
     buses: &[AudioBus],
+    duck: Option<&Ducking>,
     window: (f64, f64),
     format: &str,
     frame_size: Option<u32>,
@@ -915,15 +1084,24 @@ fn run_mix(
         name: name.to_owned(),
     };
 
-    // The clips with something inside the window, and how much of each.
+    // The clips with something inside the window, and how much of each. The
+    // ducking's flags are kept in step with the clips that stay, so a clip the
+    // window drops does not shift the flags of the ones after it.
     let mut members: Vec<AudioClip> = Vec::new();
     let mut heard: Vec<Heard> = Vec::new();
-    for clip in clips {
+    let mut ducked: Vec<bool> = Vec::new();
+    for (index, clip) in clips.iter().enumerate() {
         if let Some(part) = Heard::inside(clip, from, to) {
             members.push(clip.clone());
             heard.push(part);
+            ducked.push(duck.is_some_and(|duck| duck.ducked.get(index).copied().unwrap_or(false)));
         }
     }
+    let duck = duck.map(|duck| Ducking {
+        ducked: ducked.clone(),
+        ..duck.clone()
+    });
+    let duck = duck.as_ref();
 
     // Open every input first, and read one frame from each: the graph's
     // sources are described by what actually comes out of the decoders.
@@ -1022,7 +1200,7 @@ fn run_mix(
         .map_err(|error| ffi::fail("buffer sink", destination, error))?;
 
     // The plan's `[out]` lands on the reader's own format before the sink.
-    let graph_spec = mix_graph_from(&members, &heard, from, buses)?;
+    let graph_spec = mix_graph_from(&members, &heard, from, buses, duck)?;
     let spec = format!(
         "{graph_spec};[out]aformat=sample_fmts={format}:sample_rates={MIX_RATE}:channel_layouts=stereo[sink]"
     );
@@ -1372,6 +1550,61 @@ mod tests {
     }
 
     #[test]
+    fn ducking_drops_the_bed_under_the_voice_and_lifts_it_after() {
+        let duck = Ducking::new(vec![true, false], vec![(1.0, 2.0)]);
+        let gain = 10f64.powf(-Ducking::DEPTH / 20.0);
+        // Before the voice, under it, and after it has gone.
+        assert!((duck.gain_at(0.5) - 1.0).abs() < 1e-9);
+        assert!((duck.gain_at(1.5) - gain).abs() < 1e-9);
+        assert!((duck.gain_at(2.6) - 1.0).abs() < 1e-9);
+        // Half way through the attack, half the drop, and the same on the way
+        // back: the ramp is a straight line in gain, and 12 dB down is 0.251.
+        let half = (1.0 + gain) / 2.0;
+        assert!((duck.gain_at(1.0 + Ducking::ATTACK / 2.0) - half).abs() < 1e-6);
+        assert!((duck.gain_at(2.0 + Ducking::RELEASE / 2.0) - half).abs() < 1e-6);
+        assert!((gain - 0.2512).abs() < 0.001, "12 dB is {gain}");
+    }
+
+    #[test]
+    fn ducking_writes_the_same_curve_into_the_graph() {
+        let duck = Ducking::new(vec![true, false], vec![(1.0, 2.0)]);
+        let graph = mix_graph_ducked(
+            &[clip("music.wav"), clip("voice.wav")],
+            &[],
+            Some(&duck),
+        )
+        .expect("valid");
+        // The bed is summed on its own, stepped back by one curve, and added
+        // to the rest without normalisation.
+        assert!(graph.contains("[kept]"), "{graph}");
+        assert!(graph.contains("[ducked]"), "{graph}");
+        assert!(graph.contains("volume=volume='"), "{graph}");
+        assert!(graph.contains("eval=frame"), "{graph}");
+        assert!(graph.contains("[kept][ducked]amix=inputs=2:normalize=0"), "{graph}");
+        // And the curve is the one `gain_at` describes: the depth appears as
+        // the gain the ramp settles on, 0.251188 for 12 dB.
+        assert!(graph.contains("0.251189"), "{graph}");
+    }
+
+    #[test]
+    fn ducking_off_is_the_graph_it_always_was() {
+        let clips = [clip("a.wav"), clip("b.wav")];
+        assert_eq!(
+            mix_graph_ducked(&clips, &[], None).expect("valid"),
+            mix_graph_with(&clips, &[]).expect("valid"),
+        );
+        // Nothing to duck under, or nothing to duck: nothing moves.
+        let only_music = Ducking::new(vec![true, true], vec![(0.0, 2.0)]);
+        assert!(!only_music.audible());
+        let no_voice = Ducking::new(vec![true, false], Vec::new());
+        assert!(!no_voice.audible());
+        assert_eq!(
+            mix_graph_ducked(&clips, &[], Some(&no_voice)).expect("valid"),
+            mix_graph_with(&clips, &[]).expect("valid"),
+        );
+    }
+
+    #[test]
     fn tempo_stages_multiply_back_to_the_requested_rate() {
         for speed in [0.25, 0.5, 0.9, 1.0, 1.5, 2.0, 3.0, 4.0, 8.0] {
             let product: f64 = tempo_stages(speed).iter().product();
@@ -1509,7 +1742,7 @@ mod tests {
         let clips = [clip("a.mp4"), clip("b.mp4")];
         let mut heard: Vec<Heard> = clips.iter().map(Heard::whole).collect();
         heard[0].lead = 0.0213;
-        let graph = mix_graph_from(&clips, &heard, 0.0, &[]).expect("valid");
+        let graph = mix_graph_from(&clips, &heard, 0.0, &[], None).expect("valid");
         assert!(
             graph.contains("[0:a]atrim=start=0.021300,asetpts=PTS-STARTPTS,"),
             "graph was: {graph}"
@@ -1835,7 +2068,7 @@ mod tests {
         shaped.fade_in = 0.5;
         let heard = Heard::inside(&shaped, 1.25, 4.0).expect("inside");
         assert_eq!((heard.from, heard.to), (0.25, 2.0));
-        let graph = mix_graph_from(&[shaped], &[heard], 1.25, &[]).expect("valid");
+        let graph = mix_graph_from(&[shaped], &[heard], 1.25, &[], None).expect("valid");
         assert!(
             graph.contains("asetpts=PTS-STARTPTS+0.250000/TB,afade=t=in:st=0:d=0.5000:curve=qua,asetpts=PTS-STARTPTS,adelay=0:all=1"),
             "graph was: {graph}"
