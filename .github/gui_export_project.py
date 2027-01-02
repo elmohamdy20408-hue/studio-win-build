@@ -97,6 +97,16 @@ def main():
             title = call('edit.apply', path=str(PROJECT), command={'op': 'addTextClip', 'above': True, 'start': 0, 'duration': 3, 'style': {'content': 'دبا كلاسيك ٢٠٢٦ DIBBA', 'fontFamily': 'Studio QA intentionally missing font'}})['createdId']
             print(f'Missing-font fixture title {title}')
         call('project.close', path=str(PROJECT), save=True)
+        # The document on disk has to carry the mixing numbers a project made
+        # in the app would carry, or they exist only for the tests: a project
+        # created through the app's own new-project path, edited, saved, and
+        # read back from its own file.
+        saved = json.loads((PROJECT / 'concat.json').read_text(encoding='utf-8'))
+        ducking = saved.get('ducking')
+        wanted = {'depthDb': 12.0, 'attack': 0.25, 'release': 0.4}
+        if ducking != wanted:
+            raise RuntimeError(f'the saved project does not carry the ducking defaults: {ducking!r}')
+        print(f'Saved project carries ducking {ducking}')
         print(f'Prepared and saved fixture {PROJECT}; timeline clip {clip}')
 
 
