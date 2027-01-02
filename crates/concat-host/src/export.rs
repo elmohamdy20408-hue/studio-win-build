@@ -84,6 +84,7 @@ pub fn request(session: &Session, spec: &ExportSpec, titles: Vec<ExportClip>) ->
         hdr: spec.hdr,
         effect_time_offset: 0.0,
         canvas: session.video().canvas,
+        ducking: session.project().ducking,
         clips,
     }
 }
