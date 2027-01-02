@@ -557,7 +557,11 @@ jobs:
               $lines = & "$env:STUDIO_INSTALLED\ffmpeg.exe" -hide_banner -i $a -i $b -lavfi psnr -f null - 2>&1
               $found = @($lines | Select-String 'average:')
               if ($found.Count -eq 0) { throw "Could not compare $a with $b" }
-              return [double]((($found[-1].Line -split 'average:')[1]) -split ' ')[0]
+              $value = ((($found[-1].Line -split 'average:')[1]) -split ' ')[0].Trim()
+              # Two identical pictures score infinity, which PowerShell will not
+              # read as a number: the best possible agreement, written plainly.
+              if ($value -match '^(inf|Infinity)$') { return 1000.0 }
+              return [double]$value
             }
             $chosen = Agreement out\cover.jpg out\frame-chosen.jpg
             $default = Agreement out\cover.jpg out\frame-default.jpg
