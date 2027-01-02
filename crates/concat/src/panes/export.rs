@@ -294,7 +294,7 @@ impl ExportPane {
     fn load_covers(&mut self, studio: &Studio) {
         self.cover_frames.clear();
         self.cover_times.clear();
-        let duration = studio.duration().max(0.0);
+        let duration = studio.duration().max(0.0) as f64;
         if duration <= 0.0 {
             return;
         }
