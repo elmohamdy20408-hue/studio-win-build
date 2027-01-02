@@ -65,6 +65,7 @@ mod first_cut;
 mod prefs;
 mod presets;
 pub mod python;
+mod qc;
 mod source;
 mod speed_ramp;
 mod studio;
