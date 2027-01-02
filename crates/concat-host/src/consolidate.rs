@@ -112,6 +112,7 @@ impl Consolidation {
         }
         let hdr = self.video.color_space.is_hdr();
         ExportRequest {
+            ducking: project.ducking,
             output: output.to_string_lossy().into_owned(),
             canvas: self.video.canvas,
             width: self.video.width,
