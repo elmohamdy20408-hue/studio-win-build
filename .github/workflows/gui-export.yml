@@ -545,8 +545,11 @@ jobs:
             # not the quarter-in frame it would otherwise have taken: the two
             # are compared as pictures, so a cover that only happens to be the
             # right size cannot pass.
-            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 2.0 -i $f.FullName -frames:v 1 -y out\frame-chosen.png
-            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 1.0 -i $f.FullName -frames:v 1 -y out\frame-default.png
+            # By frame index, not by timestamp: the fixture's picture moves every
+            # frame, so two seeks to the same second can land either side of a
+            # cut and read as different pictures. Frame 60 is 2.0 s at 30 fps.
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -i $f.FullName -vf "select='eq(n\,60)'" -frames:v 1 -y out\frame-chosen.png
+            & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -i $f.FullName -vf "select='eq(n\,30)'" -frames:v 1 -y out\frame-default.png
             function Agreement([string]$a, [string]$b) {
               $lines = & "$env:STUDIO_INSTALLED\ffmpeg.exe" -hide_banner -i $a -i $b -lavfi psnr -f null - 2>&1
               $found = @($lines | Select-String 'average:')
