@@ -38,6 +38,7 @@ fn main() {
         assert_eq!(adapter.device_type, wgpu::DeviceType::Cpu);
         println!("DIAGNOSTIC ADAPTER: {} {:?} {:?}", adapter.name, adapter.device_type, adapter.backend);
         let request = ExportRequest {
+            ducking: Default::default(),
             output: output.to_string_lossy().into_owned(), width: 96, height: 96,
             rate_num: 30, rate_den: 1, crf: 19, preset: "fast".into(),
             codec: concat_media::VideoCodec::H264, ten_bit: false,
