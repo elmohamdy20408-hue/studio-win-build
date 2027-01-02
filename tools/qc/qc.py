@@ -15,18 +15,49 @@ fault and where - never a score.
 """
 import argparse, json, os, re, subprocess, sys
 
+# Where the app keeps its own ffmpeg: beside the exe, which is a level above
+# `resources\tools\qc`, and beside the python it ships in `python\`. Installed
+# copies have nothing called ffmpeg on PATH, so every level is walked rather
+# than guessed, and a caller that knows the folder says so with --tools-dir.
+DIRS = []
+JSON_MODE = False
+
 def tool(name):
-    """The ffmpeg beside this script first, then PATH - the app ships its own."""
+    """The program the app ships, found by walking up from here - never a guess."""
+    exe = name + (".exe" if os.name == "nt" else "")
+    roots = list(DIRS)
     here = os.path.dirname(os.path.abspath(__file__))
-    for candidate in (os.path.join(here, name + (".exe" if os.name == "nt" else "")),
-                      os.path.join(os.path.dirname(os.path.dirname(here)), name + (".exe" if os.name == "nt" else ""))):
-        if os.path.isfile(candidate):
-            return candidate
+    walk = here
+    for _ in range(6):
+        roots.append(walk)
+        walk = os.path.dirname(walk)
+    if sys.executable:
+        roots.append(os.path.dirname(os.path.abspath(sys.executable)))
+        roots.append(os.path.dirname(os.path.dirname(os.path.abspath(sys.executable))))
+    for root in roots:
+        for candidate in (os.path.join(root, exe), os.path.join(root, name)):
+            if os.path.isfile(candidate):
+                return candidate
     from shutil import which
     found = which(name)
     if not found:
         raise SystemExit("مش لاقي " + name + " جنب البرنامج ولا على المسار")
     return found
+
+
+def emit(line):
+    """One line out as UTF-8 whatever the console code page is.
+
+    A Windows console hands Python an ASCII stdout, and it then writes Arabic as
+    \u0645 escapes - the sentence reaches the window unreadable. The bytes are
+    written directly instead, so what the app shows is what the check said.
+    """
+    stream = getattr(sys.stdout, "buffer", None)
+    if stream is None:
+        print(line)
+        return
+    stream.write(line.encode("utf-8") + b"\n")
+    stream.flush()
 
 def run(args):
     return subprocess.run(args, capture_output=True, text=True, errors="replace")
@@ -53,7 +84,12 @@ def main():
     ap.add_argument("--min-bitrate", type=float, default=0.4, help="megabits per second")
     ap.add_argument("--max-black", type=float, default=0.4, help="longest acceptable black run, seconds")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--tools-dir", action="append", default=[],
+                    help="a folder to look in for ffmpeg and ffprobe, before the walk up from here")
     a = ap.parse_args()
+    global JSON_MODE
+    JSON_MODE = a.json
+    DIRS[:] = [os.path.abspath(folder) for folder in a.tools_dir]
 
     faults, notes = [], {}
     path = a.file
@@ -131,12 +167,33 @@ def main():
         said = ["مشكلة: " + fault for fault in faults]
 
     if a.json:
-        print(json.dumps({"ok": ok, "file": path, "measured": notes,
-                          "faults": faults, "said": said}, ensure_ascii=False))
+        emit(json.dumps({"ok": ok, "file": path, "measured": notes,
+                         "faults": faults, "said": said}, ensure_ascii=False))
         return 0 if ok else 1
     for line in said:
-        print(line)
+        emit(line)
     return 0 if ok else 1
 
+def entry():
+    """A fault that stops the check is still reported as a fault, in the same shape.
+
+    Without this, "مش لاقي ffprobe" left through stderr and reached the window as
+    a run of \u0645 escapes. It leaves through the same door as every other
+    answer instead.
+    """
+    try:
+        return main()
+    except SystemExit as stop:
+        if stop.code not in (None, 0):
+            text = str(stop.code)
+            said = ["مشكلة: " + text]
+            if JSON_MODE:
+                emit(json.dumps({"ok": False, "faults": [text], "said": said}, ensure_ascii=False))
+            else:
+                for line in said:
+                    emit(line)
+        raise
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(entry())
