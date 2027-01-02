@@ -137,9 +137,184 @@ pub fn highlight(frame: &mut Frame, mask: &Mask, mapping: &Mapping, colour: [u8;
     }
 }
 
+/// Covers what the mask keeps, so that what is inside it cannot be read: the
+/// picture under the shape is replaced by a blurred copy of itself, blended
+/// in by the mask's own coverage so the cover's edge is as soft as the mask's
+/// feather says. `radius` is how far the blur reaches, as a fraction of the
+/// picture's shorter side, which keeps a cover the same strength on a 720p
+/// export and a 4K one.
+///
+/// Alpha is left alone. A cover hides what is in the picture; it does not cut
+/// the picture out, which is what [`cut`] does.
+pub fn hide(frame: &mut Frame, mask: &concat_core::mask::ShapeMask, radius: f32) {
+    let width = frame.width() as usize;
+    let height = frame.height() as usize;
+    if width == 0 || height == 0 || !radius.is_finite() {
+        return;
+    }
+    let short = width.min(height) as f32;
+    let reach = (radius * short).round().max(0.0) as usize;
+    if reach == 0 {
+        return;
+    }
+    let pixel = 1.0 / short;
+    let source: Vec<u8> = frame.pixels().to_vec();
+    // Three box blurs, as the masks' own blur is: a gaussian to the eye at a
+    // fraction of the cost.
+    let mut blurred = source.clone();
+    for _ in 0..3 {
+        blurred = box_blur(&blurred, width, height, reach);
+    }
+    let pixels = frame.pixels_mut();
+    for y in 0..height {
+        let v = (y as f32 + 0.5) / height as f32;
+        for x in 0..width {
+            let u = (x as f32 + 0.5) / width as f32;
+            let cover = mask.coverage(u, v, width as f32, height as f32, pixel);
+            if cover <= 0.0 {
+                continue;
+            }
+            let at = (y * width + x) * BYTES_PER_PIXEL;
+            for channel in 0..3 {
+                let from = f32::from(source[at + channel]);
+                let to = f32::from(blurred[at + channel]);
+                pixels[at + channel] = (from * (1.0 - cover) + to * cover + 0.5) as u8;
+            }
+        }
+    }
+}
+
+/// One box blur of `radius` pixels across and then down, the edge repeated,
+/// so the border of the picture does not darken towards black. Alpha is
+/// carried through as it is.
+fn box_blur(source: &[u8], width: usize, height: usize, radius: usize) -> Vec<u8> {
+    if radius == 0 || width == 0 || height == 0 {
+        return source.to_vec();
+    }
+    let span = radius * 2 + 1;
+    let last_x = width as isize - 1;
+    let last_y = height as isize - 1;
+    let mut across = vec![0u8; source.len()];
+    for y in 0..height {
+        let row = y * width * BYTES_PER_PIXEL;
+        for channel in 0..3 {
+            let mut sum: u32 = 0;
+            for step in 0..span {
+                let x = (step as isize - radius as isize).clamp(0, last_x) as usize;
+                sum += u32::from(source[row + x * BYTES_PER_PIXEL + channel]);
+            }
+            for x in 0..width {
+                let at = row + x * BYTES_PER_PIXEL + channel;
+                across[at] = (sum / span as u32) as u8;
+                let leaving = (x as isize - radius as isize).clamp(0, last_x) as usize;
+                let arriving = (x as isize + radius as isize + 1).clamp(0, last_x) as usize;
+                sum -= u32::from(source[row + leaving * BYTES_PER_PIXEL + channel]);
+                sum += u32::from(source[row + arriving * BYTES_PER_PIXEL + channel]);
+            }
+        }
+        for x in 0..width {
+            let at = row + x * BYTES_PER_PIXEL + 3;
+            across[at] = source[at];
+        }
+    }
+    let mut out = vec![0u8; source.len()];
+    for x in 0..width {
+        for channel in 0..3 {
+            let mut sum: u32 = 0;
+            for step in 0..span {
+                let y = (step as isize - radius as isize).clamp(0, last_y) as usize;
+                sum += u32::from(across[(y * width + x) * BYTES_PER_PIXEL + channel]);
+            }
+            for y in 0..height {
+                let at = (y * width + x) * BYTES_PER_PIXEL + channel;
+                out[at] = (sum / span as u32) as u8;
+                let leaving = (y as isize - radius as isize).clamp(0, last_y) as usize;
+                let arriving = (y as isize + radius as isize + 1).clamp(0, last_y) as usize;
+                sum -= u32::from(across[(leaving * width + x) * BYTES_PER_PIXEL + channel]);
+                sum += u32::from(across[(arriving * width + x) * BYTES_PER_PIXEL + channel]);
+            }
+        }
+        for y in 0..height {
+            let at = (y * width + x) * BYTES_PER_PIXEL + 3;
+            out[at] = across[at];
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn half_white_right() -> Frame {
+        let mut frame = Frame::black(64, 32);
+        {
+            let pixels = frame.pixels_mut();
+            for y in 0..32 {
+                for x in 32..64 {
+                    let at = (y * 64 + x) * BYTES_PER_PIXEL;
+                    pixels[at] = 255;
+                    pixels[at + 1] = 255;
+                    pixels[at + 2] = 255;
+                }
+            }
+        }
+        frame
+    }
+
+    fn right_half_masked() -> concat_core::mask::ShapeMask {
+        concat_core::mask::ShapeMask {
+            shape: concat_core::mask::MaskShape::Rectangle,
+            x: 0.25,
+            y: 0.0,
+            width: 1.0,
+            height: 2.0,
+            rotation: 0.0,
+            roundness: 0.0,
+            feather: 0.0,
+            invert: false,
+        }
+    }
+
+    fn colour(frame: &Frame, x: usize, y: usize) -> [u8; 4] {
+        let at = (y * frame.width() as usize + x) * BYTES_PER_PIXEL;
+        let p = &frame.pixels()[at..at + BYTES_PER_PIXEL];
+        [p[0], p[1], p[2], p[3]]
+    }
+
+    #[test]
+    fn a_hide_covers_the_shape_and_leaves_the_rest_of_the_picture() {
+        let mut frame = half_white_right();
+        hide(&mut frame, &right_half_masked(), 0.25);
+        // Outside the shape, exactly as it was.
+        assert_eq!(colour(&frame, 2, 16), [0, 0, 0, 255]);
+        // Just inside the shape's edge the black has bled into the white:
+        // the cover is real, not a tint.
+        let edge = colour(&frame, 36, 16);
+        assert!(edge[0] > 0 && edge[0] < 255, "{edge:?}");
+        assert_eq!(edge[3], 255);
+        // Far inside the shape the picture is still its own colour, which is
+        // what a cover does: it blurs what is there, it does not paint it.
+        assert_eq!(colour(&frame, 63, 16), [255, 255, 255, 255]);
+    }
+
+    #[test]
+    fn a_hide_of_no_radius_changes_nothing() {
+        let mut frame = half_white_right();
+        hide(&mut frame, &right_half_masked(), 0.0);
+        assert_eq!(colour(&frame, 36, 16), [255, 255, 255, 255]);
+        assert_eq!(colour(&frame, 2, 16), [0, 0, 0, 255]);
+    }
+
+    #[test]
+    fn a_mask_that_covers_nothing_hides_nothing() {
+        let mut frame = half_white_right();
+        let mut mask = right_half_masked();
+        mask.invert = true;
+        mask.x = 4.0;
+        hide(&mut frame, &mask, 0.25);
+        assert_eq!(colour(&frame, 36, 16), [255, 255, 255, 255]);
+    }
 
     #[test]
     fn a_highlight_tints_the_kept_half_and_leaves_the_rest() {
