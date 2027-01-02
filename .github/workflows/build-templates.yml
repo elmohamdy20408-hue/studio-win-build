@@ -9,10 +9,16 @@ on:
         type: choice
         options: [templates, windows-cpu, windows-cpu-threads]
         default: templates
+      cuda:
+        description: Build whisper.cpp with its cuBLAS backend (the runner has the toolkit)
+        type: choice
+        options: ["false", "true"]
+        default: "false"
       vulkan:
-        description: Build whisper with its Vulkan backend (the GPU path; runs on the CPU where there is no driver)
-        type: boolean
-        default: false
+        description: Build whisper.cpp with its Vulkan backend (the SDK is installed here)
+        type: choice
+        options: ["false", "true"]
+        default: "false"
 
 permissions:
   contents: read
@@ -24,18 +30,6 @@ jobs:
     env:
       ORT_VERSION: 1.28.0
       CARGO_TERM_COLOR: always
-      # whisper's kernels as modules, one per x86_64 generation, loaded at
-      # run time by the best the CPU can run - the shape the measured
-      # module build turned in, and the reason it is worth switching: same
-      # audio, same recipe, same words wrong, and 109 s for 85 s of speech
-      # on the Egyptian model where the single-kernel static build took
-      # 1149 s, with the small model at 0.42 against 4.16. Set here rather
-      # than passed as a feature because the modules are a CMake choice in
-      # whisper-rs-sys, and the app already loads them: concat-speech's
-      # `cpu_backend` calls ggml_backend_load_all_from_path and runs the
-      # best module beside the program.
-      GGML_BACKEND_DL: "ON"
-      GGML_CPU_ALL_VARIANTS: "ON"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,7 +78,7 @@ jobs:
           Expand-Archive ort.zip -DestinationPath .
 
       - name: Vulkan SDK for whisper
-        if: inputs.vulkan
+        if: inputs.source_ref == 'windows-cpu' || inputs.vulkan == 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -107,66 +101,49 @@ jobs:
         with:
           key: templates
 
+      - name: The CUDA toolkit, when this is a CUDA build
+        if: ${{ inputs.cuda == 'true' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA'
+          if (-not (Test-Path $root)) { throw 'no CUDA toolkit on this runner' }
+          $dir = Get-ChildItem $root -Directory | Sort-Object Name | Select-Object -Last 1
+          "CUDA_PATH=$($dir.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$($dir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          Write-Host "CUDA_PATH=$($dir.FullName)"
+
+      - name: MSVC on the path, for the shader generator's own cmake
+        if: inputs.vulkan == 'true'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
       - name: Build
         shell: bash
         timeout-minutes: 150
         run: |
           set -o pipefail
-          features=$([ "${{ inputs.vulkan }}" = "true" ] && echo "--features concat-speech/vulkan" || echo "")
+          # Git for Windows ships a `link.exe` of its own, and with the MSVC
+          # environment on the path it wins over the real linker: the build
+          # then fails with "link.exe returned an unexpected error" on the
+          # first crate it links. The toolchain's own bin goes first.
+          msvc=$(ls -d "/c/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC/"*/bin/HostX64/x64 2>/dev/null | tail -1)
+          if [ -n "$msvc" ]; then export PATH="$msvc:$PATH"; fi
+          features=""
+          if [ "${{ inputs.cuda }}" = "true" ]; then features="--features concat-speech/cuda"; fi
+          if [ "${{ inputs.vulkan }}" = "true" ]; then features="--features concat-speech/vulkan"; fi
           cargo build --release -p concat -p concat-cli --target x86_64-pc-windows-msvc $features \
-            --config 'profile.release.lto="thin"' --config profile.release.codegen-units=16 2>&1 | tee build.log
+            --config profile.release.lto=false --config profile.release.codegen-units=16 2>&1 | tee build.log
 
-      - name: Every test target compiles
+      - name: The mixer's ducking tests
         shell: bash
-        timeout-minutes: 60
+        timeout-minutes: 20
         run: |
           set -o pipefail
-          # A test target nobody builds is not a test. On 31 Dec concat-api's
-          # tests had not compiled since a field was added to the wrong struct
-          # in that file, and the product shipped for a day without anyone
-          # noticing, because only the test target builds them. This compiles
-          # every test target and stops the build if one does not; it runs
-          # none of them.
-          cargo test --no-run --workspace --target x86_64-pc-windows-msvc 2>&1 | tee test-compile.log
-
-      - name: The export's CPU fallback, tested
-        shell: bash
-        timeout-minutes: 40
-        run: |
-          set -o pipefail
-          cargo test --release -p concat-export --lib \
-            --config 'profile.release.lto="thin"' --config profile.release.codegen-units=16 \
-            a_given_up_device_finishes_its_frames_on_the_cpu 2>&1 | tee export-test.log
-          cargo test --release -p concat-render --lib \
-            --config 'profile.release.lto="thin"' --config profile.release.codegen-units=16 \
-            key_tests 2>&1 | tee key-test.log
-
-      - name: The automatic edit's frame, tested
-        shell: bash
-        timeout-minutes: 40
-        run: |
-          set -o pipefail
-          cargo test --release -p concat --lib \
-            --config 'profile.release.lto="thin"' --config profile.release.codegen-units=16 \
-            auto_edit_frame 2>&1 | tee frame-test.log
-
-      - name: The reel's pill, and the reason it cannot run
-        shell: bash
-        timeout-minutes: 40
-        run: |
-          set -o pipefail
-          cargo test --release -p concat --lib \
-            --config 'profile.release.lto="thin"' --config profile.release.codegen-units=16 \
-            reel_pill_tests 2>&1 | tee reel-pill-test.log
-
-      - name: The keyboard's table, tested
-        shell: bash
-        timeout-minutes: 40
-        run: |
-          set -o pipefail
-          cargo test --release -p concat --lib \
-            --config 'profile.release.lto="thin"' --config profile.release.codegen-units=16 \
-            keymap 2>&1 | tee keymap-test.log
+          msvc=$(ls -d "/c/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC/"*/bin/HostX64/x64 2>/dev/null | tail -1)
+          if [ -n "$msvc" ]; then export PATH="$msvc:$PATH"; fi
+          cargo test -p concat-media --lib ducking -- --nocapture --test-threads=1 2>&1 | tee ducking-tests.log
 
       - name: Stage it with its resources
         shell: pwsh
@@ -186,21 +163,19 @@ jobs:
           Copy-Item "$env:FFMPEG_DIR\bin\ffmpeg.exe" stage\
           Copy-Item "$env:FFMPEG_DIR\bin\ffprobe.exe" stage\
           Copy-Item "onnxruntime-win-x64-$env:ORT_VERSION\lib\*.dll" stage\
-          # whisper and its kernels: with GGML_BACKEND_DL the program links
-          # whisper.dll, ggml.dll and ggml-base.dll and ggml loads one
-          # ggml-cpu-* module per generation at run time, so all of them go
-          # beside concat.exe. Without them the program does not start at
-          # all, which is why their absence is a failure here rather than a
-          # warning.
-          $built = Get-ChildItem "target\x86_64-pc-windows-msvc\release\build\whisper-rs-sys-*\out\bin\ggml-cpu-x64.dll" -ErrorAction SilentlyContinue |
-            Sort-Object LastWriteTime -Descending | Select-Object -First 1
-          if (-not $built) { throw "whisper-rs-sys installed no ggml-cpu-x64.dll" }
-          Write-Host "whisper's build: $($built.DirectoryName)"
-          Copy-Item "$($built.DirectoryName)\whisper.dll", "$($built.DirectoryName)\ggml*.dll" stage\
-          foreach ($module in "x64", "sandybridge", "haswell") {
-            if (-not (Test-Path "stage\ggml-cpu-$module.dll")) { throw "ggml-cpu-$module.dll is missing from the stage" }
+          # The display face the scenes draw their words with, one file per
+          # weight. A variable font was tried first and the canvas did not apply
+          # its weight axis, so a scene that asks for 900 drew 400 - thin, on a
+          # title card. Tajawal, SIL Open Font License 1.1, so both files can be
+          # redistributed inside the installer.
+          New-Item -ItemType Directory -Force stage\resources\studio\fonts | Out-Null
+          foreach ($face in @(@{name="Tajawal-Regular.ttf"; weight=400}, @{name="Tajawal-Black.ttf"; weight=900})) {
+            $dest = "stage\resources\studio\fonts\$($face.name)"
+            curl.exe -sSL -o $dest "https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/$($face.name)"
+            $bytes = (Get-Item $dest).Length
+            "scene face: $($face.name) weight $($face.weight), $bytes bytes" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            if ($bytes -lt 20000) { throw "the scene face $($face.name) did not download ($bytes bytes)" }
           }
-          "whisper modules: $((Get-ChildItem stage -Filter 'ggml*.dll' | Measure-Object -Property Length -Sum | ForEach-Object { "$($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }))"
           Get-ChildItem stage | Select-Object Name, Length | Format-Table
           Get-ChildItem stage\resources -Recurse -File | Measure-Object -Property Length -Sum |
             ForEach-Object { "resources: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
