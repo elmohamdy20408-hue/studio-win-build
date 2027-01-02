@@ -544,7 +544,7 @@ jobs:
             if (-not (Select-String -Path out\stderr.txt -SimpleMatch 'export qc:')) { throw 'The app wrote no check line for the export' }
             # The project's own file, as the app saved it, is the proof that a
             # project built in the app carries the mixing numbers.
-            Copy-Item "$env:USERPROFILE\gui-export\Export Test\concat.json" out\project-concat.json
+            Copy-Item "$env:USERPROFILE\gui-export\Export Test\concat.json" out\project-concat.txt
           }
           if ($env:QA_FIXTURE -eq 'portrait-40-real') {
             & "$env:STUDIO_INSTALLED\ffmpeg.exe" -v error -ss 20 -i $f.FullName -frames:v 1 -y out\real-40-export-frame.png
