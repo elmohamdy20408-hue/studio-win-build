@@ -324,7 +324,10 @@ component CoverSection inherits DialogSection {
             // off it overflowed the column and the last one was cut by the
             // window's edge. Stretched, four share exactly what is there.
             horizontal-stretch: 1;
-            height: self.width * 0.6;
+            // A height of its own: inside a layout a child's height cannot
+            // read the width the layout is about to give it, and asking for
+            // that collapsed the row to nothing.
+            height: 66px;
             border-radius: Theme.r-sm;
             clip: true;
             background: Theme.field;
