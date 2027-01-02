@@ -1244,5 +1244,8 @@
   "trackHeader.unrecognized": "الميتاداتا اللي مش معروفة بتتحفظ لحد ما تتغيّر أو تتمسح.",
   "trackHeader.noRouting": "مفيش توجيه تلقائي. الأسماء المكرّرة مسموحة.",
   "inspector.percentOfHeight": "٪ من الارتفاع",
+  "export.coverUse": "استخدم هذا الإطار",
+  "export.coverAuto": "إطار تلقائي",
+  "export.coverAt": "الغلاف من",
   "export.cover": "الغلاف"
 }
