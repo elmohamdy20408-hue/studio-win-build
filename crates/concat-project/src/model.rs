@@ -3261,6 +3261,34 @@ pub struct CustomFont {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+/// How the music bed steps back under a voice.
+///
+/// A mixing decision, so it belongs to the project and is saved with it: the
+/// depth is the number a person hears, not a compressor ratio, and the two
+/// times are how long the step back and the return take. Twelve decibels,
+/// a quarter second down and four tenths back, unless the project says
+/// otherwise - which is the setting most music beds want.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Ducking {
+    /// How far the bed drops, in decibels. Zero leaves it alone.
+    pub depth_db: f64,
+    /// Seconds the drop takes from the moment the voice starts.
+    pub attack: f64,
+    /// Seconds the return takes from the moment it stops.
+    pub release: f64,
+}
+
+impl Default for Ducking {
+    fn default() -> Self {
+        Self {
+            depth_db: 12.0,
+            attack: 0.25,
+            release: 0.4,
+        }
+    }
+}
+
 pub struct Project {
     /// The bin: every imported file, shared by all timelines.
     #[serde(default, deserialize_with = "wire::list")]
@@ -3278,6 +3306,9 @@ pub struct Project {
     /// to the first timeline if it somehow does not.
     #[serde(default)]
     pub active_timeline_id: String,
+    /// How the music bed steps back under a voice; see [`Ducking`].
+    #[serde(default)]
+    pub ducking: Ducking,
     /// Top-level fields this build does not know, kept so they round-trip.
     #[serde(flatten, default, skip_serializing_if = "Map::is_empty")]
     pub extra: Map<String, Value>,
@@ -3331,6 +3362,7 @@ impl Project {
                 extra: Map::new(),
             })],
             active_timeline_id: "TL1".to_owned(),
+            ducking: Ducking::default(),
         }
     }
 
