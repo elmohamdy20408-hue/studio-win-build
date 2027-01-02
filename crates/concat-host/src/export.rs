@@ -85,6 +85,7 @@ pub fn request(session: &Session, spec: &ExportSpec, titles: Vec<ExportClip>) ->
         effect_time_offset: 0.0,
         canvas: session.video().canvas,
         ducking: session.project().ducking,
+        cover_at: session.project().cover_at,
         clips,
     }
 }
